@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js & Vercel build outputs
+.next/
+out/
+build/
+dist/
+.vercel/
+
+# TypeScript & caches
+*.tsbuildinfo
+next-env.d.ts
+.cache/
+tmp/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local agent/tooling files & audit dumps
+.agents/
+.claude/
+skills-lock.json
+Gemini_Generated_Image_*.jpeg
+data/coverage-*.json
+data/unmatched-*.json
+
+# Official data assets REQUIRED for Vercel builds (always tracked)
+!public/data/parliamentarians-snapshot.json
+!public/data/archive/
+!data/nameAliases.json
+!data/transition2027.json

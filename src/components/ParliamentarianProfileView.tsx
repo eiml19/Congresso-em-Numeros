@@ -1,0 +1,1523 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Link } from 'next-view-transitions';
+import dynamic from 'next/dynamic';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  MinusCircle,
+  XCircle,
+} from 'lucide-react';
+import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
+
+const ProfileRadarChart = dynamic(
+  () => import('@/components/charts/ProfileRadarChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <div className="h-48 w-48 animate-pulse rounded-full bg-[#E8EDF2] dark:bg-[#1D2A3A]" />
+      </div>
+    ),
+  }
+);
+
+const ProfileSpendingChart = dynamic(
+  () => import('@/components/charts/ProfileSpendingChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-end justify-around gap-4 px-8 py-6">
+        <div className="h-28 w-14 animate-pulse rounded-t bg-[#E8EDF2] dark:bg-[#1D2A3A]" />
+        <div className="h-36 w-14 animate-pulse rounded-t bg-[#E8EDF2] dark:bg-[#1D2A3A]" />
+        <div className="h-44 w-14 animate-pulse rounded-t bg-[#E8EDF2] dark:bg-[#1D2A3A]" />
+      </div>
+    ),
+  }
+);
+import {
+  AXIS_METADATA,
+  IDEOLOGY_AXES,
+  PILLAR_METADATA,
+  calculateAxisMatch,
+  calculateIdeologicalMatch,
+  classifyPoliticalSpectrum,
+  computeEffectivePillarWeights,
+  evaluateVoteAlignment,
+  formatCurrency,
+  formatScore,
+  formatVotes,
+  getExclusionBadgeLabel,
+  getHouseLabel,
+  getInstitutionalRoleLabel,
+  getMandateTransitionLabel,
+  getObjectiveScoreColor,
+  getPresetLabel,
+  getSpectrumLabel,
+  getUserExpectedVote,
+  getVoteLabel,
+  isFloorLeader,
+} from '@/lib/scoring';
+import { getKeyBills } from '@/services/parliamentApi';
+import {
+  IdeologyAxis,
+  Parliamentarian,
+  PillarKey,
+} from '@/types/parliament';
+import { IntegrityBadge } from '@/components/IntegrityBadge';
+import { AwardBadge } from '@/components/AwardBadge';
+import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
+import { MathFormula } from '@/components/MathFormula';
+
+interface ParliamentarianProfileViewProps {
+  parliamentarian: Parliamentarian;
+}
+
+export function ParliamentarianProfileView({
+  parliamentarian: p,
+}: ParliamentarianProfileViewProps) {
+  const {
+    theme,
+    ignoreConvictions,
+    ideologyProfile,
+    userBillPositions,
+    activePreset,
+    openQuiz,
+    compareIds,
+    toggleCompare,
+    isInCompare,
+  } = useAppContext();
+
+  const isPillarUnavailable = (key: PillarKey) =>
+    p.pillarStatuses?.[key] === 'unavailable' || p.pillars[key] === null;
+
+  const [axisFilter, setAxisFilter] = useState<IdeologyAxis | 'todos'>('todos');
+  const [openBreakdowns, setOpenBreakdowns] = useState<
+    Record<PillarKey, boolean>
+  >(() => ({
+    atuacao: !isPillarUnavailable('atuacao') && (p.pillars.atuacao ?? 10) < 6,
+    producao: !isPillarUnavailable('producao') && (p.pillars.producao ?? 10) < 6,
+    eficienciaGastos:
+      !isPillarUnavailable('eficienciaGastos') &&
+      (p.pillars.eficienciaGastos ?? 10) < 6,
+    transparencia:
+      !isPillarUnavailable('transparencia') &&
+      (p.pillars.transparencia ?? 10) < 6,
+    privilegios:
+      !isPillarUnavailable('privilegios') && (p.pillars.privilegios ?? 10) < 6,
+  }));
+
+  const effectiveWeights = useMemo(
+    () =>
+      p.pillarEffectiveWeights ??
+      computeEffectivePillarWeights(p.pillars, p.pillarStatuses),
+    [p.pillarEffectiveWeights, p.pillars, p.pillarStatuses]
+  );
+
+  const toggleBreakdown = (key: PillarKey) => {
+    setOpenBreakdowns((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const officialSourceUrl = p.officialId
+    ? p.casa === 'camara'
+      ? `https://www.camara.leg.br/deputados/${p.officialId}`
+      : `https://www25.senado.leg.br/web/senadores/senador/-/perfil/${p.officialId}`
+    : p.casa === 'camara'
+      ? 'https://dadosabertos.camara.leg.br'
+      : 'https://www25.senado.leg.br/web/transparencia/sen';
+
+  const isDark = theme === 'dark';
+  const gridColor = isDark ? '#273649' : '#DDD6C7';
+  const tickColor = isDark ? '#DDD6C7' : '#1B2430';
+  const mutedTickColor = isDark ? '#94A3B8' : '#57606A';
+
+  const bills = useMemo(() => getKeyBills(), []);
+  const matchPct = useMemo(
+    () =>
+      calculateIdeologicalMatch(
+        ideologyProfile,
+        p.ideology,
+        p.votes,
+        bills,
+        userBillPositions
+      ),
+    [ideologyProfile, p.ideology, p.votes, bills, userBillPositions]
+  );
+
+  const selected = isInCompare(p.id);
+  const compareFull = compareIds.length >= MAX_COMPARE && !selected;
+  const displayScore = ignoreConvictions
+    ? p.baseObjectiveScore
+    : p.objectiveScore;
+  const scoreColor = getObjectiveScoreColor(displayScore);
+  const spectrumLabel = getSpectrumLabel(classifyPoliticalSpectrum(p.ideology));
+  const isExcluded = Boolean(p.excludedFromRanking);
+  const isPresident = p.exclusionReason === 'CARGO_INSTITUCIONAL';
+  const exclusionBadge = getExclusionBadgeLabel(p.exclusionReason);
+  const roleLabel = getInstitutionalRoleLabel(p.institutionalRole);
+  const leaderTag = isFloorLeader(p.institutionalRole) ? roleLabel : null;
+  const transitionLabel = getMandateTransitionLabel(p.mandateStatus2027);
+  const isProportionalEligible =
+    !isExcluded &&
+    p.activeDays !== undefined &&
+    p.activeDays >= 90 &&
+    p.activeDays <= 300;
+
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#151F2B' : '#FFFFFF',
+    borderColor: isDark ? '#273649' : '#DDD6C7',
+    color: isDark ? '#E8EDF2' : '#1B2430',
+    borderRadius: '2px',
+    fontSize: '12px',
+  };
+
+  const radarData = useMemo(
+    () =>
+      PILLAR_METADATA.map((meta) => {
+        const val = p.pillars[meta.key];
+        const unavailable =
+          p.pillarStatuses?.[meta.key] === 'unavailable' || val === null;
+        return {
+          pillar: meta.shortLabel,
+          score: unavailable ? 0 : val,
+          unavailable,
+          fullMark: 10,
+        };
+      }),
+    [p.pillars, p.pillarStatuses]
+  );
+
+  const spendingChartData = useMemo(
+    () => [
+      {
+        label: 'Gasto anual',
+        valor: p.pillarDetails.eficienciaGastos.gastoAnual,
+        fill:
+          p.pillarDetails.eficienciaGastos.gastoAnual <=
+          p.pillarDetails.eficienciaGastos.medianaEstado
+            ? isDark
+              ? '#3DA5AC'
+              : '#1A6B70'
+            : '#D97706',
+      },
+      {
+        label: `Mediana ${p.uf}`,
+        valor: p.pillarDetails.eficienciaGastos.medianaEstado,
+        fill: isDark ? '#57606A' : '#57606A',
+      },
+      {
+        label: `Teto ${p.uf}`,
+        valor: p.pillarDetails.eficienciaGastos.tetoEstado,
+        fill: isDark ? '#273649' : '#DDD6C7',
+      },
+    ],
+    [p.pillarDetails.eficienciaGastos, p.uf, isDark]
+  );
+
+  const voteRows = useMemo(() => {
+    return bills
+      .filter((bill) => axisFilter === 'todos' || bill.eixo === axisFilter)
+      .map((bill) => {
+        const record = p.votes.find((v) => v.billId === bill.id);
+        const voto = record?.voto ?? 'AUSENTE';
+        const userExpected = getUserExpectedVote(
+          ideologyProfile,
+          bill,
+          userBillPositions
+        );
+        const status = evaluateVoteAlignment(
+          ideologyProfile,
+          bill,
+          voto,
+          userBillPositions
+        );
+        return { bill, voto, userExpected, status };
+      });
+  }, [bills, p.votes, ideologyProfile, userBillPositions, axisFilter]);
+
+  const spendingDiffPct = useMemo(() => {
+    const { gastoAnual, medianaEstado } = p.pillarDetails.eficienciaGastos;
+    if (!medianaEstado) return 0;
+    return Math.round(((gastoAnual - medianaEstado) / medianaEstado) * 1000) / 10;
+  }, [p.pillarDetails.eficienciaGastos]);
+
+  const executiveSummary = useMemo(() => {
+    const activePillars = PILLAR_METADATA.map((meta) => {
+      const score = p.pillars[meta.key];
+      const unavailable =
+        p.pillarStatuses?.[meta.key] === 'unavailable' ||
+        score === null ||
+        (isPresident && (meta.key === 'atuacao' || meta.key === 'producao'));
+      return { meta, score, unavailable };
+    }).filter((item): item is { meta: (typeof PILLAR_METADATA)[number]; score: number; unavailable: false } => !item.unavailable && item.score !== null);
+
+    const sorted = [...activePillars].sort((a, b) => b.score - a.score);
+    const strongest = sorted[0] ?? null;
+    const weakest = sorted.length > 1 ? sorted[sorted.length - 1] : null;
+
+    const spendingPhrase =
+      p.pillarDetails.eficienciaGastos.gastoAnual <= 0
+        ? 'Sem despesa registrada na cota parlamentar no período.'
+        : spendingDiffPct <= 0
+          ? `Gastou ${Math.abs(spendingDiffPct).toFixed(1).replace('.', ',')}% abaixo da mediana de ${p.uf} (${formatCurrency(p.pillarDetails.eficienciaGastos.gastoAnual)}).`
+          : `Gastou ${spendingDiffPct.toFixed(1).replace('.', ',')}% acima da mediana de ${p.uf} (${formatCurrency(p.pillarDetails.eficienciaGastos.gastoAnual)}).`;
+
+    return { strongest, weakest, spendingPhrase };
+  }, [p, isPresident, spendingDiffPct]);
+
+  const factorStr = p.integrityFactor.toString().replace('.', '{,}');
+  const activeFormulaTerms = PILLAR_METADATA.filter(
+    (meta) =>
+      p.pillarStatuses?.[meta.key] !== 'unavailable' &&
+      p.pillars[meta.key] !== null &&
+      effectiveWeights[meta.key] > 0
+  ).map((meta) => {
+    const wStr = effectiveWeights[meta.key].toFixed(2).replace('.', '{,}');
+    const sStr = (p.pillars[meta.key] ?? 0).toFixed(2).replace('.', '{,}');
+    return `${wStr} \\cdot ${sStr}`;
+  });
+  const formulaTex =
+    p.integrityFactor < 1.0
+      ? `\\text{Nota} = \\left(${activeFormulaTerms.join(' + ')}\\right) \\times ${factorStr} = ${p.objectiveScore.toFixed(2).replace('.', '{,}')}`
+      : `\\text{Nota} = ${activeFormulaTerms.join(' + ')} = ${p.objectiveScore.toFixed(2).replace('.', '{,}')}`;
+
+  const official = p.officialDetails;
+  const hasRealVotes =
+    official?.votacoesReaisRecentes &&
+    official.votacoesReaisRecentes.length > 0;
+
+  return (
+    <div className="space-y-8">
+      {/* Top bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/ranking"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#57606A] hover:text-[#1B2430] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Voltar ao Ranking</span>
+        </Link>
+
+        <button
+          type="button"
+          disabled={compareFull}
+          aria-pressed={selected}
+          onClick={() => toggleCompare(p.id)}
+          className={`min-h-9 cursor-pointer rounded border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
+            selected
+              ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+              : 'border-[#1B2430] bg-[#FAF8F3] text-[#1B2430] hover:bg-[#1B2430] hover:text-white dark:border-[#E8EDF2] dark:bg-transparent dark:text-[#E8EDF2] dark:hover:bg-[#E8EDF2] dark:hover:text-[#0E151D]'
+          }`}
+        >
+          {selected ? '✓ Na lista de comparação' : '+ Comparar lado a lado'}
+        </button>
+      </div>
+
+      {/* Simulation Mode Banner if active */}
+      {ignoreConvictions && p.integrityFactor < 1.0 && (
+        <div className="flex items-start gap-2.5 border border-[#B4761C]/40 border-l-4 border-l-[#B4761C] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <strong>Simulação ativa (condenações desconsideradas):</strong> a
+            nota exibida em destaque ({formatScore(p.baseObjectiveScore)}) é a
+            nota técnica bruta. A nota oficial com a condenação aplicada é{' '}
+            <strong className="font-mono">
+              {formatScore(p.objectiveScore)}
+            </strong>
+            .
+          </div>
+        </div>
+      )}
+
+      {/* Judicial Alert Banner — ALWAYS VISIBLE */}
+      {p.integrityFactor === 0.5 && (
+        <div className="flex items-start gap-3 border border-[#B33A3A]/35 border-l-4 border-l-[#881337] bg-[#FDF2F2] p-4 text-[#881337] dark:border-[#DF6A6A]/40 dark:bg-[#450A0A]/60 dark:text-[#DF6A6A]">
+          <Ban className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="space-y-1 text-xs leading-relaxed">
+            <p className="text-sm font-semibold">
+              Condenação definitiva — F_integridade = 0,5
+              {p.integrityTribunal ? ` · ${p.integrityTribunal}` : ''}
+              {p.integrityProcess ? ` (${p.integrityProcess})` : ''}
+            </p>
+            <p>{p.integritySummary}</p>
+            <p className="font-mono">
+              Base {formatScore(p.baseObjectiveScore)} × 0,5 ={' '}
+              {formatScore(p.objectiveScore)}.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {p.integrityFactor === 0.75 && (
+        <div className="flex items-start gap-3 border border-[#B4761C]/35 border-l-4 border-l-[#92400E] bg-[#FFFBEB] p-4 text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="space-y-1 text-xs leading-relaxed">
+            <p className="text-sm font-semibold">
+              Condenação em órgão colegiado — F_integridade = 0,75
+              {p.integrityTribunal ? ` · ${p.integrityTribunal}` : ''}
+              {p.integrityProcess ? ` (${p.integrityProcess})` : ''}
+            </p>
+            <p>{p.integritySummary}</p>
+            <p className="font-mono">
+              Base {formatScore(p.baseObjectiveScore)} × 0,75 ={' '}
+              {formatScore(p.objectiveScore)}.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Institutional / Licensed / Short-Mandate Banner */}
+      {isExcluded && exclusionBadge && (
+        <div className="border border-[#DDD6C7] border-l-4 border-l-[#1B2430] bg-[#FAF8F3] p-4 text-xs text-[#57606A] dark:border-[#273649] dark:border-l-[#E8EDF2] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+          <p className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            {exclusionBadge}
+            {isPresident && roleLabel ? ` · ${roleLabel}` : ''}
+          </p>
+          <p className="mt-1 leading-relaxed">
+            {isPresident
+              ? 'Por regimento interno, o Presidente da Casa não integra comissões temáticas e raramente vota em plenário. Por isso, não recebe Nota Objetiva comparativa (0–10) nem Match Ideológico, mas segue plenamente auditado em Eficiência de Gastos (Cota), Mordomias e Excessos, Transparência e Integridade (F_integridade).'
+              : p.exclusionReason === 'LICENCIADO_EXECUTIVO'
+                ? 'Parlamentar licenciado para exercer cargo no Poder Executivo (Ministério ou Secretaria). Permanece fora do ranking comparativo para evitar distorções, mas seus dados públicos seguem pesquisáveis.'
+                : p.exclusionReason === 'MANDATO_ENCERRADO'
+                  ? 'Parlamentar cujo mandato foi encerrado na 57.ª Legislatura (até 31/01/2027). O histórico permanece preservado e pesquisável para transparência, fora da classificação vigente da 58.ª Legislatura.'
+                  : p.mandateStatus2027 === 'NOVO_MANDATO' &&
+                      (p.activeDays ?? 0) === 0
+                    ? 'Eleito(a) nas Eleições Gerais de outubro de 2026 para a 58.ª Legislatura (posse prevista em 01/02/2027). Permanece fora do ranking comparativo até completar o período mínimo de 90 dias de exercício efetivo no cargo.'
+                    : `Cláusula de barreira de 90 dias: ${p.activeDays ?? 0} dia(s) de exercício efetivo registrados no período avaliado. Permanece fora do ranking comparativo para evitar notas artificialmente baixas.`}
+          </p>
+        </div>
+      )}
+
+      {/* Editorial Profile Header */}
+      <section className="border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex items-start gap-4">
+            <ParliamentarianAvatar
+              nome={p.nome}
+              avatarUrl={p.avatarUrl}
+              size="lg"
+            />
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                  {p.partido}-{p.uf} · {getHouseLabel(p.casa)} · {spectrumLabel}
+                  {p.idade ? ` · ${p.idade} anos` : ''}
+                  {p.votosEleicao
+                    ? ` · ${formatVotes(p.votosEleicao)} votos${p.votosEstimados ? ' (est.)' : ''}`
+                    : ''}
+                </p>
+                {leaderTag && (
+                  <span className="rounded-sm border border-[#1A6B70]/30 bg-[#1A6B70]/8 px-1.5 py-0.5 text-[10px] font-medium text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]">
+                    {leaderTag}
+                  </span>
+                )}
+                {transitionLabel && (
+                  <span
+                    className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-medium ${
+                      p.mandateStatus2027 === 'NAO_CONTINUA'
+                        ? 'border-[#DDD6C7] bg-[#E8EDF2] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A]/70 dark:text-[#94A3B8]'
+                        : p.mandateStatus2027 === 'ELEITO_SENADOR' ||
+                            p.mandateStatus2027 === 'ELEITO_DEPUTADO' ||
+                            p.mandateStatus2027 === 'NOVO_MANDATO'
+                          ? 'border-[#1A6B70]/30 bg-[#1A6B70]/8 text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]'
+                          : 'border-[#DDD6C7] bg-[#ECE7DC] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]'
+                    }`}
+                  >
+                    {transitionLabel}
+                  </span>
+                )}
+              </div>
+              <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1B2430] dark:text-[#E8EDF2]">
+                {p.nome}
+              </h1>
+              <p className="max-w-xl text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+                {p.biografiaCurta}
+              </p>
+              {isProportionalEligible && (
+                <p className="text-xs italic text-[#57606A] dark:text-[#94A3B8]">
+                  Avaliação proporcional a {p.activeDays} dias de exercício
+                  efetivo no período.
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <AwardBadge
+                  score={p.objectiveScore}
+                  excludedFromRanking={p.excludedFromRanking}
+                  integrityFactor={p.integrityFactor}
+                />
+                <IntegrityBadge
+                  factor={p.integrityFactor}
+                  processLabel={p.integrityProcess}
+                />
+              </div>
+            </div>
+          </div>
+
+          {!isExcluded ? (
+            <div className="flex shrink-0 items-start gap-8">
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                  Nota objetiva
+                </p>
+                <p
+                  className={`mt-1 font-serif text-4xl font-semibold tabular-nums ${scoreColor.textClass}`}
+                >
+                  {formatScore(displayScore)}
+                </p>
+                {p.integrityFactor < 1.0 && (
+                  <p className="mt-1 font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                    {ignoreConvictions
+                      ? `c/ condenação: ${formatScore(p.objectiveScore)}`
+                      : `base ${formatScore(p.baseObjectiveScore)} × ${p.integrityFactor.toString().replace('.', ',')}`}
+                  </p>
+                )}
+              </div>
+
+              <div
+                className="h-16 w-px bg-[#DDD6C7] dark:bg-[#273649]"
+                aria-hidden="true"
+              />
+
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                  Match ideológico
+                </p>
+                <p className="mt-1 font-serif text-4xl font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                  {matchPct}%
+                </p>
+                <button
+                  type="button"
+                  onClick={openQuiz}
+                  className="mt-1 cursor-pointer text-[11px] font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                >
+                  {getPresetLabel(activePreset)} · Ajustar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="shrink-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-3 text-right dark:border-[#273649] dark:bg-[#151F2B]">
+              <p className="text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                Classificação comparativa
+              </p>
+              <p className="mt-0.5 font-serif text-lg font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                Fora do Ranking
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                {isPresident
+                  ? 'Auditado em Gastos, Transparência, Mordomias e Integridade'
+                  : p.exclusionReason === 'LICENCIADO_EXECUTIVO'
+                    ? 'Licenciado (Executivo)'
+                    : 'Mandato ativo < 90 dias'}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Síntese Executiva em 15 segundos (Data Storytelling) */}
+        <div className="mt-6 rounded-sm border border-[#DDD6C7] border-l-4 border-l-[#1A6B70] bg-[#FAF8F3] px-4 py-3.5 dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B]">
+          <p className="font-mono text-[10px] font-semibold tracking-widest text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
+            Leitura em 15 segundos
+          </p>
+          <div className="mt-2 grid grid-cols-1 gap-3 text-xs text-[#57606A] md:grid-cols-3 dark:text-[#94A3B8]">
+            {executiveSummary.strongest && (
+              <div>
+                <span className="block text-[10px] font-semibold tracking-wider text-[#1B2430] uppercase dark:text-[#E8EDF2]">
+                  Ponto mais forte
+                </span>
+                <p className="mt-0.5">
+                  <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                    {executiveSummary.strongest.meta.shortLabel}
+                  </strong>{' '}
+                  com nota{' '}
+                  <strong className="font-mono text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                    {formatScore(executiveSummary.strongest.score)}
+                  </strong>
+                  .
+                </p>
+              </div>
+            )}
+
+            {executiveSummary.weakest && (
+              <div>
+                <span className="block text-[10px] font-semibold tracking-wider text-[#1B2430] uppercase dark:text-[#E8EDF2]">
+                  Principal ponto de atenção
+                </span>
+                <p className="mt-0.5">
+                  <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                    {executiveSummary.weakest.meta.shortLabel}
+                  </strong>{' '}
+                  com nota{' '}
+                  <strong className="font-mono text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                    {formatScore(executiveSummary.weakest.score)}
+                  </strong>
+                  .
+                </p>
+              </div>
+            )}
+
+            <div>
+              <span className="block text-[10px] font-semibold tracking-wider text-[#1B2430] uppercase dark:text-[#E8EDF2]">
+                Uso da cota parlamentar
+              </span>
+              <p className="mt-0.5">{executiveSummary.spendingPhrase}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* LaTeX calculation — only for ranked parliamentarians */}
+        {!isExcluded && (
+          <div className="mt-6 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-3 dark:border-[#273649] dark:bg-[#151F2B]">
+            <p className="mb-1 text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+              Demonstrativo da fórmula oficial
+            </p>
+            <MathFormula
+              tex={formulaTex}
+              display
+              className="text-sm text-[#1B2430] dark:text-[#E8EDF2]"
+            />
+          </div>
+        )}
+      </section>
+
+      {/* Official Live Data */}
+      {official && (
+        <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Dados oficiais do mandato
+            </h2>
+            <span className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+              {p.casa === 'camara'
+                ? 'dadosabertos.camara.leg.br'
+                : 'legis.senado.leg.br · adm.senado.gov.br'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="space-y-2 border-t border-[#DDD6C7] pt-3 text-xs dark:border-[#273649]">
+              <p className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                Identificação e gabinete
+              </p>
+              <dl className="space-y-1 text-[#57606A] dark:text-[#94A3B8]">
+                {official.nomeCivil && (
+                  <div>
+                    <dt className="inline font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      Nome civil:{' '}
+                    </dt>
+                    <dd className="inline">{official.nomeCivil}</dd>
+                  </div>
+                )}
+                {p.sexo && (
+                  <div>
+                    <dt className="inline font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      Gênero:{' '}
+                    </dt>
+                    <dd className="inline">
+                      {p.sexo === 'F' ? 'Feminino' : 'Masculino'}
+                    </dd>
+                  </div>
+                )}
+                {p.idade && (
+                  <div>
+                    <dt className="inline font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      Idade:{' '}
+                    </dt>
+                    <dd className="inline">{p.idade} anos</dd>
+                  </div>
+                )}
+                {official.escolaridade && (
+                  <div>
+                    <dt className="inline font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      Escolaridade:{' '}
+                    </dt>
+                    <dd className="inline">{official.escolaridade}</dd>
+                  </div>
+                )}
+                {official.naturalidade && (
+                  <div>
+                    <dt className="inline font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      Naturalidade:{' '}
+                    </dt>
+                    <dd className="inline">{official.naturalidade}</dd>
+                  </div>
+                )}
+                {official.gabinete && (
+                  <div>
+                    <dt className="inline font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      Gabinete:{' '}
+                    </dt>
+                    <dd className="inline">
+                      Sala {official.gabinete.sala}, Prédio{' '}
+                      {official.gabinete.predio}
+                      {official.gabinete.telefone
+                        ? ` · ${official.gabinete.telefone}`
+                        : ''}
+                    </dd>
+                  </div>
+                )}
+                {(official.gabinete?.email || p.email) && (
+                  <div className="font-mono text-[11px] text-[#1B2430] dark:text-[#E8EDF2]">
+                    {official.gabinete?.email || p.email}
+                  </div>
+                )}
+              </dl>
+            </div>
+
+            <div className="space-y-2 border-t border-[#DDD6C7] pt-3 text-xs dark:border-[#273649]">
+              <p className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                Atividade registrada (2025)
+              </p>
+              <dl className="grid grid-cols-2 gap-3 pt-1">
+                {official.totalEventos2025 !== undefined && (
+                  <div>
+                    <dt className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      {p.casa === 'camara'
+                        ? 'Eventos/sessões'
+                        : 'Votações nominais'}
+                    </dt>
+                    <dd className="font-mono text-xl font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                      {official.totalEventos2025}
+                    </dd>
+                  </div>
+                )}
+                {official.totalDiscursos2025 !== undefined && (
+                  <div>
+                    <dt className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      Discursos
+                    </dt>
+                    <dd className="font-mono text-xl font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                      {official.totalDiscursos2025}
+                    </dd>
+                  </div>
+                )}
+                {official.totalFrentes !== undefined && (
+                  <div>
+                    <dt className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      Frentes
+                    </dt>
+                    <dd className="font-mono text-xl font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                      {official.totalFrentes}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                    Relatorias
+                  </dt>
+                  <dd className="font-mono text-xl font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                    {p.pillarDetails.producao.relatorias}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="space-y-2 border-t border-[#DDD6C7] pt-3 text-xs dark:border-[#273649]">
+              <p className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                Comissões e órgãos ativos
+              </p>
+              {official.comissoesAtivas && official.comissoesAtivas.length > 0 ? (
+                <ul className="space-y-1.5 text-[#57606A] dark:text-[#94A3B8]">
+                  {official.comissoesAtivas.slice(0, 5).map((c) => (
+                    <li key={`${c.nome}-${c.cargo}`}>
+                      <span className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                        {c.nome}
+                      </span>{' '}
+                      <span className="text-[11px]">({c.cargo})</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[#57606A] dark:text-[#94A3B8]">
+                  {p.comissaoPrincipal}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {official.proposicoesRecentes &&
+            official.proposicoesRecentes.length > 0 && (
+              <div className="pt-2">
+                <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                  Proposições e autorias recentes (2025)
+                </p>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-[#DDD6C7] pt-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-[#273649]">
+                  {official.proposicoesRecentes.map((pr, idx) => (
+                    <div
+                      key={`${pr.siglaTipo}-${pr.numero}-${idx}`}
+                      className="text-xs"
+                    >
+                      <p className="font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                        {pr.siglaTipo} {pr.numero}/{pr.ano}
+                      </p>
+                      <p className="mt-0.5 line-clamp-3 text-[11px] leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+                        {pr.ementa}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+        </section>
+      )}
+
+      {/* 5 Objective Pillars */}
+      <section className="grid grid-cols-1 gap-8 border-b border-[#DDD6C7] pb-8 lg:grid-cols-12 dark:border-[#273649]">
+        <div className="lg:col-span-5">
+          <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Perfil nos 5 pilares objetivos
+          </h2>
+          <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+            Notas técnicas de 0 a 10 antes do multiplicador{' '}
+            <MathFormula tex="F_{\text{integridade}}" />.
+          </p>
+
+          <div className="mt-4 h-[300px] w-full min-w-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-2 dark:border-[#273649] dark:bg-[#151F2B]">
+            <ProfileRadarChart
+              data={radarData}
+              name={p.nome}
+              strokeColor={isDark ? scoreColor.hexDark : scoreColor.hexLight}
+              gridColor={gridColor}
+              tickColor={tickColor}
+              mutedTickColor={mutedTickColor}
+              tooltipStyle={tooltipStyle}
+            />
+          </div>
+        </div>
+
+        <div className="lg:col-span-7">
+          <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Composição da nota
+          </h2>
+          <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+            Peso, nota obtida e contribuição direta na média ponderada.
+          </p>
+
+          <div className="mt-4 divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
+            {PILLAR_METADATA.map((meta) => {
+              const rawScore = p.pillars[meta.key];
+              const isUnavailable =
+                p.pillarStatuses?.[meta.key] === 'unavailable' ||
+                rawScore === null;
+              const score = rawScore ?? 0;
+              const effectiveWeight = effectiveWeights[meta.key] ?? 0;
+              const weightRedistributed =
+                !isUnavailable &&
+                Math.abs(effectiveWeight - meta.weight) > 0.001;
+              const effectiveWeightPct = (effectiveWeight * 100)
+                .toFixed(1)
+                .replace('.', ',')
+                .replace(/,0$/, '');
+              const contribution = score * effectiveWeight;
+              const contributionTooltip = `Nota ${formatScore(score)} × peso ${effectiveWeightPct}% = +${formatScore(contribution)}`;
+              const pillarColor = getObjectiveScoreColor(score);
+              const isPartial =
+                Boolean(p.isPartialData) &&
+                (Boolean(p.partialPillars?.includes(meta.key)) ||
+                  Boolean(p.pillarDetails[meta.key].dadoParcial));
+              const admin =
+                p.pillarDetails.transparencia.conformidadeAdministrativa;
+
+              const notApplicableToPresident =
+                isPresident &&
+                (meta.key === 'atuacao' || meta.key === 'producao');
+
+              return (
+                <div
+                  key={meta.key}
+                  className={`px-4 py-3.5 ${
+                    isUnavailable
+                      ? 'bg-[#ECE7DC]/70 dark:bg-[#14161A]/60'
+                      : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span
+                        className={`text-sm font-semibold ${
+                          isUnavailable
+                            ? 'text-[#57606A] dark:text-[#94A3B8]'
+                            : 'text-[#1B2430] dark:text-[#E8EDF2]'
+                        }`}
+                      >
+                        {meta.label}
+                      </span>
+                      <span
+                        className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]"
+                        title={
+                          weightRedistributed
+                            ? `Peso base ${meta.weightLabel}, ajustado para ${effectiveWeightPct}% pela redistribuição automática.`
+                            : undefined
+                        }
+                      >
+                        {isUnavailable
+                          ? `${meta.weightLabel} → 0%`
+                          : weightRedistributed
+                            ? `${effectiveWeightPct}% (base ${meta.weightLabel})`
+                            : meta.weightLabel}
+                      </span>
+                      {notApplicableToPresident && (
+                        <span className="rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]">
+                          Não aplicável (regimento)
+                        </span>
+                      )}
+                      {!notApplicableToPresident && isUnavailable && (
+                        <span className="rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]">
+                          Sem dados na API oficial (peso redistribuído)
+                        </span>
+                      )}
+                      {!notApplicableToPresident &&
+                        !isUnavailable &&
+                        isPartial && (
+                          <span className="rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]">
+                            Dado parcial · teto conservador
+                          </span>
+                        )}
+                    </div>
+                    <div className="font-serif text-base tabular-nums">
+                      {notApplicableToPresident || isUnavailable ? (
+                        <span className="text-xs text-[#57606A] dark:text-[#94A3B8]">
+                          —
+                        </span>
+                      ) : (
+                        <>
+                          <span
+                            className={`font-semibold ${pillarColor.textClass}`}
+                          >
+                            {formatScore(score)}
+                          </span>
+                          <span
+                            title={contributionTooltip}
+                            className="ml-2 cursor-help font-sans text-[11px] text-[#57606A] underline decoration-dotted underline-offset-2 dark:text-[#94A3B8]"
+                          >
+                            contribui +{formatScore(contribution)} na nota
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  {!notApplicableToPresident && !isUnavailable && (
+                    <div className="mt-2 h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
+                      <div
+                        className={`h-full ${pillarColor.barClass}`}
+                        style={{ width: `${score * 10}%` }}
+                      />
+                    </div>
+                  )}
+                  <p className="mt-2 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                    {isUnavailable && !notApplicableToPresident
+                      ? 'Peso redistribuído automaticamente entre os demais pilares por ausência de dados estruturados na API oficial.'
+                      : (
+                        <>
+                          {meta.key === 'atuacao' &&
+                            p.pillarDetails.atuacao.resumo}
+                          {meta.key === 'producao' &&
+                            p.pillarDetails.producao.resumo}
+                          {meta.key === 'eficienciaGastos' &&
+                            p.pillarDetails.eficienciaGastos.resumo}
+                          {meta.key === 'transparencia' &&
+                            `${p.pillarDetails.transparencia.resumo}${
+                              p.pillarDetails.transparencia
+                                .emendasRastreaveisPct !== null
+                                ? ` Emendas rastreáveis: ${p.pillarDetails.transparencia.emendasRastreaveisPct.toFixed(1).replace('.', ',')}%.`
+                                : ''
+                            }`}
+                          {meta.key === 'privilegios' &&
+                            p.pillarDetails.privilegios.resumo}
+                        </>
+                      )}
+                  </p>
+
+                  {meta.key === 'transparencia' && admin && (
+                    <div className="mt-2.5 rounded-sm border border-[#DDD6C7] bg-[#F4F1EA] px-3 py-2 text-[11px] text-[#57606A] dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#94A3B8]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold tracking-wide text-[#1B2430] uppercase dark:text-[#E8EDF2]">
+                          Conformidade administrativa (separada de F_integridade)
+                        </span>
+                        <span className="font-mono">
+                          {admin.glosasDisponivel ? (
+                            <>
+                              Glosas 2025: {admin.glosasQtd} (
+                              {formatCurrency(admin.glosasValor)}
+                              {admin.glosasPct !== undefined
+                                ? ` · ${admin.glosasPct.toFixed(2).replace('.', ',')}%`
+                                : ''}
+                              )
+                            </>
+                          ) : admin.docComprovacaoPct !== undefined ? (
+                            `Comprovação fiscal: ${admin.docComprovacaoPct.toFixed(1).replace('.', ',')}%`
+                          ) : (
+                            'Cota publicada na API oficial'
+                          )}
+                          {admin.topSupplierPct !== undefined && (
+                            <span
+                              title={
+                                admin.topSupplierName
+                                  ? `Maior fornecedor: ${admin.topSupplierName}`
+                                  : undefined
+                              }
+                            >
+                              {' · '}Maior fornecedor:{' '}
+                              {admin.topSupplierPct
+                                .toFixed(1)
+                                .replace('.', ',')}
+                              %
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {admin.emendasTotal !== undefined &&
+                        admin.emendasTotal > 0 && (
+                          <p className="mt-1 font-mono text-[11px] text-[#1B2430] dark:text-[#E8EDF2]">
+                            Emendas 2025:{' '}
+                            {formatCurrency(admin.emendasTotal)}
+                            {admin.emendasPixPct !== undefined
+                              ? ` (${admin.emendasPixPct.toFixed(1).replace('.', ',')}% em Transferência Especial / Emendas Pix)`
+                              : ''}
+                          </p>
+                        )}
+                      <p className="mt-1">{admin.emendasConformidadeResumo}</p>
+                    </div>
+                  )}
+
+                  {/* Memória de Cálculo (Auditável) */}
+                  {!notApplicableToPresident &&
+                    p.pillarBreakdowns?.[meta.key] &&
+                    p.pillarBreakdowns[meta.key].length > 0 && (
+                      <div className="mt-2.5">
+                        <button
+                          type="button"
+                          aria-expanded={openBreakdowns[meta.key]}
+                          aria-controls={`breakdown-${meta.key}`}
+                          onClick={() => toggleBreakdown(meta.key)}
+                          className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[#1A6B70] hover:underline dark:text-[#3DA5AC]"
+                        >
+                          {openBreakdowns[meta.key] ? (
+                            <>
+                              <ChevronUp className="h-3 w-3" />
+                              <span>Ocultar memória de cálculo</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="h-3 w-3" />
+                              <span>Ver memória de cálculo</span>
+                            </>
+                          )}
+                        </button>
+
+                        {openBreakdowns[meta.key] && (
+                          <div
+                            id={`breakdown-${meta.key}`}
+                            className="mt-2 rounded-sm border border-[#DDD6C7] bg-[#ECE7DC] p-3 text-xs dark:border-[#273649] dark:bg-[#0E151D]"
+                          >
+                            <p className="mb-2 text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                              Memória de cálculo — {meta.shortLabel}
+                            </p>
+                            <ul className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                              {p.pillarBreakdowns[meta.key].map((item, i) => {
+                                const signedImpact =
+                                  item.impact > 0
+                                    ? `+${formatScore(item.impact)}`
+                                    : item.impact < 0
+                                      ? `−${formatScore(Math.abs(item.impact))}`
+                                      : '0,00';
+                                const impactColor =
+                                  item.status === 'penalty'
+                                    ? 'text-[#B33A3A] dark:text-[#DF6A6A]'
+                                    : item.status === 'positive'
+                                      ? 'text-[#1F7A54] dark:text-[#3FB984]'
+                                      : item.status === 'missing'
+                                        ? 'text-[#57606A] dark:text-[#94A3B8]'
+                                        : 'text-[#1B2430] dark:text-[#E8EDF2]';
+                                return (
+                                  <li
+                                    key={`${meta.key}-bd-${i}`}
+                                    className="flex items-start justify-between gap-3 py-1.5"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                                        {item.label}
+                                        {item.status === 'missing' && (
+                                          <span className="ml-1.5 font-mono text-[10px] font-normal text-[#57606A] dark:text-[#94A3B8]">
+                                            (sem dado público · neutro)
+                                          </span>
+                                        )}
+                                      </p>
+                                      <p className="text-[11px] leading-snug text-[#57606A] dark:text-[#94A3B8]">
+                                        {item.detail}
+                                      </p>
+                                      {item.sourceUrl && (
+                                        <a
+                                          href={item.sourceUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                                        >
+                                          <span>
+                                            {item.sourceLabel ?? 'Fonte oficial'}
+                                          </span>
+                                          <ExternalLink className="h-2.5 w-2.5" />
+                                        </a>
+                                      )}
+                                    </div>
+                                    <span
+                                      className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${impactColor}`}
+                                    >
+                                      {signedImpact}
+                                    </span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#DDD6C7] pt-2 text-[11px] dark:border-[#273649]">
+                              <span className="font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                                {isUnavailable
+                                  ? 'Pilar indisponível — peso redistribuído entre os demais pilares'
+                                  : `Total do pilar: ${formatScore(score)} / 10,00 · ${contributionTooltip}`}
+                              </span>
+                              <a
+                                href={officialSourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                              >
+                                <span>
+                                  Fonte oficial (
+                                  {p.casa === 'camara'
+                                    ? 'Portal da Câmara'
+                                    : 'Portal do Senado'}
+                                  )
+                                </span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                </div>
+              );
+            })}
+
+            {/* Pilar informativo separado: Outros (fora do cálculo, sem nota e sem 0,00) */}
+            {!(p.mandateStatus2027 === 'NOVO_MANDATO' && (p.activeDays ?? 0) === 0) && (() => {
+              const priv = p.pillarDetails.privilegios;
+              const auxVal = priv.auxilioMoradiaValor ?? 0;
+              const segVal = priv.segurancaPrivadaValor ?? 0;
+              const hasAuxValue = auxVal > 0;
+              const hasSegValue = segVal > 0;
+
+              return (
+                <div className="bg-[#ECE7DC]/45 px-4 py-4 dark:bg-[#0E151D]/55">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                        Outros
+                      </span>
+                      <span className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+                        Informativo · fora da nota
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+                    Exibido apenas por transparência — não entra no cálculo da
+                    Nota Objetiva para evitar viés patrimonial ou punir
+                    necessidades de segurança.
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {/* Auxílio-moradia / Imóvel funcional */}
+                    <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3 dark:border-[#273649] dark:bg-[#151F2B]">
+                      <p className="text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                        Auxílio-moradia / Imóvel funcional
+                      </p>
+                      {hasAuxValue ? (
+                        <>
+                          <p className="mt-1 font-serif text-xl font-semibold text-[#1A3A5C] tabular-nums dark:text-[#E8EDF2]">
+                            {formatCurrency(auxVal)}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                            Auxílio-moradia registrado na CEAP 2025
+                          </p>
+                        </>
+                      ) : priv.auxilioMoradia ? (
+                        <>
+                          <p className="mt-1 font-serif text-lg font-semibold text-[#1A3A5C] dark:text-[#E8EDF2]">
+                            Recebe auxílio-moradia
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                            {p.casa === 'senado' ? (
+                              <a
+                                href="https://adm.senado.gov.br/adm-dadosabertos/api/v1/senadores/auxilio-moradia-imoveis-funcionais"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                              >
+                                <span>API Administrativa do Senado</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            ) : (
+                              'Registro identificado na CEAP 2025'
+                            )}
+                          </p>
+                        </>
+                      ) : priv.imovelFuncional ? (
+                        <>
+                          <p className="mt-1 font-serif text-lg font-semibold text-[#1A3A5C] dark:text-[#E8EDF2]">
+                            Imóvel funcional
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                            Ocupa imóvel funcional sem auxílio-moradia · Senado
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="mt-1 font-serif text-lg font-semibold text-[#57606A] dark:text-[#94A3B8]">
+                            Não utiliza
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                            Sem reembolso de auxílio-moradia ou imóvel funcional
+                            registrado
+                          </p>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Segurança privada */}
+                    <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3 dark:border-[#273649] dark:bg-[#151F2B]">
+                      <p className="text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                        Segurança privada (Cota 2025)
+                      </p>
+                      {hasSegValue ? (
+                        <>
+                          <p className="mt-1 font-serif text-xl font-semibold text-[#1A3A5C] tabular-nums dark:text-[#E8EDF2]">
+                            {formatCurrency(segVal)}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                            Serviço de segurança pago pela cota parlamentar
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="mt-1 font-serif text-lg font-semibold text-[#57606A] dark:text-[#94A3B8]">
+                            Sem gasto registrado
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                            Nenhuma despesa com segurança privada na cota em
+                            2025
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      </section>
+
+      {/* 8-Axis Ideological Alignment */}
+      <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Afinidade nos 8 eixos ideológicos
+            </h2>
+            <p className="mt-0.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+              {official?.ideologyNote ??
+                `Comparação com seu perfil (${getPresetLabel(activePreset)}).`}
+            </p>
+          </div>
+          <span className="font-mono text-sm font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+            Match geral: {matchPct}%
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-[#273649] dark:bg-[#151F2B]">
+          {IDEOLOGY_AXES.map((axis) => {
+            const meta = AXIS_METADATA[axis];
+            const userVal = ideologyProfile[axis];
+            const parlVal = p.ideology[axis];
+            const axisMatch = calculateAxisMatch(userVal, parlVal);
+            return (
+              <div key={axis} className="space-y-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                    {meta.label}
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                    {axisMatch}%
+                  </span>
+                </div>
+                <div className="h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
+                  <div
+                    className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
+                    style={{ width: `${axisMatch}%` }}
+                  />
+                </div>
+                <div className="flex justify-between font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                  <span>Você: {userVal > 0 ? `+${userVal}` : userVal}</span>
+                  <span>Parl.: {parlVal > 0 ? `+${parlVal}` : parlVal}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Real Senate Votes */}
+      {hasRealVotes && (
+        <section className="space-y-3 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
+          <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Votações nominais recentes em plenário (2025)
+          </h2>
+          <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b-2 border-[#1B2430] text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
+                  <th className="py-2.5 pr-3 pl-4">Data</th>
+                  <th className="px-3 py-2.5">Matéria</th>
+                  <th className="px-3 py-2.5">Descrição</th>
+                  <th className="py-2.5 pr-4 pl-3 text-right">Voto</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                {official!.votacoesReaisRecentes!.map((rv, idx) => (
+                  <tr key={`${rv.materia}-${idx}`}>
+                    <td className="py-2.5 pr-3 pl-4 font-mono whitespace-nowrap text-[#57606A] dark:text-[#94A3B8]">
+                      {rv.data}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono font-semibold whitespace-nowrap text-[#1B2430] dark:text-[#E8EDF2]">
+                      {rv.materia}
+                    </td>
+                    <td className="px-3 py-2.5 text-[#57606A] dark:text-[#94A3B8]">
+                      {rv.descricao}
+                    </td>
+                    <td className="py-2.5 pr-4 pl-3 text-right font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                      {rv.voto}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Key Bills Comparison */}
+      {p.votes.length > 0 && (
+        <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                Votações em projetos-chave vs. seu perfil
+              </h2>
+              <p className="mt-0.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Comparativo entre o posicionamento registrado e a tendência dos
+                seus 8 eixos.
+              </p>
+            </div>
+            <select
+              aria-label="Filtrar votações por eixo"
+              value={axisFilter}
+              onChange={(e) =>
+                setAxisFilter(e.target.value as IdeologyAxis | 'todos')
+              }
+              className="rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+            >
+              <option value="todos">Todos os eixos</option>
+              {IDEOLOGY_AXES.map((axis) => (
+                <option key={axis} value={axis}>
+                  {AXIS_METADATA[axis].label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b-2 border-[#1B2430] text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
+                  <th className="py-2.5 pr-4 pl-4">Projeto</th>
+                  <th className="px-3 py-2.5">Eixo</th>
+                  <th className="px-3 py-2.5 text-center">Voto</th>
+                  <th className="px-3 py-2.5 text-center">Seu perfil</th>
+                  <th className="py-2.5 pr-4 pl-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                {voteRows.map(({ bill, voto, userExpected, status }) => (
+                  <tr key={bill.id}>
+                    <td className="py-3 pr-4 pl-4">
+                      <span className="font-mono text-xs font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                        {bill.codigo}
+                      </span>{' '}
+                      <span className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                        {bill.data}
+                      </span>
+                      <p className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                        {bill.titulo}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3 text-xs whitespace-nowrap text-[#57606A] dark:text-[#94A3B8]">
+                      {AXIS_METADATA[bill.eixo].label}
+                    </td>
+                    <td className="px-3 py-3 text-center font-mono text-xs font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                      {getVoteLabel(voto)}
+                    </td>
+                    <td className="px-3 py-3 text-center font-mono text-xs font-semibold text-[#1A6B70] dark:text-[#3DA5AC]">
+                      {getVoteLabel(userExpected)}
+                    </td>
+                    <td className="py-3 pr-4 pl-3 text-right text-xs">
+                      {status === 'alinhado' && (
+                        <span className="inline-flex items-center gap-1 font-medium text-[#1A6B70] dark:text-[#3DA5AC]">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Alinhado
+                        </span>
+                      )}
+                      {status === 'divergente' && (
+                        <span className="inline-flex items-center gap-1 font-medium text-[#57606A] dark:text-[#94A3B8]">
+                          <XCircle className="h-3.5 w-3.5" />
+                          Divergente
+                        </span>
+                      )}
+                      {status === 'neutro' && (
+                        <span className="inline-flex items-center gap-1 text-[#57606A]">
+                          <MinusCircle className="h-3.5 w-3.5" />
+                          Neutro
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Transparent Spending */}
+      <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Cota parlamentar vs. mediana de referência
+          </h2>
+          <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+            Variação em relação à mediana de {p.uf}:{' '}
+            <strong
+              className={`font-mono ${
+                spendingDiffPct <= 0
+                  ? 'text-[#1A6B70] dark:text-[#3DA5AC]'
+                  : 'text-[#92400E] dark:text-[#FDE68A]'
+              }`}
+            >
+              {spendingDiffPct > 0 ? `+${spendingDiffPct}` : spendingDiffPct}%
+            </strong>
+          </p>
+
+          <div className="mt-4 h-[270px] w-full min-w-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3 dark:border-[#273649] dark:bg-[#151F2B]">
+            <ProfileSpendingChart
+              data={spendingChartData}
+              gridColor={gridColor}
+              tickColor={tickColor}
+              mutedTickColor={mutedTickColor}
+              tooltipStyle={tooltipStyle}
+            />
+          </div>
+          <p className="mt-2.5 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+            Gastos abaixo ou iguais à mediana estadual partem de 10,00 (sem
+            premiar parlamentares milionários), sofrendo penalidade progressiva
+            acima da mediana e descontos adicionais para rubricas de maior risco
+            (&gt;15%) e divulgação parlamentar (&gt;20%). Sem despesa registrada,
+            aplica-se teto conservador (4,50 — dado parcial).
+          </p>
+        </div>
+
+        <div className="lg:col-span-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Despesas por rubrica
+            </h2>
+            <span className="font-mono text-sm font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+              {formatCurrency(p.pillarDetails.eficienciaGastos.gastoAnual)}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+            Rubricas de maior risco:{' '}
+            <strong
+              className={`font-mono ${
+                p.pillarDetails.eficienciaGastos.percentualAltoRisco > 15
+                  ? 'text-[#92400E] dark:text-[#FDE68A]'
+                  : 'text-[#1B2430] dark:text-[#E8EDF2]'
+              }`}
+            >
+              {p.pillarDetails.eficienciaGastos.percentualAltoRisco}%
+            </strong>
+            {p.pillarDetails.eficienciaGastos.divulgacaoPct !== undefined && (
+              <>
+                {' · '}Divulgação:{' '}
+                <strong
+                  className={`font-mono ${
+                    p.pillarDetails.eficienciaGastos.divulgacaoPct > 20
+                      ? 'text-[#92400E] dark:text-[#FDE68A]'
+                      : 'text-[#1B2430] dark:text-[#E8EDF2]'
+                  }`}
+                >
+                  {p.pillarDetails.eficienciaGastos.divulgacaoPct}%
+                </strong>
+              </>
+            )}
+          </p>
+
+          <div className="mt-4 divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
+            {p.pillarDetails.eficienciaGastos.categorias.map((cat) => {
+              const total = Math.max(
+                1,
+                p.pillarDetails.eficienciaGastos.gastoAnual
+              );
+              const pct = Math.min(100, Math.round((cat.valor / total) * 100));
+              return (
+                <div key={cat.categoria} className="px-4 py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[#1B2430] dark:text-[#E8EDF2]">
+                        {cat.categoria}
+                      </span>
+                      {cat.altoRisco && (
+                        <span className="font-mono text-[10px] font-semibold text-[#92400E] uppercase dark:text-[#FDE68A]">
+                          Alto risco
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-mono text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                      {formatCurrency(cat.valor)}{' '}
+                      <span className="text-[#57606A] dark:text-[#94A3B8]">
+                        ({pct}%)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-1.5 h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
+                    <div
+                      className={
+                        cat.altoRisco
+                          ? 'h-full bg-[#B4761C]'
+                          : 'h-full bg-[#1B2430] dark:bg-[#DDD6C7]'
+                      }
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

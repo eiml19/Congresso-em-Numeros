@@ -1,0 +1,63 @@
+import { Award } from 'lucide-react';
+import { AwardTier, getAwardTier } from '@/lib/scoring';
+
+interface AwardBadgeProps {
+  score: number;
+  excludedFromRanking?: boolean;
+  integrityFactor: number;
+  compact?: boolean;
+}
+
+const AWARD_STYLES: Record<
+  AwardTier,
+  { label: string; shortLabel: string; classes: string; title: string }
+> = {
+  ouro: {
+    label: 'Selo Ouro',
+    shortLabel: 'Ouro',
+    classes:
+      'border-[#D9923B] bg-[#FDECC8] text-[#8A4B08] dark:border-[#E39652]/45 dark:bg-[#E39652]/14 dark:text-[#F0B27A]',
+    title: 'Selo Ouro: Nota Objetiva igual ou superior a 8,00 (com ficha limpa).',
+  },
+  prata: {
+    label: 'Selo Prata',
+    shortLabel: 'Prata',
+    classes:
+      'border-[#57606A]/35 bg-[#ECE7DC] text-[#1B2430] dark:border-[#94A3B8]/35 dark:bg-[#1D2A3A] dark:text-[#E8EDF2]',
+    title: 'Selo Prata: Nota Objetiva entre 7,50 e 7,99 (com ficha limpa).',
+  },
+  bronze: {
+    label: 'Selo Bronze',
+    shortLabel: 'Bronze',
+    classes:
+      'border-[#A45622]/40 bg-[#C46D29]/8 text-[#7C3D12] dark:border-[#D6874A]/40 dark:bg-[#D6874A]/12 dark:text-[#E3A878]',
+    title: 'Selo Bronze: Nota Objetiva entre 7,00 e 7,49 (com ficha limpa).',
+  },
+};
+
+export function AwardBadge({
+  score,
+  excludedFromRanking = false,
+  integrityFactor,
+  compact = false,
+}: AwardBadgeProps) {
+  const tier = getAwardTier(score, excludedFromRanking, integrityFactor);
+  if (!tier) return null;
+
+  const style = AWARD_STYLES[tier];
+
+  return (
+    <span
+      title={style.title}
+      className={`inline-flex items-center gap-1 rounded-sm border font-medium whitespace-nowrap ${style.classes} ${
+        compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
+      }`}
+    >
+      <Award
+        aria-hidden="true"
+        className={compact ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
+      />
+      <span>{compact ? style.shortLabel : style.label}</span>
+    </span>
+  );
+}

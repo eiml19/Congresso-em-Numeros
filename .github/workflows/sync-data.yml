@@ -1,0 +1,88 @@
+name: Sync Congress Data
+
+on:
+  schedule:
+    # Todo domingo às 06:00 UTC (03:00 BRT)
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+    inputs:
+      year:
+        description: 'Ano de referência da sincronização (ex.: 2025 ou 2027 na 58.ª Legislatura)'
+        required: false
+        default: '2025'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-congress-data
+  cancel-in-progress: false
+
+jobs:
+  sync-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync official Congress data (Câmara, Senado, CGU)
+        env:
+          SYNC_YEAR: ${{ github.event.inputs.year || '2025' }}
+          TRANSPARENCIA_API_KEY: ${{ secrets.TRANSPARENCIA_API_KEY }}
+        run: npm run sync
+
+      - name: Sync key bill nominal votes and calibrate 8 axes
+        run: npm run sync:votes
+
+      - name: Apply 2027 transition status and newly elected members
+        run: npm run sync:transition2027
+
+      - name: Verify snapshot integrity and unit tests
+        run: |
+          node -e "
+            const fs = require('fs');
+            const snapPath = 'public/data/parliamentarians-snapshot.json';
+            const aliasesPath = 'data/nameAliases.json';
+            const stat = fs.statSync(snapPath);
+            if (stat.size < 500 * 1024) {
+              throw new Error('Snapshot muito pequeno: ' + stat.size + ' bytes');
+            }
+            const snap = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+            if (typeof snap.updatedAt !== 'string' || !snap.updatedAt) {
+              throw new Error('Campo updatedAt ausente no snapshot');
+            }
+            if (!Array.isArray(snap.items) || snap.items.length < 500) {
+              throw new Error('Quantidade de parlamentares inválida: ' + (snap.items?.length ?? 0));
+            }
+            const cam = snap.items.filter((p) => !p.id.startsWith('tse2026-') && p.casa === 'camara').length;
+            const sen = snap.items.filter((p) => !p.id.startsWith('tse2026-') && p.casa === 'senado').length;
+            if (cam < 500 || sen < 75) {
+              throw new Error('Cobertura insuficiente: Câmara=' + cam + ', Senado=' + sen);
+            }
+            JSON.parse(fs.readFileSync(aliasesPath, 'utf8'));
+            console.log('Integridade OK:', { bytes: stat.size, total: snap.items.length, camara: cam, senado: sen, updatedAt: snap.updatedAt });
+          "
+          npm test
+
+      - name: Commit and push updated snapshot if changed
+        run: |
+          if [ -n "$(git status --porcelain public/data/ data/nameAliases.json data/transition2027.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/data/ data/nameAliases.json data/transition2027.json
+            git commit -m "chore(data): atualização semanal do snapshot legislativo"
+            git push origin HEAD:main
+          else
+            echo "Nenhuma alteração nos dados oficiais. Commit ignorado."
+          fi

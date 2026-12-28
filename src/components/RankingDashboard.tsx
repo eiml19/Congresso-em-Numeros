@@ -1,0 +1,1110 @@
+'use client';
+
+import { useDeferredValue, useMemo, useState } from 'react';
+import { Link, useTransitionRouter } from 'next-view-transitions';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Scale,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
+import {
+  SPECTRUM_OPTIONS,
+  calculateDistributionStats,
+  calculateIdeologicalMatch,
+  classifyPoliticalSpectrum,
+  formatScore,
+  formatUpdatedAtPtBr,
+  formatVotes,
+  getExclusionBadgeLabel,
+  getHouseLabel,
+  getInstitutionalRoleLabel,
+  getMandateTransitionLabel,
+  getObjectiveScoreColor,
+  getSpectrumLabel,
+  isFloorLeader,
+} from '@/lib/scoring';
+import {
+  filterParliamentarians,
+  getFilterOptions,
+  getKeyBills,
+} from '@/services/parliamentApi';
+import {
+  GenderType,
+  HouseType,
+  IntegrityFilterOption,
+  PoliticalSpectrum,
+  SortOption,
+} from '@/types/parliament';
+import { IdeologyEnginePanel } from '@/components/IdeologyEnginePanel';
+import { IntegrityBadge } from '@/components/IntegrityBadge';
+import { AwardBadge } from '@/components/AwardBadge';
+import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
+import { MathFormula } from '@/components/MathFormula';
+
+const PAGE_SIZE = 25;
+
+export function RankingDashboard() {
+  const router = useTransitionRouter();
+  const {
+    ideologyProfile,
+    userBillPositions,
+    ignoreConvictions,
+    setIgnoreConvictions,
+    compareIds,
+    toggleCompare,
+    isInCompare,
+    parliamentarians,
+    catalogMeta,
+    updatedAt,
+    catalogLoading,
+    catalogError,
+    refreshCatalog,
+    showToast,
+  } = useAppContext();
+
+  const [search, setSearch] = useState('');
+  const [casa, setCasa] = useState<HouseType | 'todas'>('todas');
+  const [uf, setUf] = useState('TODOS');
+  const [partido, setPartido] = useState('TODOS');
+  const [sexo, setSexo] = useState<GenderType | 'todos'>('todos');
+  const [espectro, setEspectro] = useState<PoliticalSpectrum | 'todos'>(
+    'todos'
+  );
+  const [integridade, setIntegridade] =
+    useState<IntegrityFilterOption>('todos');
+  const [showExcluded, setShowExcluded] = useState(false);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('objective-desc');
+  const [page, setPage] = useState(1);
+
+  const secondaryFilterCount =
+    (sexo !== 'todos' ? 1 : 0) +
+    (espectro !== 'todos' ? 1 : 0) +
+    (integridade !== 'todos' ? 1 : 0) +
+    (showExcluded ? 1 : 0) +
+    (ignoreConvictions ? 1 : 0);
+
+  const deferredSearch = useDeferredValue(search);
+  const deferredIdeology = useDeferredValue(ideologyProfile);
+  const deferredBillPositions = useDeferredValue(userBillPositions);
+
+  const filterOptions = useMemo(
+    () => getFilterOptions(parliamentarians),
+    [parliamentarians]
+  );
+
+  const rows = useMemo(() => {
+    const filtered = filterParliamentarians(parliamentarians, {
+      casa,
+      uf,
+      partido,
+      search: deferredSearch,
+      sexo,
+      espectro,
+      integridade,
+      showExcluded,
+    });
+    const bills = getKeyBills();
+    const enriched = filtered.map((p) => {
+      const displayScore = ignoreConvictions
+        ? p.baseObjectiveScore
+        : p.objectiveScore;
+      return {
+        ...p,
+        displayScore,
+        matchPct: calculateIdeologicalMatch(
+          deferredIdeology,
+          p.ideology,
+          p.votes,
+          bills,
+          deferredBillPositions
+        ),
+        spectrumLabel: getSpectrumLabel(classifyPoliticalSpectrum(p.ideology)),
+      };
+    });
+
+    return enriched.sort((a, b) => {
+      // Parlamentares fora do ranking (quando exibidos na busca ou filtro opcional) ficam após os elegíveis
+      const aEx = a.excludedFromRanking ? 1 : 0;
+      const bEx = b.excludedFromRanking ? 1 : 0;
+      if (aEx !== bEx) return aEx - bEx;
+      if (aEx === 1 && bEx === 1) {
+        return a.nome.localeCompare(b.nome, 'pt-BR');
+      }
+
+      switch (sortBy) {
+        case 'objective-desc':
+          if (b.displayScore !== a.displayScore) {
+            return b.displayScore - a.displayScore;
+          }
+          return a.nome.localeCompare(b.nome, 'pt-BR');
+        case 'objective-asc':
+          if (a.displayScore !== b.displayScore) {
+            return a.displayScore - b.displayScore;
+          }
+          return a.nome.localeCompare(b.nome, 'pt-BR');
+        case 'match-desc':
+          if (b.matchPct !== a.matchPct) {
+            return b.matchPct - a.matchPct;
+          }
+          return b.displayScore - a.displayScore;
+        case 'match-asc':
+          if (a.matchPct !== b.matchPct) {
+            return a.matchPct - b.matchPct;
+          }
+          return b.displayScore - a.displayScore;
+        case 'age-desc': {
+          const ageA = a.idade ?? -1;
+          const ageB = b.idade ?? -1;
+          if (ageB !== ageA) return ageB - ageA;
+          return a.nome.localeCompare(b.nome, 'pt-BR');
+        }
+        case 'age-asc': {
+          const ageA = a.idade ?? 999;
+          const ageB = b.idade ?? 999;
+          if (ageA !== ageB) return ageA - ageB;
+          return a.nome.localeCompare(b.nome, 'pt-BR');
+        }
+        case 'votes-desc': {
+          const vA = a.votosEleicao ?? -1;
+          const vB = b.votosEleicao ?? -1;
+          if (vB !== vA) return vB - vA;
+          return a.nome.localeCompare(b.nome, 'pt-BR');
+        }
+        case 'name-asc':
+          return a.nome.localeCompare(b.nome, 'pt-BR');
+      }
+    });
+  }, [
+    parliamentarians,
+    casa,
+    uf,
+    partido,
+    deferredSearch,
+    sexo,
+    espectro,
+    integridade,
+    showExcluded,
+    sortBy,
+    deferredIdeology,
+    deferredBillPositions,
+    ignoreConvictions,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * PAGE_SIZE;
+  const pageRows = useMemo(
+    () => rows.slice(pageStart, pageStart + PAGE_SIZE),
+    [rows, pageStart]
+  );
+
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    casa !== 'todas' ||
+    uf !== 'TODOS' ||
+    partido !== 'TODOS' ||
+    sexo !== 'todos' ||
+    espectro !== 'todos' ||
+    integridade !== 'todos' ||
+    showExcluded ||
+    sortBy !== 'objective-desc';
+
+  const resetFilters = () => {
+    setSearch('');
+    setCasa('todas');
+    setUf('TODOS');
+    setPartido('TODOS');
+    setSexo('todos');
+    setEspectro('todos');
+    setIntegridade('todos');
+    setShowExcluded(false);
+    setSortBy('objective-desc');
+    setPage(1);
+    showToast('Filtros redefinidos.');
+  };
+
+  const eligibleRows = useMemo(
+    () => rows.filter((item) => !item.excludedFromRanking),
+    [rows]
+  );
+
+  const distribution = useMemo(
+    () => calculateDistributionStats(eligibleRows.map((item) => item.displayScore)),
+    [eligibleRows]
+  );
+
+  const averageMatch = useMemo(() => {
+    if (eligibleRows.length === 0) return 0;
+    return Math.round(
+      eligibleRows.reduce((acc, item) => acc + item.matchPct, 0) /
+        eligibleRows.length
+    );
+  }, [eligibleRows]);
+
+  const avgColor = getObjectiveScoreColor(distribution.media);
+
+  return (
+    <div className="space-y-8">
+      {/* Editorial Hero */}
+      <section className="border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div className="max-w-2xl space-y-2.5">
+            <p className="text-xs text-[#57606A] dark:text-[#94A3B8]">
+              {catalogLoading
+                ? 'Carregando base pré-processada do Congresso...'
+                : catalogMeta?.liveConnected
+                  ? `Câmara (${catalogMeta.camaraCount}) · Senado (${catalogMeta.senadoCount}) · Base CEAP/CEAPS ${catalogMeta.spendingYear} · Atualizado em ${formatUpdatedAtPtBr(updatedAt ?? catalogMeta.syncedAt)}`
+                  : 'Base local de contingência'}
+            </p>
+
+            <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1A3A5C] sm:text-4xl dark:text-[#E8EDF2]">
+              Ranking do Congresso Nacional
+            </h1>
+            <p className="text-sm leading-relaxed text-[#57606A] sm:text-[15px] dark:text-[#94A3B8]">
+              Todos os parlamentares em exercício avaliados pelas APIs oficiais
+              com dois índices independentes:{' '}
+              <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                Nota objetiva (0 a 10)
+              </strong>{' '}
+              e{' '}
+              <strong className="font-medium text-[#1A6B70] dark:text-[#3DA5AC]">
+                Match ideológico (0% a 100%)
+              </strong>
+              .
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-6 pt-2 lg:pt-0">
+            <div>
+              <p className="text-[11px] font-medium tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                Média objetiva
+              </p>
+              <p
+                className={`mt-0.5 font-serif text-3xl font-semibold tabular-nums ${avgColor.textClass}`}
+              >
+                {formatScore(distribution.media)}
+              </p>
+            </div>
+            <div
+              className="h-12 w-px bg-[#DDD6C7] dark:bg-[#273649]"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-[11px] font-medium tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                Match médio
+              </p>
+              <p className="mt-0.5 font-serif text-3xl font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                {averageMatch}%
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Distribution calibration strip (Média, Mediana, P25, P75, >= 8,00) */}
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#DDD6C7] pt-3.5 text-xs dark:border-[#273649]">
+          <span className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+            Distribuição da régua ({distribution.count})
+          </span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-serif text-sm tabular-nums">
+            <span className="text-[#57606A] dark:text-[#94A3B8]">
+              P25:{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                {formatScore(distribution.p25)}
+              </strong>
+            </span>
+            <span className="text-[#57606A] dark:text-[#94A3B8]">
+              Mediana:{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                {formatScore(distribution.mediana)}
+              </strong>
+            </span>
+            <span className="text-[#57606A] dark:text-[#94A3B8]">
+              P75:{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                {formatScore(distribution.p75)}
+              </strong>
+            </span>
+            <span className="text-[#57606A] dark:text-[#94A3B8]">
+              Selo Ouro (≥ 8,00):{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                {distribution.acimaDe8Count} ({distribution.acimaDe8Pct.toString().replace('.', ',')}%)
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        {/* Aviso explícito de neutralidade ideológica */}
+        <div className="mt-4 flex items-start gap-2.5 rounded-sm border border-[#1A6B70]/20 border-l-[3px] border-l-[#1A6B70] bg-[#1A6B70]/[0.07] px-3.5 py-2.5 text-xs text-[#57606A] dark:border-[#3DA5AC]/25 dark:border-l-[#3DA5AC] dark:bg-[#3DA5AC]/[0.08] dark:text-[#94A3B8]">
+          <Scale
+            aria-hidden="true"
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#1A6B70] dark:text-[#3DA5AC]"
+          />
+          <p>
+            <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+              Critério estritamente técnico:
+            </strong>{' '}
+            este ranking <strong>não considera</strong> se o que o parlamentar
+            defende é bom ou ruim, porque isso é subjetivo e depende do ponto de
+            vista de cada cidadão. Selos de mérito (ficha limpa):{' '}
+            <strong>Ouro</strong> (≥ 8,00), <strong>Prata</strong> (7,50–7,99) e{' '}
+            <strong>Bronze</strong> (7,00–7,49).
+          </p>
+        </div>
+      </section>
+
+      {/* Ideology Engine */}
+      <IdeologyEnginePanel />
+
+      {/* Filters & Ordering */}
+      <section aria-label="Filtros e ordenação" className="space-y-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="relative lg:col-span-3">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#57606A]"
+            />
+            <input
+              type="search"
+              aria-label="Buscar parlamentar por nome, partido ou estado"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Buscar nome, partido ou UF..."
+              className="w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] py-1.5 pr-3 pl-8 text-sm text-[#1B2430] placeholder:text-[#57606A] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2] dark:focus:border-[#3DA5AC]"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              aria-label="Filtrar por Casa legislativa"
+              value={casa}
+              onChange={(e) => {
+                setCasa(e.target.value as HouseType | 'todas');
+                setPage(1);
+              }}
+              className="w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1.5 text-sm text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+            >
+              <option value="todas">Todas as Casas</option>
+              <option value="camara">Câmara dos Deputados</option>
+              <option value="senado">Senado Federal</option>
+            </select>
+          </div>
+
+          <div className="lg:col-span-1">
+            <select
+              aria-label="Filtrar por Estado (UF)"
+              value={uf}
+              onChange={(e) => {
+                setUf(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2 py-1.5 text-sm text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+            >
+              <option value="TODOS">UF</option>
+              {filterOptions.ufs.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              aria-label="Filtrar por Partido"
+              value={partido}
+              onChange={(e) => {
+                setPartido(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1.5 text-sm text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+            >
+              <option value="TODOS">Todos os Partidos</option>
+              {filterOptions.partidos.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              aria-label="Ordenar ranking"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as SortOption);
+                setPage(1);
+              }}
+              className="w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1.5 text-sm font-medium text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+            >
+              <option value="objective-desc">Nota objetiva (↓)</option>
+              <option value="objective-asc">Nota objetiva (↑)</option>
+              <option value="match-desc">Match (↓)</option>
+              <option value="match-asc">Match (↑)</option>
+              <option value="age-desc">Idade (mais velhos)</option>
+              <option value="age-asc">Idade (mais jovens)</option>
+              <option value="votes-desc">Votos (↓)</option>
+              <option value="name-asc">Nome (A–Z)</option>
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <button
+              type="button"
+              aria-expanded={showMoreFilters}
+              onClick={() => setShowMoreFilters((prev) => !prev)}
+              className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-sm font-medium transition-colors ${
+                showMoreFilters || secondaryFilterCount > 0
+                  ? 'border-[#1A6B70] bg-[#1A6B70]/10 text-[#1A6B70] dark:border-[#3DA5AC] dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]'
+                  : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:border-[#A8A29E] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                Mais filtros
+                {secondaryFilterCount > 0 ? ` (${secondaryFilterCount})` : ''}
+              </span>
+              {showMoreFilters ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Painel expansível: Filtros secundários */}
+        {showMoreFilters && (
+          <div className="space-y-3 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3.5 dark:border-[#273649] dark:bg-[#151F2B]">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <select
+                aria-label="Filtrar por gênero"
+                value={sexo}
+                onChange={(e) => {
+                  setSexo(e.target.value as GenderType | 'todos');
+                  setPage(1);
+                }}
+                className="w-full rounded border border-[#DDD6C7] bg-[#ECE7DC] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
+              >
+                <option value="todos">Gênero: Homens e Mulheres</option>
+                <option value="M">Somente Homens</option>
+                <option value="F">Somente Mulheres</option>
+              </select>
+
+              <select
+                aria-label="Filtrar por posição política"
+                value={espectro}
+                onChange={(e) => {
+                  setEspectro(e.target.value as PoliticalSpectrum | 'todos');
+                  setPage(1);
+                }}
+                className="w-full rounded border border-[#DDD6C7] bg-[#ECE7DC] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
+              >
+                <option value="todos">Posição política: Todas</option>
+                {SPECTRUM_OPTIONS.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filtrar por integridade"
+                value={integridade}
+                onChange={(e) => {
+                  setIntegridade(e.target.value as IntegrityFilterOption);
+                  setPage(1);
+                }}
+                className="w-full rounded border border-[#DDD6C7] bg-[#ECE7DC] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
+              >
+                <option value="todos">Integridade: Todos</option>
+                <option value="ficha-limpa">Somente Ficha limpa</option>
+                <option value="condenacoes">Com condenação (F&lt;1)</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#DDD6C7] pt-2.5 dark:border-[#273649]">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#1B2430] select-none dark:text-[#E8EDF2]">
+                <input
+                  type="checkbox"
+                  checked={showExcluded}
+                  onChange={(e) => {
+                    setShowExcluded(e.target.checked);
+                    setPage(1);
+                  }}
+                  className="h-3.5 w-3.5 accent-[#1A6B70]"
+                />
+                <span>
+                  Mostrar cargos institucionais, licenciados, encerrados e
+                  eleitos 2027
+                </span>
+              </label>
+
+              <label
+                title="Exibe apenas a nota base técnica antes de aplicar o fator judicial (F_integridade). Os alertas judiciais continuam visíveis."
+                className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#1B2430] select-none dark:text-[#E8EDF2]"
+              >
+                <input
+                  type="checkbox"
+                  checked={ignoreConvictions}
+                  onChange={(e) => setIgnoreConvictions(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#1A6B70]"
+                />
+                <span className="underline decoration-dotted underline-offset-2">
+                  Ver nota sem fator judicial
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
+
+        {/* Anti-misleading-screenshot persistent banner when ignoreConvictions is ON */}
+        {ignoreConvictions && (
+          <div className="flex items-start gap-2.5 border border-[#B4761C]/40 border-l-4 border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <strong>Modo de simulação ativo:</strong> as condenações foram
+              desconsideradas no cálculo da nota apenas para análise técnica.
+              Os selos de integridade, alertas judiciais e a nota real com
+              penalidade permanecem visíveis em cada linha.
+            </div>
+          </div>
+        )}
+
+        {catalogError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#B33A3A]/30 border-l-4 border-l-[#B33A3A] bg-[#FEF2F2] px-4 py-3 text-xs text-[#B33A3A] dark:border-[#DF6A6A]/30 dark:bg-[#450A0A]/50 dark:text-[#FECACA]"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <div>
+                <strong>Não foi possível atualizar a base mais recente.</strong>{' '}
+                Exibindo os dados já disponíveis localmente.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => refreshCatalog()}
+              className="cursor-pointer rounded border border-[#B33A3A]/40 bg-[#FAF8F3] px-3 py-1 font-medium text-[#B33A3A] transition-colors hover:bg-[#FEE2E2] dark:border-[#FECACA]/40 dark:bg-transparent dark:text-[#FECACA] dark:hover:bg-[#7F1D1D]/40"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        <div
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57606A] dark:text-[#94A3B8]"
+        >
+          <span>
+            Exibindo{' '}
+            <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+              {rows.length === 0 ? 0 : pageStart + 1}–
+              {Math.min(pageStart + PAGE_SIZE, rows.length)}
+            </strong>{' '}
+            de{' '}
+            <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+              {rows.length}
+            </strong>{' '}
+            parlamentares
+          </span>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="cursor-pointer font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Loading Skeleton or Empty State */}
+      {catalogLoading && parliamentarians.length === 0 ? (
+        <div
+          aria-label="Carregando ranking de parlamentares"
+          className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]"
+        >
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="flex items-center justify-between gap-4 px-4 py-3.5"
+            >
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 animate-pulse rounded-full bg-[#DDD6C7] dark:bg-[#273649]" />
+                <div className="space-y-1.5">
+                  <div className="h-3.5 w-40 animate-pulse rounded bg-[#DDD6C7] dark:bg-[#273649]" />
+                  <div className="h-2.5 w-28 animate-pulse rounded bg-[#E8EDF2] dark:bg-[#1D2A3A]" />
+                </div>
+              </div>
+              <div className="flex items-center gap-6">
+                <div className="h-4 w-12 animate-pulse rounded bg-[#DDD6C7] dark:bg-[#273649]" />
+                <div className="hidden h-4 w-10 animate-pulse rounded bg-[#DDD6C7] sm:block dark:bg-[#273649]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="flex flex-col items-center justify-center border-y border-[#DDD6C7] bg-[#FAF8F3] px-6 py-14 text-center dark:border-[#273649] dark:bg-[#151F2B]">
+          <Search
+            aria-hidden="true"
+            className="mb-3 h-8 w-8 text-[#94A3B8] dark:text-[#57606A]"
+          />
+          <p className="font-serif text-lg font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+            Nenhum parlamentar corresponde aos filtros atuais.
+          </p>
+          <p className="mt-1 max-w-md text-xs text-[#57606A] dark:text-[#94A3B8]">
+            Experimente remover algum filtro, buscar por outro nome ou incluir
+            cargos institucionais e licenciados na pesquisa.
+          </p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="mt-5 min-h-10 cursor-pointer rounded border border-[#1B2430] bg-[#FAF8F3] px-4 py-2 text-xs font-medium text-[#1B2430] transition-colors hover:bg-[#1B2430] hover:text-white dark:border-[#E8EDF2] dark:bg-transparent dark:text-[#E8EDF2] dark:hover:bg-[#E8EDF2] dark:hover:text-[#0E151D]"
+          >
+            Limpar todos os filtros
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Desktop Editorial Table */}
+          <div className="hidden rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] shadow-xs md:block dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full border-collapse text-left">
+              <thead className="sticky top-20 z-20 bg-[#E2EFEF] dark:bg-[#1D2A3A]">
+                <tr className="border-b-2 border-[#1A6B70] text-[11px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
+                  <th scope="col" className="w-12 py-3 pr-2 pl-4 text-right">#</th>
+                  <th scope="col" className="py-3 pr-4 pl-3">Parlamentar</th>
+                  <th scope="col" className="w-40 px-4 py-3 text-right">Nota objetiva</th>
+                  <th scope="col" className="w-32 px-4 py-3 text-right">Match</th>
+                  <th scope="col" className="px-4 py-3">Integridade</th>
+                  <th scope="col" className="w-28 py-3 pr-4 pl-2 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                {pageRows.map((p, idx) => {
+                  const globalRank = pageStart + idx + 1;
+                  const selected = isInCompare(p.id);
+                  const compareFull =
+                    compareIds.length >= MAX_COMPARE && !selected;
+                  const scoreColor = getObjectiveScoreColor(p.displayScore);
+                  const hasPenalty = p.integrityFactor < 1.0;
+                  const isExcluded = Boolean(p.excludedFromRanking);
+                  const isPresident =
+                    p.exclusionReason === 'CARGO_INSTITUCIONAL';
+                  const exclusionLabel = getExclusionBadgeLabel(
+                    p.exclusionReason
+                  );
+                  const leaderTag = isFloorLeader(p.institutionalRole)
+                    ? getInstitutionalRoleLabel(p.institutionalRole)
+                    : null;
+                  const mandateTag = getMandateTransitionLabel(
+                    p.mandateStatus2027
+                  );
+
+                  return (
+                    <tr
+                      key={p.id}
+                      onClick={() => router.push(`/parlamentar/${p.id}`)}
+                      className="group cursor-pointer transition-colors even:bg-[#F7F4EC] hover:bg-[#F2EDE2] dark:even:bg-[#182330]/50 dark:hover:bg-[#1D2A3A]"
+                    >
+                      <td className="py-3 pr-2 pl-4 text-right font-mono text-xs text-[#57606A] tabular-nums dark:text-[#94A3B8]">
+                        {isExcluded ? '—' : globalRank}
+                      </td>
+
+                      <td className="py-3 pr-4 pl-3">
+                        <div className="flex items-center gap-3">
+                          <ParliamentarianAvatar
+                            nome={p.nome}
+                            avatarUrl={p.avatarUrl}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                href={`/parlamentar/${p.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="truncate text-sm font-semibold text-[#1B2430] group-hover:underline dark:text-[#E8EDF2]"
+                              >
+                                {p.nome}
+                              </Link>
+                              <AwardBadge
+                                score={p.objectiveScore}
+                                excludedFromRanking={p.excludedFromRanking}
+                                integrityFactor={p.integrityFactor}
+                                compact
+                              />
+                              {leaderTag && (
+                                <span className="rounded-sm border border-[#1A6B70]/30 bg-[#1A6B70]/8 px-1.5 py-0.5 text-[10px] font-medium text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]">
+                                  {leaderTag}
+                                </span>
+                              )}
+                              {mandateTag &&
+                                (!isExcluded ||
+                                  p.mandateStatus2027 === 'NOVO_MANDATO') && (
+                                <span
+                                  className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-medium ${
+                                    p.mandateStatus2027 === 'NAO_CONTINUA'
+                                      ? 'border-[#DDD6C7] bg-[#E8EDF2] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A]/70 dark:text-[#94A3B8]'
+                                      : p.mandateStatus2027 === 'ELEITO_SENADOR' ||
+                                          p.mandateStatus2027 ===
+                                            'ELEITO_DEPUTADO' ||
+                                          p.mandateStatus2027 === 'NOVO_MANDATO'
+                                        ? 'border-[#1A6B70]/30 bg-[#1A6B70]/8 text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]'
+                                        : 'border-[#DDD6C7] bg-[#ECE7DC] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]'
+                                  }`}
+                                >
+                                  {mandateTag}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                              <span className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                                {p.partido}-{p.uf}
+                              </span>
+                              <span
+                                className={`inline-flex items-center rounded-sm px-1.5 py-0.25 text-[10px] font-semibold ${
+                                  p.casa === 'camara'
+                                    ? 'bg-[#E3F1F1] text-[#145357] dark:bg-[#1A6B70]/25 dark:text-[#52B8BF]'
+                                    : 'bg-[#E3EAF4] text-[#1A3A5C] dark:bg-[#1A3A5C]/45 dark:text-[#7DA6D2]'
+                                }`}
+                              >
+                                {getHouseLabel(p.casa)}
+                              </span>
+                              {p.idade ? <span>· {p.idade} anos</span> : null}
+                              {sortBy === 'votes-desc' && p.votosEleicao ? (
+                                <span>
+                                  · {formatVotes(p.votosEleicao)} votos
+                                  {p.votosEstimados ? ' (est.)' : ''}
+                                </span>
+                              ) : null}
+                            </div>
+                            {isExcluded && exclusionLabel && (
+                              <div className="mt-1 inline-block rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 text-[10px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]">
+                                {exclusionLabel}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3 text-right">
+                        {isExcluded ? (
+                          <span className="font-serif text-xs text-[#57606A] dark:text-[#94A3B8]">
+                            —
+                          </span>
+                        ) : (
+                          <>
+                            <div
+                              className={`font-serif text-base font-semibold tabular-nums ${scoreColor.textClass}`}
+                            >
+                              {formatScore(p.displayScore)}
+                            </div>
+                            <div className="mt-1 ml-auto h-[3px] w-20 bg-[#DDD6C7] dark:bg-[#273649]">
+                              <div
+                                className={`h-full ${scoreColor.barClass}`}
+                                style={{
+                                  width: `${Math.min(100, p.displayScore * 10)}%`,
+                                }}
+                              />
+                            </div>
+                            {p.isPartialData && (
+                              <div
+                                title={
+                                  p.partialReason ??
+                                  'Dado parcial: mandato inferior a 90 dias no período ou pilar obrigatório indisponível.'
+                                }
+                                className="mt-1 inline-block rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]"
+                              >
+                                Dado parcial
+                              </div>
+                            )}
+                            {ignoreConvictions && hasPenalty && (
+                              <div className="mt-1 font-mono text-[10px] font-medium text-[#92400E] dark:text-[#FDE68A]">
+                                c/ condenação: {formatScore(p.objectiveScore)}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3 text-right">
+                        {isPresident ? (
+                          <span className="font-serif text-xs text-[#57606A] dark:text-[#94A3B8]">
+                            —
+                          </span>
+                        ) : (
+                          <>
+                            <div className="font-serif text-base font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                              {p.matchPct}%
+                            </div>
+                            <div className="mt-1 ml-auto h-[3px] w-16 bg-[#DDD6C7] dark:bg-[#273649]">
+                              <div
+                                className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
+                                style={{ width: `${p.matchPct}%` }}
+                              />
+                            </div>
+                          </>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <IntegrityBadge
+                          factor={p.integrityFactor}
+                          processLabel={p.integrityProcess}
+                          compact
+                          minimalClean
+                        />
+                      </td>
+
+                      <td className="py-3 pr-4 pl-2 text-right">
+                        <button
+                          type="button"
+                          disabled={compareFull}
+                          aria-pressed={selected}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCompare(p.id);
+                          }}
+                          className={`cursor-pointer rounded px-2 py-1 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                            selected
+                              ? 'bg-[#E3F1F1] font-semibold text-[#145357] dark:bg-[#1A6B70]/25 dark:text-[#52B8BF]'
+                              : 'font-medium text-[#1A6B70] hover:bg-[#E3F1F1] hover:text-[#145357] dark:text-[#3DA5AC] dark:hover:bg-[#1D2A3A] dark:hover:text-[#52B8BF]'
+                          }`}
+                        >
+                          {selected ? '✓ Na lista' : '+ Comparar'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile List */}
+          <div className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] md:hidden dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
+            {pageRows.map((p, idx) => {
+              const globalRank = pageStart + idx + 1;
+              const selected = isInCompare(p.id);
+              const compareFull = compareIds.length >= MAX_COMPARE && !selected;
+              const scoreColor = getObjectiveScoreColor(p.displayScore);
+              const hasPenalty = p.integrityFactor < 1.0;
+              const isExcluded = Boolean(p.excludedFromRanking);
+              const isPresident = p.exclusionReason === 'CARGO_INSTITUCIONAL';
+              const exclusionLabel = getExclusionBadgeLabel(p.exclusionReason);
+              const leaderTag = isFloorLeader(p.institutionalRole)
+                ? getInstitutionalRoleLabel(p.institutionalRole)
+                : null;
+              const mandateTag = getMandateTransitionLabel(p.mandateStatus2027);
+
+              return (
+                <article
+                  key={p.id}
+                  onClick={() => router.push(`/parlamentar/${p.id}`)}
+                  className="cursor-pointer px-4 py-3.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <ParliamentarianAvatar
+                        nome={p.nome}
+                        avatarUrl={p.avatarUrl}
+                        size="sm"
+                      />
+                      <div>
+                        <div className="flex flex-wrap items-baseline gap-1.5">
+                          <span className="font-mono text-[11px] text-[#57606A] tabular-nums dark:text-[#94A3B8]">
+                            {isExcluded ? '—' : `${globalRank}.`}
+                          </span>
+                          <Link
+                            href={`/parlamentar/${p.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]"
+                          >
+                            {p.nome}
+                          </Link>
+                          <AwardBadge
+                            score={p.objectiveScore}
+                            excludedFromRanking={p.excludedFromRanking}
+                            integrityFactor={p.integrityFactor}
+                            compact
+                          />
+                          {leaderTag && (
+                            <span className="rounded-sm border border-[#1A6B70]/30 bg-[#1A6B70]/8 px-1 py-0.5 text-[9px] font-medium text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:text-[#3DA5AC]">
+                              {leaderTag}
+                            </span>
+                          )}
+                          {mandateTag &&
+                            (!isExcluded ||
+                              p.mandateStatus2027 === 'NOVO_MANDATO') && (
+                            <span
+                              className={`rounded-sm border px-1 py-0.5 text-[9px] font-medium ${
+                                p.mandateStatus2027 === 'NAO_CONTINUA'
+                                  ? 'border-[#DDD6C7] bg-[#E8EDF2] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A]/70 dark:text-[#94A3B8]'
+                                  : p.mandateStatus2027 === 'ELEITO_SENADOR' ||
+                                      p.mandateStatus2027 ===
+                                        'ELEITO_DEPUTADO' ||
+                                      p.mandateStatus2027 === 'NOVO_MANDATO'
+                                    ? 'border-[#1A6B70]/30 bg-[#1A6B70]/8 text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]'
+                                    : 'border-[#DDD6C7] bg-[#ECE7DC] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]'
+                              }`}
+                            >
+                              {mandateTag}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#57606A] dark:text-[#94A3B8]">
+                          {p.partido}-{p.uf} · {getHouseLabel(p.casa)}
+                          {p.idade ? ` · ${p.idade} anos` : ''}
+                        </p>
+                        {isExcluded && exclusionLabel && (
+                          <span className="mt-1 inline-block rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 text-[10px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]">
+                            {exclusionLabel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={compareFull}
+                      aria-pressed={selected}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCompare(p.id);
+                      }}
+                      className={`shrink-0 cursor-pointer text-xs disabled:opacity-35 ${
+                        selected
+                          ? 'font-semibold text-[#1A6B70] dark:text-[#3DA5AC]'
+                          : 'font-medium text-[#57606A] dark:text-[#94A3B8]'
+                      }`}
+                    >
+                      {selected ? '✓ Na lista' : '+ Comparar'}
+                    </button>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-5">
+                      <div>
+                        <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
+                          Nota objetiva
+                        </span>
+                        {isExcluded ? (
+                          <span className="font-mono text-sm text-[#57606A] dark:text-[#94A3B8]">
+                            —
+                          </span>
+                        ) : (
+                          <>
+                            <span
+                              className={`font-serif text-base font-semibold tabular-nums ${scoreColor.textClass}`}
+                            >
+                              {formatScore(p.displayScore)}
+                            </span>
+                            {p.isPartialData && (
+                              <span
+                                title={p.partialReason}
+                                className="ml-1.5 rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1 py-0.5 font-mono text-[9px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]"
+                              >
+                                Dado parcial
+                              </span>
+                            )}
+                            {ignoreConvictions && hasPenalty && (
+                              <span className="block font-mono text-[10px] text-[#92400E] dark:text-[#FDE68A]">
+                                c/ cond.: {formatScore(p.objectiveScore)}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      <div>
+                        <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
+                          Match
+                        </span>
+                        <span className="font-serif text-base font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                          {isPresident ? '—' : `${p.matchPct}%`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <IntegrityBadge
+                      factor={p.integrityFactor}
+                      compact
+                      minimalClean
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD6C7] pb-4 text-xs text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+              <span>
+                Página{' '}
+                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                  {safePage}
+                </strong>{' '}
+                de{' '}
+                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                  {totalPages}
+                </strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#1B2430] hover:bg-[#E8EDF2] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Anterior</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#1B2430] hover:bg-[#E8EDF2] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+                >
+                  <span>Próxima</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Editorial LaTeX Formula Footer */}
+      <div className="flex flex-col justify-between gap-2 pt-2 text-xs text-[#57606A] lg:flex-row lg:items-center dark:text-[#94A3B8]">
+        <div className="py-1 text-xs leading-relaxed text-[#1B2430] sm:text-sm dark:text-[#E8EDF2]">
+          <MathFormula
+            tex="\text{Nota Objetiva} = (0{,}25A + 0{,}25P + 0{,}25E + 0{,}20T + 0{,}05M) \times F_{\text{integridade}}"
+            className="inline-block"
+          />
+        </div>
+        <Link
+          href="/metodologia"
+          className="shrink-0 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+        >
+          Ler metodologia completa →
+        </Link>
+      </div>
+    </div>
+  );
+}

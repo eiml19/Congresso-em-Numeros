@@ -1,0 +1,720 @@
+{
+  "_comment": "aliases: { '<nome do parlamentar normalizado>': ['<nome como aparece na fonte externa, normalizado>'] }. 'unmatched' é gerado automaticamente pelo sync e contém apenas os casos que continuaram sem correspondência (revisão manual).",
+  "aliases": {
+    "yury bruno": [
+      "yury paredao"
+    ],
+    "rafael fera": [
+      "rafael bento ex parlamentar lebrao nos termos art 78 ldo 2025 e mensagem 95 cn 06 11 25"
+    ],
+    "professora marcivania": [
+      "marcivania flexa ex parlamentar maria goreth nos termos art 78 ldo 2025 e mensagem 95 cn 06 11 25"
+    ]
+  },
+  "unmatched": {
+    "generatedAt": "2026-12-28T23:32:45.956Z",
+    "observacao": "Somente casos que continuaram sem match após normalização (nome parlamentar + nome civil + aliases). Revise e, se for a mesma pessoa, adicione em \"aliases\".",
+    "housing": {
+      "metodos": {
+        "exact": 154,
+        "subset": 2
+      },
+      "parlamentaresSemMatch": [
+        {
+          "casa": "senado",
+          "nome": "Alan Rick",
+          "nomeCivil": "Alan Rick Miranda"
+        },
+        {
+          "casa": "senado",
+          "nome": "Alessandro Vieira",
+          "nomeCivil": "Alessandro Vieira"
+        },
+        {
+          "casa": "senado",
+          "nome": "Ana Paula Lobato",
+          "nomeCivil": "Ana Paula Dias Lobato Nova Alves"
+        },
+        {
+          "casa": "senado",
+          "nome": "Angelo Coronel",
+          "nomeCivil": "Angelo Mario Coronel de Azevedo Martins"
+        },
+        {
+          "casa": "senado",
+          "nome": "Angelo Coronel",
+          "nomeCivil": "Angelo Mario Coronel de Azevedo Martins"
+        },
+        {
+          "casa": "senado",
+          "nome": "Astronauta Marcos Pontes",
+          "nomeCivil": "Marcos Cesar Pontes"
+        },
+        {
+          "casa": "senado",
+          "nome": "Beto Faro",
+          "nomeCivil": "José Roberto Oliveira Faro"
+        },
+        {
+          "casa": "senado",
+          "nome": "Beto Faro",
+          "nomeCivil": "José Roberto Oliveira Faro"
+        },
+        {
+          "casa": "senado",
+          "nome": "Camilo Santana",
+          "nomeCivil": "Camilo Sobreira de Santana"
+        },
+        {
+          "casa": "senado",
+          "nome": "Carlos Fávaro",
+          "nomeCivil": "Carlos Henrique Baqueta Fávaro"
+        },
+        {
+          "casa": "senado",
+          "nome": "Carlos Portinho",
+          "nomeCivil": "Carlos Francisco Portinho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Carlos Viana",
+          "nomeCivil": "Carlos Alberto Dias Viana"
+        },
+        {
+          "casa": "senado",
+          "nome": "Chico Rodrigues",
+          "nomeCivil": "Francisco de Assis Rodrigues"
+        },
+        {
+          "casa": "senado",
+          "nome": "Cid Gomes",
+          "nomeCivil": "Cid Ferreira Gomes"
+        },
+        {
+          "casa": "senado",
+          "nome": "Ciro Nogueira",
+          "nomeCivil": "Ciro Nogueira Lima Filho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Cleitinho",
+          "nomeCivil": "Cleiton Gontijo de Azevedo"
+        },
+        {
+          "casa": "senado",
+          "nome": "Cleitinho",
+          "nomeCivil": "Cleiton Gontijo de Azevedo"
+        },
+        {
+          "casa": "senado",
+          "nome": "Confúcio Moura",
+          "nomeCivil": "Confúcio Aires Moura"
+        },
+        {
+          "casa": "senado",
+          "nome": "Damares Alves",
+          "nomeCivil": "Damares Regina Alves"
+        },
+        {
+          "casa": "senado",
+          "nome": "Daniella Ribeiro",
+          "nomeCivil": "Daniella Velloso Borges Ribeiro"
+        },
+        {
+          "casa": "senado",
+          "nome": "Davi Alcolumbre",
+          "nomeCivil": "David Samuel Alcolumbre Tobelem"
+        },
+        {
+          "casa": "senado",
+          "nome": "Dr. Hiran",
+          "nomeCivil": "Hiran Manuel Gonçalves da Silva"
+        },
+        {
+          "casa": "senado",
+          "nome": "Dra. Eudócia",
+          "nomeCivil": "Eudocia Maria Holanda de Araujo Caldas"
+        },
+        {
+          "casa": "senado",
+          "nome": "Eduardo Braga",
+          "nomeCivil": "Carlos Eduardo de Souza Braga"
+        },
+        {
+          "casa": "senado",
+          "nome": "Eduardo Girão",
+          "nomeCivil": "Luis Eduardo Grangeiro Girão"
+        },
+        {
+          "casa": "senado",
+          "nome": "Eduardo Gomes",
+          "nomeCivil": "Carlos Eduardo Torres Gomes"
+        },
+        {
+          "casa": "senado",
+          "nome": "Efraim Filho",
+          "nomeCivil": "Efraim de Araújo Morais Filho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Eliziane Gama",
+          "nomeCivil": "Eliziane Pereira Gama Melo"
+        },
+        {
+          "casa": "senado",
+          "nome": "Esperidião Amin",
+          "nomeCivil": "Esperidião Amin Helou Filho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Fabiano Contarato",
+          "nomeCivil": "Fabiano Contarato"
+        },
+        {
+          "casa": "senado",
+          "nome": "Fernando Dueire",
+          "nomeCivil": "Fernando Antonio Caminha Dueire"
+        },
+        {
+          "casa": "senado",
+          "nome": "Flávio Arns",
+          "nomeCivil": "Flávio José Arns"
+        },
+        {
+          "casa": "senado",
+          "nome": "Flávio Bolsonaro",
+          "nomeCivil": "Flávio Nantes Bolsonaro"
+        },
+        {
+          "casa": "senado",
+          "nome": "Giordano",
+          "nomeCivil": "Alexandre Luiz Giordano"
+        },
+        {
+          "casa": "senado",
+          "nome": "Hamilton Mourão",
+          "nomeCivil": "Antonio Hamilton Martins Mourão"
+        },
+        {
+          "casa": "senado",
+          "nome": "Humberto Costa",
+          "nomeCivil": "Humberto Sérgio Costa Lima"
+        },
+        {
+          "casa": "senado",
+          "nome": "Irajá",
+          "nomeCivil": "Irajá Silvestre Filho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Ivete da Silveira",
+          "nomeCivil": "Ivete Marli Appel da Silveira"
+        },
+        {
+          "casa": "senado",
+          "nome": "Izalci Lucas",
+          "nomeCivil": "Izalci Lucas Ferreira"
+        },
+        {
+          "casa": "senado",
+          "nome": "Jader Barbalho",
+          "nomeCivil": "Jader Fontenelle Barbalho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Jaime Bagattoli",
+          "nomeCivil": "Jaime Maximino Bagattoli"
+        },
+        {
+          "casa": "senado",
+          "nome": "Jaques Wagner",
+          "nomeCivil": "Jaques Wagner"
+        },
+        {
+          "casa": "senado",
+          "nome": "Jayme Campos",
+          "nomeCivil": "Jayme Veríssimo de Campos"
+        },
+        {
+          "casa": "senado",
+          "nome": "Jorge Kajuru",
+          "nomeCivil": "Jorge Kajuru Reis da Costa Nasser"
+        },
+        {
+          "casa": "senado",
+          "nome": "Jorge Seif",
+          "nomeCivil": "Jorge Seif Júnior"
+        },
+        {
+          "casa": "senado",
+          "nome": "Jussara Lima",
+          "nomeCivil": "Antônia Jussara Gomes Alves Sousa Lima"
+        },
+        {
+          "casa": "senado",
+          "nome": "Laércio Oliveira",
+          "nomeCivil": "Laércio José de Oliveira"
+        },
+        {
+          "casa": "senado",
+          "nome": "Leany Lemos",
+          "nomeCivil": "Leany Barreiro de Sousa Lemos"
+        },
+        {
+          "casa": "senado",
+          "nome": "Leany Lemos",
+          "nomeCivil": "Leany Barreiro de Sousa Lemos"
+        },
+        {
+          "casa": "senado",
+          "nome": "Lucas Barreto",
+          "nomeCivil": "Luiz Cantuária Barreto"
+        },
+        {
+          "casa": "senado",
+          "nome": "Luis Carlos Heinze",
+          "nomeCivil": "Luis Carlos Heinze"
+        },
+        {
+          "casa": "senado",
+          "nome": "Magno Malta",
+          "nomeCivil": "Magno Pereira Malta"
+        },
+        {
+          "casa": "senado",
+          "nome": "Mara Gabrilli",
+          "nomeCivil": "Mara Cristina Gabrilli"
+        },
+        {
+          "casa": "senado",
+          "nome": "Marcelo Castro",
+          "nomeCivil": "Marcelo Costa e Castro"
+        },
+        {
+          "casa": "senado",
+          "nome": "Marcio Bittar",
+          "nomeCivil": "Marcio Miguel Bittar"
+        },
+        {
+          "casa": "senado",
+          "nome": "Marcos Rogério",
+          "nomeCivil": "Marcos Rogério da Silva Brito"
+        },
+        {
+          "casa": "senado",
+          "nome": "Marcos do Val",
+          "nomeCivil": "Marcos Ribeiro do Val"
+        },
+        {
+          "casa": "senado",
+          "nome": "Nelsinho Trad",
+          "nomeCivil": "Nelson Trad Filho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Omar Aziz",
+          "nomeCivil": "Omar José Abdel Aziz"
+        },
+        {
+          "casa": "senado",
+          "nome": "Oriovisto Guimarães",
+          "nomeCivil": "Oriovisto Guimaraes"
+        },
+        {
+          "casa": "senado",
+          "nome": "Otto Alencar",
+          "nomeCivil": "Otto Roberto Mendonça de Alencar"
+        },
+        {
+          "casa": "senado",
+          "nome": "Paulo Paim",
+          "nomeCivil": "Paulo Renato Paim"
+        },
+        {
+          "casa": "senado",
+          "nome": "Plínio Valério",
+          "nomeCivil": "Francisco Plínio Valério Tomaz"
+        },
+        {
+          "casa": "senado",
+          "nome": "Professora Dorinha Seabra",
+          "nomeCivil": "Maria Auxiliadora Seabra Rezende"
+        },
+        {
+          "casa": "senado",
+          "nome": "Randolfe Rodrigues",
+          "nomeCivil": "Randolph Frederich Rodrigues Alves"
+        },
+        {
+          "casa": "senado",
+          "nome": "Renan Calheiros",
+          "nomeCivil": "José Renan Vasconcelos Calheiros"
+        },
+        {
+          "casa": "senado",
+          "nome": "Renan Filho",
+          "nomeCivil": "José Renan Vasconcelos Calheiros Filho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Renzo Braz",
+          "nomeCivil": "Renzo do Amaral Braz"
+        },
+        {
+          "casa": "senado",
+          "nome": "Renzo Braz",
+          "nomeCivil": "Renzo do Amaral Braz"
+        },
+        {
+          "casa": "senado",
+          "nome": "Roberta Acioly",
+          "nomeCivil": "Roberta Leontina Xisto Acioly"
+        },
+        {
+          "casa": "senado",
+          "nome": "Rogerio Marinho",
+          "nomeCivil": "Rogério Simonetti Marinho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Rogério Carvalho",
+          "nomeCivil": "Rogério Carvalho Santos"
+        },
+        {
+          "casa": "senado",
+          "nome": "Romário",
+          "nomeCivil": "Romario de Souza Faria"
+        },
+        {
+          "casa": "senado",
+          "nome": "Sergio Moro",
+          "nomeCivil": "Sergio Fernando Moro"
+        },
+        {
+          "casa": "senado",
+          "nome": "Soraya Thronicke",
+          "nomeCivil": "Soraya Vieira Thronicke"
+        },
+        {
+          "casa": "senado",
+          "nome": "Styvenson Valentim",
+          "nomeCivil": "Eann Styvenson Valentim Mendes"
+        },
+        {
+          "casa": "senado",
+          "nome": "Sérgio Petecão",
+          "nomeCivil": "Sérgio de Oliveira Cunha"
+        },
+        {
+          "casa": "senado",
+          "nome": "Teresa Leitão",
+          "nomeCivil": "Maria Teresa Leitão de Melo"
+        },
+        {
+          "casa": "senado",
+          "nome": "Tereza Cristina",
+          "nomeCivil": "Tereza Cristina Correa da Costa Dias"
+        },
+        {
+          "casa": "senado",
+          "nome": "Vanderlan Cardoso",
+          "nomeCivil": "Vanderlan Vieira Cardoso"
+        },
+        {
+          "casa": "senado",
+          "nome": "Veneziano Vital do Rêgo",
+          "nomeCivil": "Veneziano Vital do Rêgo Segundo Neto"
+        },
+        {
+          "casa": "senado",
+          "nome": "Veneziano Vital do Rêgo",
+          "nomeCivil": "Veneziano Vital do Rêgo Segundo Neto"
+        },
+        {
+          "casa": "senado",
+          "nome": "Wellington Fagundes",
+          "nomeCivil": "Wellington Antonio Fagundes"
+        },
+        {
+          "casa": "senado",
+          "nome": "Weverton",
+          "nomeCivil": "Weverton Rocha Marques de Sousa"
+        },
+        {
+          "casa": "senado",
+          "nome": "Wilder Morais",
+          "nomeCivil": "Wilder Pedro de Morais"
+        },
+        {
+          "casa": "senado",
+          "nome": "Zenaide Maia",
+          "nomeCivil": "Zenaide Maia Calado Pereira dos Santos"
+        },
+        {
+          "casa": "senado",
+          "nome": "Zequinha Marinho",
+          "nomeCivil": "José da Cruz Marinho"
+        }
+      ],
+      "nomesDaFonteSemDono": [
+        "leila barros",
+        "wellington dias"
+      ]
+    },
+    "emendas": {
+      "metodos": {
+        "exact": 550,
+        "subset": 13,
+        "alias": 3
+      },
+      "parlamentaresSemMatch": [
+        {
+          "casa": "camara",
+          "nome": "André Fernandes",
+          "nomeCivil": "ANDRÉ FERNANDES DE MOURA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Charles Fernandes",
+          "nomeCivil": "CHARLES FERNANDES SILVEIRA SANTANA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Dr Flávio",
+          "nomeCivil": "FLAVIO CAMPOS FERREIRA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Geraldo Mendes",
+          "nomeCivil": "GERALDO GABRIEL MENDES"
+        },
+        {
+          "casa": "camara",
+          "nome": "Gilmar Machado",
+          "nomeCivil": "GILMAR ALVES MACHADO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Guilherme Derrite",
+          "nomeCivil": "GUILHERME MURARO DERRITE"
+        },
+        {
+          "casa": "camara",
+          "nome": "Gustavo Gayer",
+          "nomeCivil": "GUSTAVO GAYER MACHADO DE ARAUJO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Hildo Rocha",
+          "nomeCivil": "HILDO AUGUSTO DA ROCHA NETO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Inácio Arruda",
+          "nomeCivil": "INÁCIO FRANCISCO DE ASSIS NUNES ARRUDA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Júnior Mano",
+          "nomeCivil": "ANTÔNIO LUIZ RODRIGUES MANO JÚNIOR"
+        },
+        {
+          "casa": "camara",
+          "nome": "Juscelino Filho",
+          "nomeCivil": "JOSE JUSCELINO DOS SANTOS REZENDE FILHO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Marcelo Nilo",
+          "nomeCivil": "JOSÉ MARCELO DO NASCIMENTO NILO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Marina Silva",
+          "nomeCivil": "MARIA OSMARINA MARINA DA SILVA VAZ DE LIMA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Milton Vieira",
+          "nomeCivil": "MILTON VIEIRA PINTO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Missionário José Olimpio",
+          "nomeCivil": "JOSÉ OLIMPIO SILVEIRA MORAES"
+        },
+        {
+          "casa": "camara",
+          "nome": "Moaceny Félix",
+          "nomeCivil": "JOSÉ MOACENY FÉLIX RODRIGUES FILHO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Paulo Pimenta",
+          "nomeCivil": "PAULO ROBERTO SEVERO PIMENTA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Paulo Teixeira",
+          "nomeCivil": "LUIZ PAULO TEIXEIRA FERREIRA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Priscila Costa",
+          "nomeCivil": "PRISCILA BEZERRA DA COSTA"
+        },
+        {
+          "casa": "camara",
+          "nome": "Ricardo Abrão",
+          "nomeCivil": "RICARDO MARTINS DAVID"
+        },
+        {
+          "casa": "camara",
+          "nome": "Silvio Costa Filho",
+          "nomeCivil": "SILVIO SERAFIM COSTA FILHO"
+        },
+        {
+          "casa": "camara",
+          "nome": "Sônia Guajajara",
+          "nomeCivil": "SONIA BONE DE SOUSA SILVA"
+        },
+        {
+          "casa": "senado",
+          "nome": "Camilo Santana",
+          "nomeCivil": "Camilo Sobreira de Santana"
+        },
+        {
+          "casa": "senado",
+          "nome": "Dra. Eudócia",
+          "nomeCivil": "Eudocia Maria Holanda de Araujo Caldas"
+        },
+        {
+          "casa": "senado",
+          "nome": "Leany Lemos",
+          "nomeCivil": "Leany Barreiro de Sousa Lemos"
+        },
+        {
+          "casa": "senado",
+          "nome": "Renan Filho",
+          "nomeCivil": "José Renan Vasconcelos Calheiros Filho"
+        },
+        {
+          "casa": "senado",
+          "nome": "Renzo Braz",
+          "nomeCivil": "Renzo do Amaral Braz"
+        },
+        {
+          "casa": "senado",
+          "nome": "Roberta Acioly",
+          "nomeCivil": "Roberta Leontina Xisto Acioly"
+        }
+      ],
+      "autoresDaFonteSemDono": [
+        {
+          "autor": "augusta brito",
+          "totalEmpenhadoPago": 68539714
+        },
+        {
+          "autor": "fernando farias",
+          "totalEmpenhadoPago": 68539714
+        },
+        {
+          "autor": "rodrigo cunha",
+          "totalEmpenhadoPago": 68539709
+        },
+        {
+          "autor": "rodrigo pacheco",
+          "totalEmpenhadoPago": 68494375
+        },
+        {
+          "autor": "mecias jesus",
+          "totalEmpenhadoPago": 68371464
+        },
+        {
+          "autor": "leila barros",
+          "totalEmpenhadoPago": 68193010
+        },
+        {
+          "autor": "dayany bittencourt",
+          "totalEmpenhadoPago": 37275985
+        },
+        {
+          "autor": "otto alencar filho",
+          "totalEmpenhadoPago": 37275985
+        },
+        {
+          "autor": "dra mayra pinheiro",
+          "totalEmpenhadoPago": 37275984
+        },
+        {
+          "autor": "dr benjamim",
+          "totalEmpenhadoPago": 37275983
+        },
+        {
+          "autor": "roseana sarney",
+          "totalEmpenhadoPago": 37275983
+        },
+        {
+          "autor": "ossesio silva",
+          "totalEmpenhadoPago": 37275980
+        },
+        {
+          "autor": "ely santos",
+          "totalEmpenhadoPago": 37270490
+        },
+        {
+          "autor": "newton bonin",
+          "totalEmpenhadoPago": 37247956
+        },
+        {
+          "autor": "eunicio oliveira",
+          "totalEmpenhadoPago": 37198966
+        },
+        {
+          "autor": "tadeu oliveira",
+          "totalEmpenhadoPago": 37175984
+        },
+        {
+          "autor": "odair cunha",
+          "totalEmpenhadoPago": 37018009
+        },
+        {
+          "autor": "vicentinho",
+          "totalEmpenhadoPago": 36872896
+        },
+        {
+          "autor": "jose guimaraes",
+          "totalEmpenhadoPago": 36721086
+        },
+        {
+          "autor": "reginete bispo",
+          "totalEmpenhadoPago": 36368082
+        },
+        {
+          "autor": "alex santana",
+          "totalEmpenhadoPago": 36119661
+        },
+        {
+          "autor": "ivan valente",
+          "totalEmpenhadoPago": 34674675
+        },
+        {
+          "autor": "delegado ramagem",
+          "totalEmpenhadoPago": 33110526
+        },
+        {
+          "autor": "eduardo bolsonaro",
+          "totalEmpenhadoPago": 32644805
+        },
+        {
+          "autor": "guilherme boulos",
+          "totalEmpenhadoPago": 29863841
+        },
+        {
+          "autor": "carla zambelli",
+          "totalEmpenhadoPago": 27100000
+        }
+      ]
+    }
+  }
+}

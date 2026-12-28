@@ -1,0 +1,91 @@
+import { Link } from 'next-view-transitions';
+import { TWELVE_AXES_URL } from '@/lib/scoring';
+
+export function Footer() {
+  return (
+    <footer className="mt-16 border-t border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-start">
+          <div className="max-w-2xl space-y-3">
+            <img
+              src="/logo.png"
+              alt="Congresso em Números"
+              width={150}
+              height={138}
+              className="h-16 w-auto object-contain dark:hidden"
+            />
+            <img
+              src="/logo-dark.png"
+              alt="Congresso em Números"
+              width={150}
+              height={138}
+              className="hidden h-16 w-auto object-contain dark:block"
+            />
+            <p className="text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+              Portal independente de jornalismo de dados e transparência
+              pública. Os indicadores objetivos de desempenho e integridade são
+              separados matematicamente do alinhamento ideológico. Dados
+              oficiais obtidos em{' '}
+              <span className="font-mono text-[#1B2430] dark:text-[#DDD6C7]">
+                dadosabertos.camara.leg.br
+              </span>
+              ,{' '}
+              <span className="font-mono text-[#1B2430] dark:text-[#DDD6C7]">
+                legis.senado.leg.br
+              </span>{' '}
+              e{' '}
+              <span className="font-mono text-[#1B2430] dark:text-[#DDD6C7]">
+                adm.senado.gov.br (CEAPS 2025)
+              </span>
+              .
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-6 text-xs font-medium text-[#57606A] dark:text-[#94A3B8]">
+            <Link href="/" className="hover:text-[#1B2430] dark:hover:text-white">
+              Início
+            </Link>
+            <Link
+              href="/ranking"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Ranking
+            </Link>
+            <Link
+              href="/partidos"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Ranking Partidário
+            </Link>
+            <Link
+              href="/estados"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Ranking dos Estados
+            </Link>
+            <Link
+              href="/comparar"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Comparador
+            </Link>
+            <Link
+              href="/metodologia"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Metodologia Aberta
+            </Link>
+            <a
+              href={TWELVE_AXES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+            >
+              Teste 12axes ↗
+            </a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,175 @@
+import { calculateDistributionStats, getAwardTier } from '@/lib/scoring';
+import { HouseType, Parliamentarian } from '@/types/parliament';
+
+export type BrazilRegion =
+  | 'Norte'
+  | 'Nordeste'
+  | 'Centro-Oeste'
+  | 'Sudeste'
+  | 'Sul';
+
+export const BRAZIL_REGIONS: BrazilRegion[] = [
+  'Norte',
+  'Nordeste',
+  'Centro-Oeste',
+  'Sudeste',
+  'Sul',
+];
+
+export interface StateMeta {
+  uf: string;
+  nome: string;
+  regiao: BrazilRegion;
+}
+
+export const BRAZIL_STATES: Record<string, StateMeta> = {
+  AC: { uf: 'AC', nome: 'Acre', regiao: 'Norte' },
+  AL: { uf: 'AL', nome: 'Alagoas', regiao: 'Nordeste' },
+  AP: { uf: 'AP', nome: 'Amapá', regiao: 'Norte' },
+  AM: { uf: 'AM', nome: 'Amazonas', regiao: 'Norte' },
+  BA: { uf: 'BA', nome: 'Bahia', regiao: 'Nordeste' },
+  CE: { uf: 'CE', nome: 'Ceará', regiao: 'Nordeste' },
+  DF: { uf: 'DF', nome: 'Distrito Federal', regiao: 'Centro-Oeste' },
+  ES: { uf: 'ES', nome: 'Espírito Santo', regiao: 'Sudeste' },
+  GO: { uf: 'GO', nome: 'Goiás', regiao: 'Centro-Oeste' },
+  MA: { uf: 'MA', nome: 'Maranhão', regiao: 'Nordeste' },
+  MT: { uf: 'MT', nome: 'Mato Grosso', regiao: 'Centro-Oeste' },
+  MS: { uf: 'MS', nome: 'Mato Grosso do Sul', regiao: 'Centro-Oeste' },
+  MG: { uf: 'MG', nome: 'Minas Gerais', regiao: 'Sudeste' },
+  PA: { uf: 'PA', nome: 'Pará', regiao: 'Norte' },
+  PB: { uf: 'PB', nome: 'Paraíba', regiao: 'Nordeste' },
+  PR: { uf: 'PR', nome: 'Paraná', regiao: 'Sul' },
+  PE: { uf: 'PE', nome: 'Pernambuco', regiao: 'Nordeste' },
+  PI: { uf: 'PI', nome: 'Piauí', regiao: 'Nordeste' },
+  RJ: { uf: 'RJ', nome: 'Rio de Janeiro', regiao: 'Sudeste' },
+  RN: { uf: 'RN', nome: 'Rio Grande do Norte', regiao: 'Nordeste' },
+  RS: { uf: 'RS', nome: 'Rio Grande do Sul', regiao: 'Sul' },
+  RO: { uf: 'RO', nome: 'Rondônia', regiao: 'Norte' },
+  RR: { uf: 'RR', nome: 'Roraima', regiao: 'Norte' },
+  SC: { uf: 'SC', nome: 'Santa Catarina', regiao: 'Sul' },
+  SP: { uf: 'SP', nome: 'São Paulo', regiao: 'Sudeste' },
+  SE: { uf: 'SE', nome: 'Sergipe', regiao: 'Nordeste' },
+  TO: { uf: 'TO', nome: 'Tocantins', regiao: 'Norte' },
+};
+
+export interface StateRankingRow {
+  uf: string;
+  nome: string;
+  regiao: BrazilRegion;
+  elegiveis: number;
+  totalBancada: number;
+  camaraCount: number;
+  senadoCount: number;
+  mediaObjetiva: number;
+  medianaObjetiva: number;
+  p25: number;
+  p75: number;
+  ouroCount: number;
+  prataCount: number;
+  bronzeCount: number;
+  condenadosCount: number;
+  melhorParlamentar: {
+    id: string;
+    nome: string;
+    partido: string;
+    nota: number;
+  } | null;
+}
+
+function isCurrentLegislatureMember(p: Parliamentarian): boolean {
+  if (p.isHistorical) return false;
+  if (p.mandateStatus2027 === 'NOVO_MANDATO' && (p.activeDays ?? 0) === 0) {
+    return false;
+  }
+  return true;
+}
+
+export function buildStateRankings(
+  parliamentarians: Parliamentarian[],
+  casa: HouseType | 'todas' = 'todas',
+  regiao: BrazilRegion | 'todas' = 'todas',
+  ignoreConvictions = false
+): StateRankingRow[] {
+  const activePool = parliamentarians.filter(isCurrentLegislatureMember);
+  const scoped =
+    casa === 'todas'
+      ? activePool
+      : activePool.filter((p) => p.casa === casa);
+
+  const byUf = new Map<string, Parliamentarian[]>();
+  for (const p of scoped) {
+    const uf = (p.uf || '').toUpperCase();
+    if (!uf || !BRAZIL_STATES[uf]) continue;
+    if (regiao !== 'todas' && BRAZIL_STATES[uf].regiao !== regiao) continue;
+    const arr = byUf.get(uf) ?? [];
+    arr.push(p);
+    byUf.set(uf, arr);
+  }
+
+  return Array.from(byUf.entries())
+    .map(([uf, members]) => {
+      const meta = BRAZIL_STATES[uf];
+      const eligible = members.filter((p) => !p.excludedFromRanking);
+      const scores = eligible.map((p) =>
+        ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore
+      );
+      const stats = calculateDistributionStats(scores);
+
+      let ouroCount = 0;
+      let prataCount = 0;
+      let bronzeCount = 0;
+      let condenadosCount = 0;
+      let best: {
+        id: string;
+        nome: string;
+        partido: string;
+        nota: number;
+      } | null = null;
+
+      for (const p of members) {
+        if (p.integrityFactor < 1.0) condenadosCount++;
+      }
+
+      for (const p of eligible) {
+        const score = ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore;
+        const tier = getAwardTier(
+          p.objectiveScore,
+          p.excludedFromRanking,
+          p.integrityFactor
+        );
+        if (tier === 'ouro') ouroCount++;
+        else if (tier === 'prata') prataCount++;
+        else if (tier === 'bronze') bronzeCount++;
+
+        if (!best || score > best.nota) {
+          best = { id: p.id, nome: p.nome, partido: p.partido, nota: score };
+        }
+      }
+
+      return {
+        uf,
+        nome: meta.nome,
+        regiao: meta.regiao,
+        elegiveis: eligible.length,
+        totalBancada: members.length,
+        camaraCount: members.filter((p) => p.casa === 'camara').length,
+        senadoCount: members.filter((p) => p.casa === 'senado').length,
+        mediaObjetiva: stats.media,
+        medianaObjetiva: stats.mediana,
+        p25: stats.p25,
+        p75: stats.p75,
+        ouroCount,
+        prataCount,
+        bronzeCount,
+        condenadosCount,
+        melhorParlamentar: best,
+      };
+    })
+    .filter((row) => row.elegiveis > 0)
+    .sort((a, b) => {
+      if (b.mediaObjetiva !== a.mediaObjetiva) {
+        return b.mediaObjetiva - a.mediaObjetiva;
+      }
+      return b.elegiveis - a.elegiveis;
+    });
+}
