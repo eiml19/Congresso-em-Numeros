@@ -27,6 +27,36 @@ import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 
 const SAMPLE_IDS = ['erika-hilton', 'nikolas-ferreira', 'alessandro-vieira'];
 
+const BRAZILIAN_UFS: ReadonlyArray<{ uf: string; name: string }> = [
+  { uf: 'AC', name: 'Acre' },
+  { uf: 'AL', name: 'Alagoas' },
+  { uf: 'AM', name: 'Amazonas' },
+  { uf: 'AP', name: 'Amapá' },
+  { uf: 'BA', name: 'Bahia' },
+  { uf: 'CE', name: 'Ceará' },
+  { uf: 'DF', name: 'Distrito Federal' },
+  { uf: 'ES', name: 'Espírito Santo' },
+  { uf: 'GO', name: 'Goiás' },
+  { uf: 'MA', name: 'Maranhão' },
+  { uf: 'MG', name: 'Minas Gerais' },
+  { uf: 'MS', name: 'Mato Grosso do Sul' },
+  { uf: 'MT', name: 'Mato Grosso' },
+  { uf: 'PA', name: 'Pará' },
+  { uf: 'PB', name: 'Paraíba' },
+  { uf: 'PE', name: 'Pernambuco' },
+  { uf: 'PI', name: 'Piauí' },
+  { uf: 'PR', name: 'Paraná' },
+  { uf: 'RJ', name: 'Rio de Janeiro' },
+  { uf: 'RN', name: 'Rio Grande do Norte' },
+  { uf: 'RO', name: 'Rondônia' },
+  { uf: 'RR', name: 'Roraima' },
+  { uf: 'RS', name: 'Rio Grande do Sul' },
+  { uf: 'SC', name: 'Santa Catarina' },
+  { uf: 'SE', name: 'Sergipe' },
+  { uf: 'SP', name: 'São Paulo' },
+  { uf: 'TO', name: 'Tocantins' },
+];
+
 interface HomeOverviewProps {
   initialData?: HomeInitialData | null;
 }
@@ -242,6 +272,43 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
               (7,50–7,99) e <strong>Bronze</strong> (7,00–7,49).
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Atalho rápido: Veja a bancada do seu estado */}
+      <section
+        aria-label="Veja a bancada do seu estado"
+        className="border-b border-[#DDD6C7] pb-8 dark:border-[#273649]"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <p className="font-mono text-[10px] font-semibold tracking-widest text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
+              Atalho por estado
+            </p>
+            <h2 className="mt-0.5 font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Veja a bancada do seu estado
+            </h2>
+          </div>
+          <Link
+            href="/estados"
+            className="text-xs font-medium text-[#1A6B70] underline underline-offset-4 hover:text-[#145559] dark:text-[#3DA5AC]"
+          >
+            Comparar médias entre estados →
+          </Link>
+        </div>
+
+        <div className="mt-3.5 grid grid-cols-6 gap-1.5 sm:grid-cols-9 md:grid-cols-14 lg:grid-cols-[repeat(27,minmax(0,1fr))]">
+          {BRAZILIAN_UFS.map(({ uf, name }) => (
+            <Link
+              key={uf}
+              href={`/ranking?uf=${uf}`}
+              title={`Ver deputados e senadores de ${name} (${uf})`}
+              aria-label={`Ver bancada de ${name} (${uf})`}
+              className="flex h-9 items-center justify-center rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] font-mono text-xs font-semibold text-[#1A3A5C] transition-colors hover:border-[#1A6B70] hover:bg-[#1A6B70] hover:text-white dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2] dark:hover:border-[#3DA5AC] dark:hover:bg-[#3DA5AC] dark:hover:text-[#0E151D]"
+            >
+              {uf}
+            </Link>
+          ))}
         </div>
       </section>
 

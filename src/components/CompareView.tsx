@@ -26,6 +26,7 @@ import { IdeologyEnginePanel } from '@/components/IdeologyEnginePanel';
 import { IntegrityBadge } from '@/components/IntegrityBadge';
 import { AwardBadge } from '@/components/AwardBadge';
 import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
+import { LegislatureSelector } from '@/components/LegislatureSelector';
 import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 import { ParliamentarianCombobox } from '@/components/ParliamentarianCombobox';
 
@@ -218,6 +219,9 @@ export function CompareView() {
             Contraste até 3 entre os {parliamentarians.length} parlamentares
             carregados nos 5 pilares objetivos e nos 8 eixos ideológicos.
           </p>
+          <div className="pt-1">
+            <LegislatureSelector />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">

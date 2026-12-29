@@ -257,24 +257,35 @@ export function getApiIntegrationMetadata() {
   };
 }
 
-export async function fetchCongressListClient(): Promise<{
+export async function fetchCongressListClient(
+  legislature?: 57 | 58
+): Promise<{
   updatedAt: string;
   items: Parliamentarian[];
   meta: CongressCatalogMeta;
 }> {
   // Lê diretamente o snapshot estático pré-processado (Fonte Única de Verdade)
   // Usa cache: 'no-cache' (ETag / 304) para garantir paridade imediata com o SSR do Perfil após qualquer sync
-  const snapshotRes = await fetch('/data/parliamentarians-snapshot.json', {
-    cache: 'no-cache',
-  });
-  if (snapshotRes.ok) {
-    const data = (await snapshotRes.json()) as {
-      updatedAt: string;
-      items: Parliamentarian[];
-      meta: CongressCatalogMeta;
-    };
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      return data;
+  const candidateUrls = legislature
+    ? [
+        `/data/snapshot-${legislature}.json`,
+        '/data/parliamentarians-snapshot.json',
+      ]
+    : ['/data/parliamentarians-snapshot.json'];
+
+  for (const url of candidateUrls) {
+    const snapshotRes = await fetch(url, {
+      cache: 'no-cache',
+    });
+    if (snapshotRes.ok) {
+      const data = (await snapshotRes.json()) as {
+        updatedAt: string;
+        items: Parliamentarian[];
+        meta: CongressCatalogMeta;
+      };
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        return data;
+      }
     }
   }
 

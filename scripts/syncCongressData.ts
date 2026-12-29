@@ -35,6 +35,7 @@ import {
   ParliamentarianRaw,
   PillarKey,
   SpendingCategory,
+  YearlyMandatePoint,
 } from '@/types/parliament';
 
 // ---------- CLI & Legislatura / Regra de Transição de 90 Dias ----------
@@ -1864,6 +1865,85 @@ async function main() {
     }
   }
 
+  // Referência anual (P90 de eventos na Câmara e votações no Senado) para evolução ano a ano
+  const computeP90 = (values: number[]): number => {
+    if (values.length === 0) return 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9));
+    return sorted[idx] ?? 0;
+  };
+  const camaraP90EventosByYear = new Map<number, number>();
+  const senadoP90VotacoesByYear = new Map<number, number>();
+  for (const yb of yearBundles) {
+    const camVals: number[] = [];
+    for (const dep of activeDeps) {
+      const k = String(dep.id);
+      const months = yb.camaraActiveMonths[k]?.length ?? 0;
+      const ev = yb.camaraEventos[k] ?? 0;
+      if (months >= 6 && ev > 0) camVals.push(ev);
+    }
+    camaraP90EventosByYear.set(yb.year, computeP90(camVals) || 1);
+
+    const senVals: number[] = [];
+    for (const cod of senIds) {
+      const k = String(cod);
+      const months = yb.senadoActiveMonths[k]?.length ?? 0;
+      const vot = yb.senadoDetails[k]?.votacoes ?? 0;
+      if (months >= 6 && vot > 0) senVals.push(vot);
+    }
+    senadoP90VotacoesByYear.set(yb.year, computeP90(senVals) || 1);
+  }
+
+  const buildCamaraYearlyHistory = (depId: number): YearlyMandatePoint[] => {
+    const k = String(depId);
+    return [...yearBundles]
+      .sort((a, b) => a.year - b.year)
+      .map((yb) => {
+        const gasto = Math.round(yb.camaraCeap[k]?.total ?? 0);
+        const mesesAtivos = yb.camaraActiveMonths[k]?.length ?? 0;
+        const participacoes = yb.camaraEventos[k] ?? 0;
+        const emExercicio = mesesAtivos > 0 || gasto > 0 || participacoes > 0;
+        const p90 = camaraP90EventosByYear.get(yb.year) ?? 1;
+        const presencaPct =
+          emExercicio && p90 > 0
+            ? Math.min(100, Math.round((participacoes / p90) * 100))
+            : null;
+        return {
+          year: yb.year,
+          gasto,
+          mesesAtivos,
+          emExercicio,
+          presencaPct,
+          participacoes,
+        };
+      });
+  };
+
+  const buildSenadoYearlyHistory = (cod: number): YearlyMandatePoint[] => {
+    const k = String(cod);
+    return [...yearBundles]
+      .sort((a, b) => a.year - b.year)
+      .map((yb) => {
+        const gasto = Math.round(yb.senadoCeaps[k]?.total ?? 0);
+        const mesesAtivos = yb.senadoActiveMonths[k]?.length ?? 0;
+        const participacoes = yb.senadoDetails[k]?.votacoes ?? 0;
+        const emExercicio = mesesAtivos > 0 || gasto > 0 || participacoes > 0;
+        const p90 = senadoP90VotacoesByYear.get(yb.year) ?? 1;
+        const presencaPct =
+          emExercicio && p90 > 0
+            ? Math.min(100, Math.round((participacoes / p90) * 100))
+            : null;
+        return {
+          year: yb.year,
+          gasto,
+          mesesAtivos,
+          emExercicio,
+          presencaPct,
+          participacoes,
+        };
+      });
+  };
+
   // Metadados atuais dos senadores (dataNascimento + Presidente do Senado)
   console.log('3/5 Buscando metadados atuais dos senadores e licenças curtas na Câmara...');
   const senMetaList = await runWithConcurrency(
@@ -2291,6 +2371,7 @@ async function main() {
         totalEventos2025: eventosTotal,
         ideologyNote: `Vetor estimado pela linha de base da bancada (${partido}). Abra o perfil para ver comissões, gabinete e proposições detalhadas.`,
       },
+      yearlyHistory: buildCamaraYearlyHistory(id),
       ideology: getPartyBaselineIdeology(partido),
       votes: [],
     });
@@ -2622,6 +2703,7 @@ async function main() {
         totalEventos2025: votacoesTotal,
         ideologyNote: `Vetor estimado pela linha de base da bancada (${partido}). Abra o perfil para ver votações nominais e relatorias recentes.`,
       },
+      yearlyHistory: buildSenadoYearlyHistory(codigo),
       ideology: getPartyBaselineIdeology(partido),
       votes: [],
     });
@@ -2735,6 +2817,17 @@ async function main() {
     }
   }
 
+  const availableLegislatures: (57 | 58)[] = [];
+  if (LEGISLATURA === 57 || fs.existsSync(SNAPSHOT_57_PATH)) {
+    availableLegislatures.push(57);
+  }
+  if (
+    LEGISLATURA === 58 ||
+    fs.existsSync(path.join(SNAPSHOT_DIR, 'snapshot-58.json'))
+  ) {
+    availableLegislatures.push(58);
+  }
+
   const allItems = [...items, ...archivedFrom57];
   const meta: CongressCatalogMeta = {
     camaraCount: activeDeps.length,
@@ -2752,6 +2845,7 @@ async function main() {
       legislaturaAtual: LEGISLATURA,
     }),
     legislaturaAtual: LEGISLATURA,
+    availableLegislatures,
     archivedCount: archivedFrom57.length,
   };
 

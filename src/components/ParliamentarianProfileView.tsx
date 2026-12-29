@@ -43,6 +43,18 @@ const ProfileSpendingChart = dynamic(
     ),
   }
 );
+
+const ProfileYearlyChart = dynamic(
+  () => import('@/components/charts/ProfileYearlyChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <div className="h-40 w-full animate-pulse rounded bg-[#E8EDF2] dark:bg-[#1D2A3A]" />
+      </div>
+    ),
+  }
+);
 import {
   AXIS_METADATA,
   IDEOLOGY_AXES,
@@ -1613,6 +1625,80 @@ export function ParliamentarianProfileView({
           </div>
         </div>
       </section>
+
+      {/* Evolução ano a ano no mandato */}
+      {p.yearlyHistory && p.yearlyHistory.length > 0 && (
+        <section className="space-y-4 border-t border-[#DDD6C7] pt-8 dark:border-[#273649]">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                Evolução ano a ano ({periodYearsShort})
+              </h2>
+              <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Acompanhe o gasto anual da cota{' '}
+                {p.casa === 'camara' ? 'CEAP' : 'CEAPS'} (eixo esquerdo, em R$)
+                e a presença relativa na Casa (eixo direito, 0–100% em relação
+                ao P90 anual de{' '}
+                {p.casa === 'camara' ? 'eventos' : 'votações nominais'}).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#1A3A5C] dark:bg-[#7DA6D2]" />
+                <span>Gasto {p.casa === 'camara' ? 'CEAP' : 'CEAPS'} (R$)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#1A6B70] dark:bg-[#3DA5AC]" />
+                <span>Presença relativa (%)</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="h-[260px] w-full min-w-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3 dark:border-[#273649] dark:bg-[#151F2B]">
+            <ProfileYearlyChart
+              data={p.yearlyHistory}
+              casa={p.casa}
+              isDark={isDark}
+              gridColor={gridColor}
+              tickColor={tickColor}
+              mutedTickColor={mutedTickColor}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {p.yearlyHistory.map((pt) => (
+              <div
+                key={pt.year}
+                className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-2 text-xs dark:border-[#273649] dark:bg-[#151F2B]"
+              >
+                <p className="font-mono text-[11px] font-semibold text-[#1A3A5C] dark:text-[#7DA6D2]">
+                  {pt.year}
+                </p>
+                {!pt.emExercicio ? (
+                  <p className="mt-1 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                    Sem exercício
+                  </p>
+                ) : (
+                  <div className="mt-1 space-y-0.5 tabular-nums">
+                    <p className="font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                      {formatCurrency(pt.gasto)}
+                    </p>
+                    <p className="text-[11px] text-[#1A6B70] dark:text-[#3DA5AC]">
+                      Presença:{' '}
+                      {pt.presencaPct !== null ? `${pt.presencaPct}%` : '—'} (
+                      {pt.participacoes}{' '}
+                      {p.casa === 'camara' ? 'ev.' : 'vot.'})
+                    </p>
+                    <p className="text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                      {pt.mesesAtivos}/12 meses ativos
+                    </p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

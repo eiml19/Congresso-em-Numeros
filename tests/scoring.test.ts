@@ -18,6 +18,7 @@ import { KEY_BILLS, getPartyBaselineIdeology } from '../src/data/mockData';
 import { findIntegrityRecord } from '../src/data/integrityRecords';
 import { findOngoingProceedings } from '../src/data/ongoingProceedings';
 import { resolveActiveLegislatureState } from '../src/lib/legislature';
+import { buildParliamentariansCsv } from '../src/lib/exportData';
 import { stripCguLdoSuffix } from '../src/lib/normalizeName';
 import {
   isValidParliamentarianId,
@@ -551,4 +552,44 @@ test('Processos em andamento são apenas informativos e têm impacto estritament
   assert.ok(lindbergh);
   assert.equal(lindbergh.dataReferencia, 'Dez/2023');
   assert.equal(lindbergh.factor, 0.75);
+});
+
+test('Exportação CSV gera UTF-8 BOM e todas as colunas obrigatórias', () => {
+  const sample = {
+    id: 'camara-1',
+    nome: 'Fulano, Jr.',
+    casa: 'camara' as const,
+    cargo: 'Deputado Federal',
+    partido: 'PT',
+    uf: 'SP',
+    mandatos: 1,
+    comissaoPrincipal: 'CCJ',
+    biografiaCurta: '',
+    dataSource: 'official-live' as const,
+    integrityFactor: 1.0 as const,
+    integritySummary: '',
+    legislatura: 57,
+    pillars: {
+      atuacao: 8.1,
+      producao: 7.5,
+      eficienciaGastos: 9.0,
+      transparencia: 8.0,
+      privilegios: 10.0,
+    },
+    pillarDetails: {} as never,
+    ideology: IDEOLOGY_PRESETS.centro,
+    votes: [],
+    baseObjectiveScore: 8.25,
+    objectiveScore: 8.25,
+    canHighlight: true,
+  };
+  const csv = buildParliamentariansCsv([sample]);
+  assert.ok(csv.startsWith('\uFEFF'), 'CSV deve iniciar com UTF-8 BOM');
+  const lines = csv.slice(1).split('\r\n');
+  assert.equal(
+    lines[0],
+    'nome,casa,partido,uf,nota_objetiva,selo,integridade,presenca,producao,gastos,transparencia,mordomias,legislatura'
+  );
+  assert.ok(lines[1].startsWith('"Fulano, Jr.",Câmara dos Deputados,PT,SP,8.25,Selo Ouro,'));
+  assert.ok(lines[1].endsWith(',57'));
 });

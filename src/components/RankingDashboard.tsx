@@ -1,6 +1,7 @@
 'use client';
 
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Link, useTransitionRouter } from 'next-view-transitions';
 import {
   AlertCircle,
@@ -9,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Download,
   Scale,
   Search,
   SlidersHorizontal,
@@ -43,7 +45,12 @@ import {
   SortOption,
 } from '@/types/parliament';
 import { formatPeriodLabel } from '@/lib/legislature';
+import {
+  downloadParliamentariansCsv,
+  downloadParliamentariansJson,
+} from '@/lib/exportData';
 import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
+import { LegislatureSelector } from '@/components/LegislatureSelector';
 import { IdeologyEnginePanel } from '@/components/IdeologyEnginePanel';
 import { IntegrityBadge } from '@/components/IntegrityBadge';
 import { AwardBadge } from '@/components/AwardBadge';
@@ -51,9 +58,15 @@ import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 import { MathFormula } from '@/components/MathFormula';
 
 const PAGE_SIZE = 25;
+const VALID_UFS = new Set([
+  'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT',
+  'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP',
+  'TO',
+]);
 
 export function RankingDashboard() {
   const router = useTransitionRouter();
+  const searchParams = useSearchParams();
   const {
     ideologyProfile,
     userBillPositions,
@@ -67,13 +80,25 @@ export function RankingDashboard() {
     updatedAt,
     catalogLoading,
     catalogError,
+    selectedLegislature,
     refreshCatalog,
     showToast,
   } = useAppContext();
 
+  const initialUfParam = (searchParams.get('uf') ?? '').toUpperCase().trim();
   const [search, setSearch] = useState('');
   const [casa, setCasa] = useState<HouseType | 'todas'>('todas');
-  const [uf, setUf] = useState('TODOS');
+  const [uf, setUf] = useState(
+    VALID_UFS.has(initialUfParam) ? initialUfParam : 'TODOS'
+  );
+
+  useEffect(() => {
+    const paramUf = (searchParams.get('uf') ?? '').toUpperCase().trim();
+    if (VALID_UFS.has(paramUf)) {
+      setUf(paramUf);
+      setPage(1);
+    }
+  }, [searchParams]);
   const [partido, setPartido] = useState('TODOS');
   const [sexo, setSexo] = useState<GenderType | 'todos'>('todos');
   const [espectro, setEspectro] = useState<PoliticalSpectrum | 'todos'>(
@@ -295,6 +320,9 @@ export function RankingDashboard() {
               </strong>
               .
             </p>
+            <div className="pt-1">
+              <LegislatureSelector />
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-6 pt-2 lg:pt-0">
@@ -1108,20 +1136,61 @@ export function RankingDashboard() {
         </>
       )}
 
-      {/* Editorial LaTeX Formula Footer */}
-      <div className="flex flex-col justify-between gap-2 pt-2 text-xs text-[#57606A] lg:flex-row lg:items-center dark:text-[#94A3B8]">
-        <div className="py-1 text-xs leading-relaxed text-[#1B2430] sm:text-sm dark:text-[#E8EDF2]">
-          <MathFormula
-            tex="\text{Nota Objetiva} = (0{,}25A + 0{,}25P + 0{,}25E + 0{,}20T + 0{,}05M) \times F_{\text{integridade}}"
-            className="inline-block"
-          />
+      {/* Export Open Data & Editorial LaTeX Formula Footer */}
+      <div className="flex flex-col justify-between gap-3 border-t border-[#DDD6C7] pt-4 text-xs text-[#57606A] lg:flex-row lg:items-center dark:border-[#273649] dark:text-[#94A3B8]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+            <Download className="h-3.5 w-3.5 text-[#1A6B70] dark:text-[#3DA5AC]" aria-hidden="true" />
+            <span>Exportar dados ({rows.length}):</span>
+          </span>
+          <button
+            type="button"
+            disabled={rows.length === 0}
+            onClick={() => {
+              const ufSuffix = uf !== 'TODOS' ? `-${uf.toLowerCase()}` : '';
+              downloadParliamentariansCsv(
+                rows,
+                `congresso-em-numeros-leg${selectedLegislature}${ufSuffix}.csv`,
+                { ignoreConvictions }
+              );
+              showToast(`${rows.length} registros exportados em CSV (Excel).`);
+            }}
+            className="cursor-pointer rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#1A6B70] transition-colors hover:border-[#1A6B70] hover:bg-[#1A6B70] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#3DA5AC] dark:hover:border-[#3DA5AC] dark:hover:bg-[#3DA5AC] dark:hover:text-[#0E151D]"
+          >
+            CSV (Excel)
+          </button>
+          <button
+            type="button"
+            disabled={rows.length === 0}
+            onClick={() => {
+              const ufSuffix = uf !== 'TODOS' ? `-${uf.toLowerCase()}` : '';
+              downloadParliamentariansJson(
+                rows,
+                `congresso-em-numeros-leg${selectedLegislature}${ufSuffix}.json`,
+                { ignoreConvictions, updatedAt }
+              );
+              showToast(`${rows.length} registros exportados em JSON.`);
+            }}
+            className="cursor-pointer rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#1B2430] transition-colors hover:border-[#1A6B70] hover:text-[#1A6B70] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2] dark:hover:border-[#3DA5AC] dark:hover:text-[#3DA5AC]"
+          >
+            JSON
+          </button>
         </div>
-        <Link
-          href="/metodologia"
-          className="shrink-0 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
-        >
-          Ler metodologia completa →
-        </Link>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="py-1 text-xs leading-relaxed text-[#1B2430] sm:text-sm dark:text-[#E8EDF2]">
+            <MathFormula
+              tex="\text{Nota Objetiva} = (0{,}25A + 0{,}25P + 0{,}25E + 0{,}20T + 0{,}05M) \times F_{\text{integridade}}"
+              className="inline-block"
+            />
+          </div>
+          <Link
+            href="/metodologia"
+            className="shrink-0 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+          >
+            Ler metodologia completa →
+          </Link>
+        </div>
       </div>
     </div>
   );

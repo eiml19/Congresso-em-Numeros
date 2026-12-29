@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { RankingDashboard } from '@/components/RankingDashboard';
 
@@ -11,5 +12,15 @@ export const metadata: Metadata = {
 };
 
 export default function RankingPage() {
-  return <RankingDashboard />;
+  return (
+    <Suspense
+      fallback={
+        <div className="py-12 text-center font-mono text-xs text-[#57606A] dark:text-[#94A3B8]">
+          Carregando ranking...
+        </div>
+      }
+    >
+      <RankingDashboard />
+    </Suspense>
+  );
 }

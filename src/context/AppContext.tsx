@@ -17,6 +17,7 @@ import {
   IDEOLOGY_PRESETS,
   detectPreset,
 } from '@/lib/scoring';
+import { resolveActiveLegislatureState } from '@/lib/legislature';
 import {
   fetchCongressListClient,
   getParliamentarians,
@@ -72,6 +73,9 @@ interface AppContextValue {
   updatedAt: string | null;
   catalogLoading: boolean;
   catalogError: string | null;
+  selectedLegislature: 57 | 58;
+  availableLegislatures: (57 | 58)[];
+  selectLegislature: (leg: 57 | 58) => Promise<void>;
   refreshCatalog: () => Promise<void>;
   showToast: (
     message: string,
@@ -130,6 +134,19 @@ function AppProviderInner({
   );
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [selectedLegislature, setSelectedLegislature] = useState<57 | 58>(
+    () =>
+      (initialMeta?.legislaturaAtual === 58
+        ? 58
+        : resolveActiveLegislatureState().activeLegislature) as 57 | 58
+  );
+  const [availableLegislatures, setAvailableLegislatures] = useState<
+    (57 | 58)[]
+  >(() =>
+    initialMeta?.availableLegislatures?.length
+      ? initialMeta.availableLegislatures
+      : [57]
+  );
 
   useEffect(() => {
     try {
@@ -183,16 +200,25 @@ function AppProviderInner({
     }
   }, []);
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async (legislature?: 57 | 58) => {
     setCatalogLoading(true);
     setCatalogError(null);
     try {
       const { items, meta, updatedAt: snapUpdatedAt } =
-        await fetchCongressListClient();
+        await fetchCongressListClient(legislature);
       if (Array.isArray(items) && items.length > 0) {
         setParliamentarians(items);
         setCatalogMeta(meta);
         setUpdatedAt(snapUpdatedAt ?? meta.syncedAt ?? null);
+        if (meta.legislaturaAtual === 57 || meta.legislaturaAtual === 58) {
+          setSelectedLegislature(meta.legislaturaAtual);
+        }
+        if (
+          Array.isArray(meta.availableLegislatures) &&
+          meta.availableLegislatures.length > 0
+        ) {
+          setAvailableLegislatures(meta.availableLegislatures);
+        }
       }
     } catch (err) {
       setCatalogError(
@@ -204,6 +230,15 @@ function AppProviderInner({
       setCatalogLoading(false);
     }
   }, []);
+
+  const selectLegislature = useCallback(
+    async (leg: 57 | 58) => {
+      if (leg === selectedLegislature) return;
+      setSelectedLegislature(leg);
+      await loadCatalog(leg);
+    },
+    [selectedLegislature, loadCatalog]
+  );
 
   useEffect(() => {
     loadCatalog();
@@ -363,7 +398,10 @@ function AppProviderInner({
     [ideologyProfile]
   );
 
-  const refreshCatalog = useCallback(() => loadCatalog(), [loadCatalog]);
+  const refreshCatalog = useCallback(
+    () => loadCatalog(selectedLegislature),
+    [loadCatalog, selectedLegislature]
+  );
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -393,6 +431,9 @@ function AppProviderInner({
       updatedAt,
       catalogLoading,
       catalogError,
+      selectedLegislature,
+      availableLegislatures,
+      selectLegislature,
       refreshCatalog,
       showToast,
     }),
@@ -422,6 +463,9 @@ function AppProviderInner({
       updatedAt,
       catalogLoading,
       catalogError,
+      selectedLegislature,
+      availableLegislatures,
+      selectLegislature,
       refreshCatalog,
       showToast,
     ]

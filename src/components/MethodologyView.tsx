@@ -1,5 +1,5 @@
 import { Link } from 'next-view-transitions';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink } from 'lucide-react';
 import {
   ALL_INTEGRITY_RECORDS,
   getIntegrityRecordProfileHref,
@@ -16,6 +16,7 @@ import {
 import { getApiIntegrationMetadata } from '@/services/parliamentApi';
 import { IntegrityBadge } from '@/components/IntegrityBadge';
 import { MathFormula } from '@/components/MathFormula';
+import { ExportFullDatasetButton } from '@/components/ExportFullDatasetButton';
 
 export function MethodologyView() {
   const apiMeta = getApiIntegrationMetadata();
@@ -547,7 +548,16 @@ export function MethodologyView() {
             publicamente. Mudanças partidárias são atualizadas automaticamente
             apenas quando refletidas nas APIs oficiais da Câmara e do Senado.
           </p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-4">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <a
+              href="/data/parliamentarians-snapshot.json"
+              download="congresso-em-numeros-snapshot.json"
+              className="inline-flex items-center gap-1.5 rounded bg-[#1A6B70] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#145559] dark:bg-[#3DA5AC] dark:text-[#0E151D] dark:hover:bg-[#52B8BF]"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Baixar base completa (JSON)</span>
+            </a>
+            <ExportFullDatasetButton />
             <a
               href={GITHUB_REPO_URL}
               target="_blank"

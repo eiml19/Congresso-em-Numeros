@@ -253,6 +253,15 @@ export interface OngoingProceeding {
   verifiedAt: string;
 }
 
+export interface YearlyMandatePoint {
+  year: number;
+  gasto: number;
+  mesesAtivos: number;
+  emExercicio: boolean;
+  presencaPct: number | null;
+  participacoes: number;
+}
+
 export interface ParliamentarianVote {
   billId: string;
   voto: VotePosition;
@@ -305,6 +314,7 @@ export interface ParliamentarianRaw {
   mandateDaysInPeriod?: number;
   partialPillars?: PillarKey[];
   officialDetails?: OfficialParliamentarianDetails;
+  yearlyHistory?: YearlyMandatePoint[];
   ideology: IdeologyProfile;
   votes: ParliamentarianVote[];
 }
@@ -327,6 +337,7 @@ export interface CongressCatalogMeta {
   yearsIncluded?: number[];
   periodLabel?: string;
   legislaturaAtual?: number;
+  availableLegislatures?: (57 | 58)[];
   archivedCount?: number;
 }
 
