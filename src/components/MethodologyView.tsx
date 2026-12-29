@@ -328,17 +328,51 @@ export function MethodologyView() {
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
             Última auditoria judicial: dezembro de 2026.
           </strong>{' '}
-          Os registros abaixo baseiam-se exclusivamente em{' '}
-          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-            decisões colegiadas públicas oficiais
-          </strong>{' '}
-          (acórdãos e atas de julgamento do{' '}
-          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-            STF, STJ, TRFs, TJs e TSE
-          </strong>
-          ). Inquéritos, denúncias recebidas, sentenças de 1.ª instância sem
-          confirmação colegiada e condenações anuladas não geram desconto.
+          A plataforma separa rigorosamente decisões colegiadas que alteram a
+          Nota Objetiva de procedimentos em andamento exibidos apenas para
+          transparência:
         </p>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+            <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              a) Condenações colegiadas / definitivas (aplicam multiplicador)
+            </h3>
+            <p className="mt-1.5">
+              Baseadas exclusivamente em{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                decisões colegiadas públicas oficiais
+              </strong>{' '}
+              (acórdãos e atas do{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                STF, STJ, TRFs, TJs e TSE
+              </strong>
+              ). Aplicam <code className="font-mono">×0,75</code> (2.ª instância
+              / Turma) ou <code className="font-mono">×0,50</code> (trânsito em
+              julgado). Condenações anuladas ou apenas de 1.ª instância não
+              aplicam desconto.
+            </p>
+          </div>
+
+          <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+            <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              b) Processos em andamento (impacto estritamente 0,00)
+            </h3>
+            <p className="mt-1.5">
+              Exibidos apenas de forma informativa no perfil do parlamentar, em
+              respeito à presunção de inocência. Restritos a{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                ações penais com denúncia formalmente recebida
+              </strong>{' '}
+              ou{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                representações formalmente admitidas no Conselho de Ética
+              </strong>{' '}
+              — excluindo inquéritos iniciais, boletins de ocorrência ou
+              acusações sem recebimento formal.
+            </p>
+          </div>
+        </div>
 
         <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
           No Ranking, o leitor pode ativar a simulação{' '}
@@ -498,7 +532,8 @@ export function MethodologyView() {
           <p className="mt-1">
             Todo o motor de cálculo (<code className="font-mono">src/lib/scoring.ts</code>),
             o pipeline de coleta e o registro de integridade são auditáveis
-            publicamente.
+            publicamente. Mudanças partidárias são atualizadas automaticamente
+            apenas quando refletidas nas APIs oficiais da Câmara e do Senado.
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-4">
             <a

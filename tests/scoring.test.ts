@@ -16,6 +16,7 @@ import {
 } from '../src/lib/scoring';
 import { KEY_BILLS, getPartyBaselineIdeology } from '../src/data/mockData';
 import { findIntegrityRecord } from '../src/data/integrityRecords';
+import { findOngoingProceedings } from '../src/data/ongoingProceedings';
 import { resolveActiveLegislatureState } from '../src/lib/legislature';
 import { stripCguLdoSuffix } from '../src/lib/normalizeName';
 import {
@@ -432,4 +433,51 @@ test('Normalização multi-ano (2023–2026) evita viés contra suplentes e excl
     ),
     'rafael bento'
   );
+});
+
+test('Processos em andamento são apenas informativos e têm impacto estritamente 0,00 na nota', () => {
+  const ricardoProcs = findOngoingProceedings(
+    'camara',
+    undefined,
+    'RICARDO ARRUDA NUNES',
+    'Ricardo Arruda',
+    'PR'
+  );
+  assert.equal(ricardoProcs.length, 1);
+  assert.ok(ricardoProcs[0].title.length > 0);
+  assert.ok(ricardoProcs[0].courtOrBody.includes('TJPR'));
+  assert.ok(ricardoProcs[0].caseNumber.length > 0);
+  assert.ok(ricardoProcs[0].status.toLowerCase().includes('sem condenação'));
+  assert.ok(ricardoProcs[0].sourceUrl.startsWith('https://'));
+  assert.match(ricardoProcs[0].verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
+
+  const jairRenanProcs = findOngoingProceedings(
+    'camara',
+    undefined,
+    'JAIR RENAN VALLE BOLSONARO',
+    'Jair Bolsonaro',
+    'SC'
+  );
+  assert.equal(jairRenanProcs.length, 1);
+  assert.ok(jairRenanProcs[0].courtOrBody.includes('TRF-1'));
+
+  // Parlamentar sem processos em andamento retorna lista vazia
+  const emptyProcs = findOngoingProceedings(
+    'camara',
+    999999,
+    'PESSOA SEM REGISTRO',
+    'Sem Registro',
+    'SP'
+  );
+  assert.deepEqual(emptyProcs, []);
+
+  // Impacto estritamente 0,00 na nota (não reduz integrityFactor)
+  const integrityRicardo = findIntegrityRecord(
+    'camara',
+    undefined,
+    'RICARDO ARRUDA NUNES',
+    'Ricardo Arruda',
+    'PR'
+  );
+  assert.equal(integrityRicardo, undefined);
 });

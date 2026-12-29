@@ -1,3 +1,4 @@
+import { findOngoingProceedings } from '@/data/ongoingProceedings';
 import {
   getSnapshotParliamentarianById,
   readParliamentariansSnapshot,
@@ -13,11 +14,101 @@ const CAMARA_BASE = 'https://dadosabertos.camara.leg.br/api/v2';
 const SENADO_BASE = 'https://legis.senado.leg.br/dadosabertos';
 const SPENDING_YEAR = 2025;
 const DETAIL_TTL_MS = 20 * 60 * 1000;
+const PARTY_OVERLAY_TTL_MS = 15 * 60 * 1000;
+const PARTY_FETCH_TIMEOUT_MS = 4500;
+
+interface PartyOverlayCache {
+  expiresAt: number;
+  camara: Map<number, string>;
+  senado: Map<number, string>;
+}
+
+let partyOverlayCache: PartyOverlayCache | null = null;
+
+async function fetchLiveOfficialPartyMaps(): Promise<{
+  camara: Map<number, string>;
+  senado: Map<number, string>;
+}> {
+  if (partyOverlayCache && partyOverlayCache.expiresAt > Date.now()) {
+    return {
+      camara: partyOverlayCache.camara,
+      senado: partyOverlayCache.senado,
+    };
+  }
+
+  const prevCamara = partyOverlayCache?.camara ?? new Map<number, string>();
+  const prevSenado = partyOverlayCache?.senado ?? new Map<number, string>();
+
+  const [camRes, senRes] = await Promise.allSettled([
+    fetchJson<{ dados?: Array<{ id?: number; siglaPartido?: string }> }>(
+      `${CAMARA_BASE}/deputados?itens=1000`,
+      PARTY_FETCH_TIMEOUT_MS
+    ),
+    fetchJson<{
+      ListaParlamentarEmExercicio?: {
+        Parlamentares?: {
+          Parlamentar?: Array<{
+            IdentificacaoParlamentar?: {
+              CodigoParlamentar?: string;
+              SiglaPartidoParlamentar?: string;
+            };
+          }>;
+        };
+      };
+    }>(`${SENADO_BASE}/senador/lista/atual.json`, PARTY_FETCH_TIMEOUT_MS),
+  ]);
+
+  const camara = new Map(prevCamara);
+  if (camRes.status === 'fulfilled' && Array.isArray(camRes.value.dados)) {
+    for (const d of camRes.value.dados) {
+      const id = Number(d.id);
+      const sigla = String(d.siglaPartido ?? '').trim();
+      if (Number.isFinite(id) && id > 0 && sigla) {
+        camara.set(id, sigla);
+      }
+    }
+  }
+
+  const senado = new Map(prevSenado);
+  if (senRes.status === 'fulfilled') {
+    const list =
+      senRes.value.ListaParlamentarEmExercicio?.Parlamentares?.Parlamentar ?? [];
+    for (const s of list) {
+      const info = s.IdentificacaoParlamentar;
+      const id = Number(info?.CodigoParlamentar);
+      const sigla = String(info?.SiglaPartidoParlamentar ?? '').trim();
+      if (Number.isFinite(id) && id > 0 && sigla) {
+        senado.set(id, sigla);
+      }
+    }
+  }
+
+  partyOverlayCache = {
+    expiresAt: Date.now() + PARTY_OVERLAY_TTL_MS,
+    camara,
+    senado,
+  };
+
+  return { camara, senado };
+}
+
+function withOngoingProceedings(p: Parliamentarian): Parliamentarian {
+  if (p.ongoingProceedings !== undefined) return p;
+  const procs = findOngoingProceedings(
+    p.casa,
+    p.officialId,
+    p.officialDetails?.nomeCivil,
+    p.nome,
+    p.uf
+  );
+  return procs.length > 0 ? { ...p, ongoingProceedings: procs } : p;
+}
 
 const supplementalCache = new Map<
   string,
   {
     expiresAt: number;
+    partido?: string;
     comissaoPrincipal?: string;
     officialDetails: OfficialParliamentarianDetails;
   }
@@ -51,7 +142,25 @@ export async function fetchAllLiveCongressMembers(): Promise<{
 }> {
   const snap = readParliamentariansSnapshot();
   if (snap) {
-    return snap;
+    const partyMaps = await fetchLiveOfficialPartyMaps();
+    const items = snap.items.map((p) => {
+      let next = withOngoingProceedings(p);
+      if (
+        next.officialId &&
+        !next.isHistorical &&
+        !String(next.id).startsWith('tse2026-')
+      ) {
+        const liveParty =
+          next.casa === 'camara'
+            ? partyMaps.camara.get(next.officialId)
+            : partyMaps.senado.get(next.officialId);
+        if (liveParty && liveParty !== next.partido) {
+          next = { ...next, partido: liveParty };
+        }
+      }
+      return next;
+    });
+    return { ...snap, items };
   }
 
   // Fallback seguro apenas se o snapshot ainda não tiver sido gerado
@@ -82,6 +191,7 @@ interface CamaraDetailRes {
     dataNascimento?: string;
     redeSocial?: string[];
     ultimoStatus?: {
+      siglaPartido?: string;
       gabinete?: {
         sala?: string;
         predio?: string;
@@ -189,27 +299,31 @@ export async function fetchLiveParliamentarianDetail(
     (await fetchAllLiveCongressMembers()).items.find((p) => p.id === id);
 
   if (!base) return null;
-  if (base.isIllustrative || !base.officialId) {
-    return base;
+  const enrichedBase = withOngoingProceedings(base);
+  if (enrichedBase.isIllustrative || !enrichedBase.officialId) {
+    return enrichedBase;
   }
 
   const cachedSupp = supplementalCache.get(id);
   if (cachedSupp && cachedSupp.expiresAt > Date.now()) {
     return {
-      ...base,
-      comissaoPrincipal: cachedSupp.comissaoPrincipal ?? base.comissaoPrincipal,
+      ...enrichedBase,
+      partido: cachedSupp.partido ?? enrichedBase.partido,
+      comissaoPrincipal:
+        cachedSupp.comissaoPrincipal ?? enrichedBase.comissaoPrincipal,
       officialDetails: {
-        ...base.officialDetails,
+        ...enrichedBase.officialDetails,
         ...cachedSupp.officialDetails,
       },
     };
   }
 
-  const officialId = base.officialId;
+  const officialId = enrichedBase.officialId;
   const nextOfficial: OfficialParliamentarianDetails = {
-    ...(base.officialDetails ?? {}),
+    ...(enrichedBase.officialDetails ?? {}),
   };
-  let nextComissaoPrincipal = base.comissaoPrincipal;
+  let nextComissaoPrincipal = enrichedBase.comissaoPrincipal;
+  let nextPartido: string | undefined;
 
   if (base.casa === 'camara') {
     const [detailRes, orgaosRes, propRes, discRes, frentesRes] =
@@ -238,6 +352,10 @@ export async function fetchLiveParliamentarianDetail(
         nextOfficial.naturalidade = [d.municipioNascimento, d.ufNascimento]
           .filter(Boolean)
           .join(' - ');
+      }
+      if (d.ultimoStatus?.siglaPartido) {
+        const liveParty = String(d.ultimoStatus.siglaPartido).trim();
+        if (liveParty) nextPartido = liveParty;
       }
       if (d.ultimoStatus?.gabinete) {
         nextOfficial.gabinete = d.ultimoStatus.gabinete;
@@ -292,6 +410,9 @@ export async function fetchLiveParliamentarianDetail(
       fetchJson<{
         DetalheParlamentar?: {
           Parlamentar?: {
+            IdentificacaoParlamentar?: {
+              SiglaPartidoParlamentar?: string;
+            };
             DadosBasicosParlamentar?: {
               DataNascimento?: string;
               Naturalidade?: string;
@@ -312,6 +433,13 @@ export async function fetchLiveParliamentarianDetail(
     ]);
 
     if (senDetailRes.status === 'fulfilled') {
+      const senId =
+        senDetailRes.value.DetalheParlamentar?.Parlamentar
+          ?.IdentificacaoParlamentar;
+      if (senId?.SiglaPartidoParlamentar) {
+        const liveParty = String(senId.SiglaPartidoParlamentar).trim();
+        if (liveParty) nextPartido = liveParty;
+      }
       const db =
         senDetailRes.value.DetalheParlamentar?.Parlamentar
           ?.DadosBasicosParlamentar;
@@ -377,14 +505,17 @@ export async function fetchLiveParliamentarianDetail(
 
   supplementalCache.set(id, {
     expiresAt: Date.now() + DETAIL_TTL_MS,
+    partido: nextPartido,
     comissaoPrincipal: nextComissaoPrincipal,
     officialDetails: nextOfficial,
   });
 
   // IMPORTANTE: retorna `base` intacto (pillars, pillarDetails, baseObjectiveScore
   // e objectiveScore vêm exclusivamente do snapshot SSOT e nunca são recalculados).
+  // Apenas `partido` é atualizado quando a própria API oficial altera a sigla.
   return {
-    ...base,
+    ...enrichedBase,
+    partido: nextPartido ?? enrichedBase.partido,
     comissaoPrincipal: nextComissaoPrincipal,
     officialDetails: nextOfficial,
   };

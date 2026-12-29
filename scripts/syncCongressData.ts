@@ -10,6 +10,7 @@ import {
   getPartyBaselineIdeology,
 } from '@/data/mockData';
 import { findIntegrityRecord } from '@/data/integrityRecords';
+import { findOngoingProceedings } from '@/data/ongoingProceedings';
 import {
   LEGISLATURE_57_YEARS,
   formatPeriodLabel,
@@ -646,14 +647,25 @@ function applyIntegrityRecord(
     raw.nome,
     raw.uf
   );
-  if (!record) return raw;
+  const procs = findOngoingProceedings(
+    raw.casa,
+    raw.officialId,
+    nomeCivil ?? raw.officialDetails?.nomeCivil,
+    raw.nome,
+    raw.uf
+  );
   return {
     ...raw,
-    integrityFactor: record.factor,
-    integritySummary: record.resumo,
-    integrityTribunal: record.tribunal,
-    integrityProcess: record.processo,
-    integritySource: record.fonte,
+    ...(record
+      ? {
+          integrityFactor: record.factor,
+          integritySummary: record.resumo,
+          integrityTribunal: record.tribunal,
+          integrityProcess: record.processo,
+          integritySource: record.fonte,
+        }
+      : {}),
+    ...(procs.length > 0 ? { ongoingProceedings: procs } : {}),
   };
 }
 
@@ -2332,6 +2344,18 @@ async function main() {
       integrityTribunal: integrity?.tribunal,
       integrityProcess: integrity?.processo,
       integritySource: integrity?.fonte,
+      ...(findOngoingProceedings('camara', id, bio?.nomeCivil, dep.nome, uf)
+        .length > 0
+        ? {
+            ongoingProceedings: findOngoingProceedings(
+              'camara',
+              id,
+              bio?.nomeCivil,
+              dep.nome,
+              uf
+            ),
+          }
+        : {}),
       institutionalRole,
       excludedFromRanking: scored.excludedFromRanking,
       exclusionReason: scored.exclusionReason,
@@ -2806,6 +2830,23 @@ async function main() {
       integrityTribunal: integrity?.tribunal,
       integrityProcess: integrity?.processo,
       integritySource: integrity?.fonte,
+      ...(findOngoingProceedings(
+        'senado',
+        codigo,
+        info.NomeCompletoParlamentar,
+        nome,
+        uf
+      ).length > 0
+        ? {
+            ongoingProceedings: findOngoingProceedings(
+              'senado',
+              codigo,
+              info.NomeCompletoParlamentar,
+              nome,
+              uf
+            ),
+          }
+        : {}),
       institutionalRole,
       excludedFromRanking: scored.excludedFromRanking,
       exclusionReason: scored.exclusionReason,

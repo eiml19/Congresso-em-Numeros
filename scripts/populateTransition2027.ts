@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { findIntegrityRecord } from '@/data/integrityRecords';
+import { findOngoingProceedings } from '@/data/ongoingProceedings';
 import { getPartyBaselineIdeology } from '@/data/mockData';
 import { calculateAge } from '@/lib/scoring';
 import {
@@ -488,6 +489,13 @@ function buildIncoming2027Parliamentarian(
     row.uf
   );
   const integrityFactor = integrity?.factor ?? 1.0;
+  const ongoingProceedings = findOngoingProceedings(
+    casa,
+    undefined,
+    row.nomeCivil,
+    displayName,
+    row.uf
+  );
   const waitingBreakdown: PillarBreakdownItem[] = [
     {
       label: 'Aguardando posse e período mínimo de 90 dias',
@@ -526,6 +534,7 @@ function buildIncoming2027Parliamentarian(
     integrityTribunal: integrity?.tribunal,
     integrityProcess: integrity?.processo,
     integritySource: integrity?.fonte,
+    ...(ongoingProceedings.length > 0 ? { ongoingProceedings } : {}),
     institutionalRole: null,
     excludedFromRanking: true,
     exclusionReason: 'PERIODO_INSUFICIENTE',
@@ -854,13 +863,32 @@ async function main() {
   );
   console.log(`\n[OK] Gravado ${TRANSITION_PATH} (${totalKeys} chaves)`);
 
-  // Aplica mandateStatus2027 aos 594 vigentes e anexa os novos eleitos de 2027 (fora do ranking)
+  // Aplica mandateStatus2027 e ongoingProceedings aos 594 vigentes e anexa os novos eleitos de 2027 (fora do ranking)
   let appliedCount = 0;
+  let ongoingCount = 0;
   for (const item of currentItems) {
     const key = `${item.casa}:${item.officialId}`;
     if (statusPorParlamentar[key]) {
       item.mandateStatus2027 = statusPorParlamentar[key];
       appliedCount++;
+    }
+    const procs = findOngoingProceedings(
+      item.casa,
+      item.officialId,
+      item.officialDetails?.nomeCivil,
+      item.nome,
+      item.uf
+    );
+    if (procs.length > 0) {
+      item.ongoingProceedings = procs;
+      ongoingCount++;
+    } else {
+      delete item.ongoingProceedings;
+    }
+  }
+  for (const inc of incoming2027Items) {
+    if (inc.ongoingProceedings && inc.ongoingProceedings.length > 0) {
+      ongoingCount++;
     }
   }
   snapshot.items = [...currentItems, ...incoming2027Items];
@@ -876,7 +904,7 @@ async function main() {
     fs.writeFileSync(snapshot57Path, JSON.stringify(snapshot), 'utf8');
   }
   console.log(
-    `[OK] Snapshot atualizado: ${appliedCount} vigentes + ${incoming2027Items.length} novos eleitos 2027 (Câmara: ${incomingCamara}, Senado: ${incomingSenado}) = ${snapshot.items.length} registros totais (penalizados: ${snapshot.meta.penalizedCount}, updatedAt preservado: ${snapshot.updatedAt})`
+    `[OK] Snapshot atualizado: ${appliedCount} vigentes + ${incoming2027Items.length} novos eleitos 2027 (Câmara: ${incomingCamara}, Senado: ${incomingSenado}) = ${snapshot.items.length} registros totais (penalizados: ${snapshot.meta.penalizedCount}, processos em andamento: ${ongoingCount}, updatedAt preservado: ${snapshot.updatedAt})`
   );
 
   // Relatório detalhado

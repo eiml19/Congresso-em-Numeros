@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatPeriodYearsShort } from '@/lib/legislature';
+import { GITHUB_ISSUES_URL } from '@/lib/siteConfig';
 import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
 
 const ProfileRadarChart = dynamic(
@@ -373,6 +374,80 @@ export function ParliamentarianProfileView({
             </p>
           </div>
         </div>
+      )}
+
+      {/* Ongoing Proceedings (Informative Only — Impact 0,00) */}
+      {p.ongoingProceedings && p.ongoingProceedings.length > 0 && (
+        <section
+          aria-label="Processos em andamento sem condenação"
+          className="rounded-sm border border-[#DDD6C7] border-l-4 border-l-[#57606A] bg-[#FAF8F3] p-4 dark:border-[#273649] dark:border-l-[#94A3B8] dark:bg-[#151F2B]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Processos em andamento (sem condenação)
+            </h2>
+            <span className="inline-flex items-center rounded-sm border border-[#DDD6C7] bg-[#ECE7DC] px-2 py-0.5 font-mono text-[11px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]">
+              Impacto na nota: 0,00
+            </span>
+          </div>
+
+          <ul className="mt-3 divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] dark:divide-[#273649] dark:border-[#273649]">
+            {p.ongoingProceedings.map((proc, idx) => {
+              const verifiedPtBr = proc.verifiedAt.match(
+                /^(\d{4})-(\d{2})-(\d{2})$/
+              )
+                ? `${proc.verifiedAt.slice(8, 10)}/${proc.verifiedAt.slice(5, 7)}/${proc.verifiedAt.slice(0, 4)}`
+                : proc.verifiedAt;
+              return (
+                <li key={`${proc.caseNumber}-${idx}`} className="py-3 text-xs">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                    <div className="space-y-1">
+                      <p className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                        {proc.title}
+                      </p>
+                      <p className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                        {proc.courtOrBody} ·{' '}
+                        <span className="font-mono">{proc.caseNumber}</span>
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px]">
+                        <span className="rounded-sm border border-[#DDD6C7] bg-[#F4F1EA] px-1.5 py-0.5 text-[#57606A] dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#94A3B8]">
+                          {proc.status}
+                        </span>
+                        <span className="text-[#57606A] dark:text-[#94A3B8]">
+                          Verificado em {verifiedPtBr}
+                        </span>
+                      </div>
+                    </div>
+                    <a
+                      href={proc.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                    >
+                      <span>Fonte oficial</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-3 flex flex-col justify-between gap-2 text-[11px] leading-relaxed text-[#57606A] sm:flex-row sm:items-center dark:text-[#94A3B8]">
+            <p>
+              Exibido apenas para fins de transparência. Processos em andamento
+              não alteram a Nota Objetiva em respeito à presunção de inocência.
+            </p>
+            <a
+              href={`${GITHUB_ISSUES_URL}?title=${encodeURIComponent(`Atualização de processo: ${p.nome}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 font-medium text-[#1B2430] underline underline-offset-2 hover:text-[#1A6B70] dark:text-[#E8EDF2] dark:hover:text-[#3DA5AC]"
+            >
+              Reportar atualização ou arquivamento ↗
+            </a>
+          </div>
+        </section>
       )}
 
       {/* Institutional / Licensed / Short-Mandate Banner */}

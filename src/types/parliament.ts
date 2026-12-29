@@ -244,6 +244,15 @@ export interface KeyBill {
   senadoVotacaoCodigo?: number;
 }
 
+export interface OngoingProceeding {
+  title: string;
+  courtOrBody: string;
+  caseNumber: string;
+  status: string;
+  sourceUrl: string;
+  verifiedAt: string;
+}
+
 export interface ParliamentarianVote {
   billId: string;
   voto: VotePosition;
@@ -275,6 +284,7 @@ export interface ParliamentarianRaw {
   integrityTribunal?: string;
   integrityProcess?: string;
   integritySource?: string;
+  ongoingProceedings?: OngoingProceeding[];
   pillars: PillarScores;
   pillarStatuses?: PillarStatuses;
   pillarEffectiveWeights?: PillarEffectiveWeights;
