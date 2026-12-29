@@ -39,23 +39,6 @@ export const ALL_ONGOING_PROCEEDINGS: OngoingProceedingRecord[] = [
     },
   },
   {
-    casa: 'camara',
-    snapshotId: 'tse2026-camara-240002539371',
-    nomeReferencia: 'Jair Bolsonaro',
-    nomeCivil: 'JAIR RENAN VALLE BOLSONARO',
-    uf: 'SC',
-    proceeding: {
-      title:
-        'Ação penal por falsidade ideológica, uso de documento falso e lavagem de dinheiro (Operação Nexum — denúncia recebida)',
-      courtOrBody:
-        '5.ª Vara Criminal da Justiça Federal do Distrito Federal (SJDF/TRF-1)',
-      caseNumber: 'Ação Penal — 5.ª Vara Federal Criminal do DF',
-      status: 'Réu — ação penal em trâmite em 1.ª instância (sem condenação)',
-      sourceUrl: 'https://www.trf1.jus.br/sjdf/',
-      verifiedAt: '2026-12-28',
-    },
-  },
-  {
     casa: 'senado',
     officialId: 6331,
     nomeReferencia: 'Sergio Moro',
@@ -78,7 +61,7 @@ export const ALL_ONGOING_PROCEEDINGS: OngoingProceedingRecord[] = [
     uf: 'ES',
     proceeding: {
       title:
-        'Ação penal por injúria (denúncia recebida pela 1.ª Turma do STF em agosto de 2026)',
+        'Ação penal por injúria (denúncia recebida por unanimidade pela 1.ª Turma do STF em 18/08/2026)',
       courtOrBody: '1.ª Turma do Supremo Tribunal Federal (STF)',
       caseNumber: 'Inq 4999 / Ação Penal STF',
       status: 'Réu — ação penal em trâmite no STF (sem condenação)',
@@ -93,11 +76,11 @@ export const ALL_ONGOING_PROCEEDINGS: OngoingProceedingRecord[] = [
     uf: 'GO',
     proceeding: {
       title:
-        'Ação penal por crimes contra a honra (denúncia/queixa-crime recebida pela 1.ª Turma do STF)',
+        'Ação penal por injúria contra o presidente da República (denúncia recebida por unanimidade pela 1.ª Turma do STF em 28/04/2026)',
       courtOrBody: '1.ª Turma do Supremo Tribunal Federal (STF)',
-      caseNumber: 'Pet 11567 / Ação Penal STF',
+      caseNumber: 'Inq 4974 / Ação Penal STF',
       status: 'Réu — ação penal em trâmite no STF (sem condenação)',
-      sourceUrl: 'https://portal.stf.jus.br/processos/listarProcessos.asp?classe=Pet&numeroProcesso=11567',
+      sourceUrl: 'https://portal.stf.jus.br/processos/listarProcessos.asp?classe=Inq&numeroProcesso=4974',
       verifiedAt: '2026-12-29',
     },
   },

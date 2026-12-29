@@ -79,10 +79,10 @@ export const ALL_INTEGRITY_RECORDS: IntegrityRecord[] = [
     uf: 'MG',
     factor: 0.75,
     tribunal: '1.ª Turma do TRF-6',
-    processo: 'ACP Improbidade Administrativa',
-    dataReferencia: '2024',
+    processo: 'Apelação Criminal (Peculato)',
+    dataReferencia: 'Set/2025',
     resumo:
-      'Condenação em órgão colegiado (TRF-6) por improbidade administrativa com lesão ao erário envolvendo recursos de saúde hospitalar. Recursos em tramitação.',
+      'Condenação criminal mantida pela 1.ª Turma do TRF-6 (30/09/2025) por peculato envolvendo desvio de insumos hospitalares (pena reduzida para 2 anos e 8 meses, substituída por prestação de serviços e multa; recursos pendentes em tribunais superiores). Na esfera cível (improbidade), firmou ANPC homologado com o MPF em jun/2026.',
     fonte: 'Tribunal Regional Federal da 6.ª Região',
   },
   {
@@ -92,11 +92,11 @@ export const ALL_INTEGRITY_RECORDS: IntegrityRecord[] = [
     partidoUf: 'PT-RJ',
     uf: 'RJ',
     factor: 0.75,
-    tribunal: 'TJ-RJ (2.ª instância)',
+    tribunal: '9.ª Câmara de Direito Privado do TJ-RJ',
     processo: 'Apelação Cível — Improbidade',
-    dataReferencia: '2024',
+    dataReferencia: 'Dez/2023',
     resumo:
-      'Condenação mantida em órgão colegiado pelo TJ-RJ por improbidade administrativa relativa ao mandato de prefeito de Nova Iguaçu. Recursos pendentes em tribunais superiores.',
+      'Condenação mantida por unanimidade pela 9.ª Câmara de Direito Privado do TJ-RJ (29/12/2023) por improbidade administrativa referente ao mandato de prefeito de Nova Iguaçu (multa civil de R$ 640 mil e suspensão de direitos políticos por 5 anos). Recursos pendentes em tribunais superiores.',
     fonte: 'Tribunal de Justiça do Estado do Rio de Janeiro',
   },
   {
@@ -123,8 +123,8 @@ export const ALL_INTEGRITY_RECORDS: IntegrityRecord[] = [
     uf: 'DF',
     factor: 0.5,
     tribunal: '1.ª Turma Cível do TJDFT / STJ',
-    processo: 'ACP Improbidade Administrativa (Caso Centrad)',
-    dataReferencia: 'Trânsito em julgado (TJDFT/STJ)',
+    processo: 'ACP Improbidade (Caso Centrad)',
+    dataReferencia: 'Nov/2019 (trânsito em julgado)',
     resumo:
       'Condenação definitiva por improbidade administrativa mantida pela 1.ª Turma Cível do TJDFT (com trânsito em julgado após não conhecimento de recurso no STJ) pela edição de decretos para burlar exigências legais na emissão do Habite-se do Centrad, com multa, dano moral coletivo e suspensão de direitos políticos.',
     fonte: 'Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT)',

@@ -82,7 +82,12 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
       (p) => p.exclusionReason === 'LICENCIADO_EXECUTIVO'
     ).length;
     const shortMandateCount = parliamentarians.filter(
-      (p) => p.exclusionReason === 'PERIODO_INSUFICIENTE'
+      (p) =>
+        !p.id.startsWith('tse2026-') &&
+        p.exclusionReason === 'PERIODO_INSUFICIENTE'
+    ).length;
+    const incoming2027Count = parliamentarians.filter((p) =>
+      p.id.startsWith('tse2026-')
     ).length;
     const institutionalCount = parliamentarians.filter(
       (p) => p.exclusionReason === 'CARGO_INSTITUCIONAL'
@@ -94,6 +99,7 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
       excludedCount,
       licensedCount,
       shortMandateCount,
+      incoming2027Count,
       institutionalCount,
     };
   }, [parliamentarians, hasLiveCatalog, initialData]);
@@ -317,11 +323,27 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
                 <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
                   {storyStats.licensedCount}
                 </strong>{' '}
-                licenciados no Executivo e{' '}
-                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
-                  {storyStats.shortMandateCount}
-                </strong>{' '}
-                com menos de 90 dias ativos — todos continuam auditáveis na busca.
+                licenciados no Executivo
+                {storyStats.shortMandateCount > 0 ? (
+                  <>
+                    ,{' '}
+                    <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                      {storyStats.shortMandateCount}
+                    </strong>{' '}
+                    com menos de 90 dias ativos
+                  </>
+                ) : null}
+                {storyStats.incoming2027Count > 0 ? (
+                  <>
+                    {' '}
+                    e{' '}
+                    <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                      {storyStats.incoming2027Count}
+                    </strong>{' '}
+                    novos eleitos (posse em 2027)
+                  </>
+                ) : null}{' '}
+                — todos continuam auditáveis na busca.
               </p>
             </article>
           </div>

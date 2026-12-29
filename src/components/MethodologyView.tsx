@@ -397,13 +397,13 @@ export function MethodologyView() {
         </p>
 
         <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
-          <table className="w-full min-w-[660px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[700px] border-collapse text-left text-xs md:table-fixed">
             <thead>
               <tr className="border-b-2 border-[#1B2430] text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
-                <th className="py-2.5 pr-3 pl-3">Parlamentar</th>
-                <th className="px-3 py-2.5">Tribunal / Processo</th>
-                <th className="px-3 py-2.5">Fator</th>
-                <th className="py-2.5 pr-3 pl-3">Resumo</th>
+                <th className="w-[20%] py-2.5 pr-3 pl-3">Parlamentar</th>
+                <th className="w-[24%] px-3 py-2.5">Tribunal / Processo</th>
+                <th className="w-[18%] px-3 py-2.5">Fator</th>
+                <th className="w-[38%] py-2.5 pr-3 pl-3">Resumo</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
@@ -411,30 +411,30 @@ export function MethodologyView() {
                 <tr
                   key={`${rec.casa}-${rec.officialId ?? rec.snapshotId ?? rec.nomeReferencia}`}
                 >
-                  <td className="py-3 pr-3 pl-3 font-medium whitespace-nowrap text-[#1B2430] dark:text-[#E8EDF2]">
+                  <td className="py-3 pr-3 pl-3 align-top font-medium break-words text-[#1B2430] dark:text-[#E8EDF2]">
                     <Link
                       href={getIntegrityRecordProfileHref(rec)}
                       className="underline decoration-[#DDD6C7] underline-offset-2 hover:decoration-[#1B2430] dark:decoration-[#57606A]"
                     >
                       {rec.nomeReferencia}
                     </Link>
-                    <div className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                    <div className="mt-0.5 text-[11px] font-normal text-[#57606A] dark:text-[#94A3B8]">
                       {rec.partidoUf}
                       {rec.officialId === undefined && ' · Eleito 2026 (posse em 2027)'}
                     </div>
                   </td>
-                  <td className="px-3 py-3 whitespace-nowrap text-[#57606A] dark:text-[#94A3B8]">
+                  <td className="px-3 py-3 align-top break-words text-[#57606A] dark:text-[#94A3B8]">
                     <div className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
                       {rec.tribunal}
                     </div>
-                    <div className="font-mono text-[11px]">
+                    <div className="mt-0.5 font-mono text-[11px] leading-relaxed">
                       {rec.processo} · {rec.dataReferencia}
                     </div>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 align-top">
                     <IntegrityBadge factor={rec.factor} compact />
                   </td>
-                  <td className="py-3 pr-3 pl-3 leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+                  <td className="py-3 pr-3 pl-3 align-top leading-relaxed break-words text-[#57606A] dark:text-[#94A3B8]">
                     {rec.resumo}
                   </td>
                 </tr>
@@ -587,7 +587,7 @@ export function MethodologyView() {
                   <td className="px-3 py-2.5 text-[#57606A] dark:text-[#94A3B8]">
                     {ep.recurso}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                  <td className="px-3 py-2.5 font-mono text-[11px] break-all text-[#57606A] dark:text-[#94A3B8]">
                     {ep.endpoint}
                   </td>
                   <td className="py-2.5 pr-3 pl-3 text-[#57606A] dark:text-[#94A3B8]">

@@ -216,7 +216,7 @@ export function ParliamentarianProfileView({
         fill: isDark ? '#57606A' : '#57606A',
       },
       {
-        label: `Teto ${p.uf}`,
+        label: `Maior gasto ${p.uf}`,
         valor: p.pillarDetails.eficienciaGastos.tetoEstado,
         fill: isDark ? '#273649' : '#DDD6C7',
       },
@@ -486,8 +486,8 @@ export function ParliamentarianProfileView({
                 <p className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
                   {p.partido}-{p.uf} · {getHouseLabel(p.casa)} · {spectrumLabel}
                   {p.idade ? ` · ${p.idade} anos` : ''}
-                  {p.votosEleicao
-                    ? ` · ${formatVotes(p.votosEleicao)} votos${p.votosEstimados ? ' (est.)' : ''}`
+                  {p.votosEleicao && !p.votosEstimados
+                    ? ` · ${formatVotes(p.votosEleicao)} votos`
                     : ''}
                 </p>
                 {leaderTag && (
@@ -786,10 +786,12 @@ export function ParliamentarianProfileView({
                 )}
                 <div>
                   <dt className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-                    Relatorias
+                    {p.casa === 'senado' ? 'Relatorias' : 'Proposições / Autorias'}
                   </dt>
                   <dd className="font-mono text-xl font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
-                    {p.pillarDetails.producao.relatorias}
+                    {p.casa === 'senado'
+                      ? p.pillarDetails.producao.relatorias
+                      : p.pillarDetails.producao.requerimentosFiscalizacao}
                   </dd>
                 </div>
               </dl>

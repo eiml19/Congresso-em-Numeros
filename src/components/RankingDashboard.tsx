@@ -97,6 +97,18 @@ export function RankingDashboard() {
   const deferredIdeology = useDeferredValue(ideologyProfile);
   const deferredBillPositions = useDeferredValue(userBillPositions);
 
+  const hasReliableVotes = useMemo(() => {
+    const eligible = parliamentarians.filter((p) => !p.excludedFromRanking);
+    if (eligible.length === 0) return false;
+    const withRealVotes = eligible.filter(
+      (p) => Boolean(p.votosEleicao) && !p.votosEstimados
+    ).length;
+    return withRealVotes / eligible.length >= 0.5;
+  }, [parliamentarians]);
+
+  const effectiveSortBy: SortOption =
+    sortBy === 'votes-desc' && !hasReliableVotes ? 'objective-desc' : sortBy;
+
   const filterOptions = useMemo(
     () => getFilterOptions(parliamentarians),
     [parliamentarians]
@@ -141,7 +153,7 @@ export function RankingDashboard() {
         return a.nome.localeCompare(b.nome, 'pt-BR');
       }
 
-      switch (sortBy) {
+      switch (effectiveSortBy) {
         case 'objective-desc':
           if (b.displayScore !== a.displayScore) {
             return b.displayScore - a.displayScore;
@@ -194,7 +206,7 @@ export function RankingDashboard() {
     espectro,
     integridade,
     showExcluded,
-    sortBy,
+    effectiveSortBy,
     deferredIdeology,
     deferredBillPositions,
     ignoreConvictions,
@@ -444,7 +456,7 @@ export function RankingDashboard() {
           <div className="lg:col-span-2">
             <select
               aria-label="Ordenar ranking"
-              value={sortBy}
+              value={effectiveSortBy}
               onChange={(e) => {
                 setSortBy(e.target.value as SortOption);
                 setPage(1);
@@ -457,7 +469,9 @@ export function RankingDashboard() {
               <option value="match-asc">Match (↑)</option>
               <option value="age-desc">Idade (mais velhos)</option>
               <option value="age-asc">Idade (mais jovens)</option>
-              <option value="votes-desc">Votos (↓)</option>
+              {hasReliableVotes && (
+                <option value="votes-desc">Votos (↓)</option>
+              )}
               <option value="name-asc">Nome (A–Z)</option>
             </select>
           </div>
@@ -790,10 +804,11 @@ export function RankingDashboard() {
                                 {getHouseLabel(p.casa)}
                               </span>
                               {p.idade ? <span>· {p.idade} anos</span> : null}
-                              {sortBy === 'votes-desc' && p.votosEleicao ? (
+                              {effectiveSortBy === 'votes-desc' &&
+                              p.votosEleicao &&
+                              !p.votosEstimados ? (
                                 <span>
                                   · {formatVotes(p.votosEleicao)} votos
-                                  {p.votosEstimados ? ' (est.)' : ''}
                                 </span>
                               ) : null}
                             </div>

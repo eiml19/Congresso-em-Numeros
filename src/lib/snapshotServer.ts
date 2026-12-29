@@ -18,6 +18,7 @@ export interface HomeStoryStats {
   excludedCount: number;
   licensedCount: number;
   shortMandateCount: number;
+  incoming2027Count: number;
   institutionalCount: number;
 }
 
@@ -76,8 +77,11 @@ export function getHomeInitialData(): HomeInitialData | null {
       (p) => p.exclusionReason === 'LICENCIADO_EXECUTIVO'
     ).length,
     shortMandateCount: items.filter(
-      (p) => p.exclusionReason === 'PERIODO_INSUFICIENTE'
+      (p) =>
+        !p.id.startsWith('tse2026-') &&
+        p.exclusionReason === 'PERIODO_INSUFICIENTE'
     ).length,
+    incoming2027Count: items.filter((p) => p.id.startsWith('tse2026-')).length,
     institutionalCount: items.filter(
       (p) => p.exclusionReason === 'CARGO_INSTITUCIONAL'
     ).length,

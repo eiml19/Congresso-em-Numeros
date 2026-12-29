@@ -4,9 +4,6 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import {
   MOCK_PARLIAMENTARIANS,
-  STATE_CEAP_CEILING,
-  STATE_CEAP_MEDIAN_ESTIMATE,
-  estimateElectionVotes,
   getPartyBaselineIdeology,
 } from '@/data/mockData';
 import { findIntegrityRecord } from '@/data/integrityRecords';
@@ -1957,11 +1954,14 @@ async function main() {
     (camaraAnnViagensByUf.get(uf) ?? (() => { const a: number[] = []; camaraAnnViagensByUf.set(uf, a); return a; })()).push(annViagens);
   }
   const camaraGlobalMedian = computeMedian(allCamaraAnnTotals) || 400000;
+  const camaraGlobalMax = allCamaraAnnTotals.length > 0 ? Math.max(...allCamaraAnnTotals) : camaraGlobalMedian;
   const camaraGlobalViagensMedian = computeMedian(allCamaraAnnViagens) || 60000;
   const camaraMedianByUf: Record<string, number> = {};
+  const camaraMaxByUf: Record<string, number> = {};
   const camaraViagensMedianByUf: Record<string, number> = {};
   for (const [uf, vals] of camaraAnnTotalsByUf.entries()) {
     camaraMedianByUf[uf] = computeMedian(vals);
+    camaraMaxByUf[uf] = Math.round(Math.max(...vals));
   }
   for (const [uf, vals] of camaraAnnViagensByUf.entries()) {
     camaraViagensMedianByUf[uf] = computeMedian(vals);
@@ -1985,11 +1985,14 @@ async function main() {
     (senAnnViagensByUf.get(uf) ?? (() => { const a: number[] = []; senAnnViagensByUf.set(uf, a); return a; })()).push(annViagens);
   }
   const senGlobalMedian = computeMedian(allSenAnnTotals) || 400000;
+  const senGlobalMax = allSenAnnTotals.length > 0 ? Math.max(...allSenAnnTotals) : senGlobalMedian;
   const senGlobalViagensMedian = computeMedian(allSenAnnViagens) || 60000;
   const senMedianByUf: Record<string, number> = {};
+  const senMaxByUf: Record<string, number> = {};
   const senViagensMedianByUf: Record<string, number> = {};
   for (const [uf, vals] of senAnnTotalsByUf.entries()) {
     senMedianByUf[uf] = Math.round(0.65 * senGlobalMedian + 0.35 * computeMedian(vals));
+    senMaxByUf[uf] = Math.round(Math.max(...vals));
   }
   for (const [uf, vals] of senAnnViagensByUf.entries()) {
     senViagensMedianByUf[uf] = Math.round(
@@ -2045,16 +2048,17 @@ async function main() {
     if (emendasCgu) emendasRealCamara += 1;
 
     const rawActiveMonths = camaraActiveMonthsById.get(id)?.size ?? 0;
-    const activeMonths = curated ? Math.max(rawActiveMonths, maxPeriodMonths) : rawActiveMonths;
+    const activeMonths = rawActiveMonths;
     const activeDays = Math.min(PERIOD_YEARS * 365, Math.round(activeMonths * 30.4375));
     const activeYears = Math.max(activeMonths / 12, 0.25);
 
     const totalSpend = ceap ? Math.round(ceap.total) : 0;
     const annualizedSpend =
       totalSpend > 0 ? Math.round(totalSpend / activeYears) : 0;
-    const refMedian =
-      camaraMedianByUf[uf] ?? STATE_CEAP_MEDIAN_ESTIMATE[uf] ?? camaraGlobalMedian;
-    const ufCeiling = STATE_CEAP_CEILING[uf] ?? Math.round(refMedian * 1.25);
+    const refMedian = camaraMedianByUf[uf] ?? camaraGlobalMedian;
+    const ufCeiling = Math.round(
+      Math.max(refMedian, camaraMaxByUf[uf] ?? camaraGlobalMax)
+    );
     const refHighRisk =
       ceap && ceap.total > 0 ? Math.round((ceap.highRisk / ceap.total) * 100) : 0;
     const refDivulgacao =
@@ -2087,190 +2091,6 @@ async function main() {
 
     if (curated) {
       curatedMatchedIds.add(curated.id);
-      const withIntegrity = applyIntegrityRecord(
-        { ...curated, officialId: id },
-        bio?.nomeCivil
-      );
-      const spendToUse =
-        annualizedSpend > 0
-          ? annualizedSpend
-          : curated.pillarDetails.eficienciaGastos.gastoAnual;
-      const medianToUse =
-        annualizedSpend > 0
-          ? refMedian
-          : curated.pillarDetails.eficienciaGastos.medianaEstado;
-      const highRiskToUse =
-        annualizedSpend > 0
-          ? refHighRisk
-          : curated.pillarDetails.eficienciaGastos.percentualAltoRisco;
-      const divulgacaoToUse =
-        annualizedSpend > 0
-          ? refDivulgacao
-          : curated.pillarDetails.eficienciaGastos.divulgacaoPct ?? 0;
-
-      const scored = computeUnifiedParliamentarianScores({
-        casa: 'camara',
-        integrityFactor: withIntegrity.integrityFactor,
-        situacao,
-        institutionalRole,
-        activeDays,
-        activeMonths,
-        periodYears: PERIOD_YEARS,
-        periodLabel: PERIOD_YEARS_SHORT,
-        orientacoesBancada2025: orientacoesTotal,
-        glosaQtd,
-        glosaTotal,
-        camaraGlosasAvailable,
-        auxilioMoradia: auxilioMoradiaReal,
-        camaraHousingAvailable,
-        camaraGabineteAberto,
-        topSupplierPct: camaraTopPct,
-        topSupplierName: camaraTopName,
-        docComprovacaoPct: camaraDocPct,
-        aeronavesEmbarcacoesValor: camaraAeroVal,
-        locacaoVeiculosValor: camaraLocVal,
-        viagensValor: camaraViagensVal,
-        viagensMedianaUf: camaraViagensMedianaUf,
-        segurancaPrivadaValor: camaraSegPrivVal,
-        segurancaConsultoriaValor: camaraSegConsVal,
-        emendasCgu,
-        gastoAnual: spendToUse,
-        medianaEstado: medianToUse,
-        percentualAltoRisco: highRiskToUse,
-        divulgacaoPct: divulgacaoToUse,
-        curatedPillars: curated.pillars,
-        curatedComplete: true,
-        curatedDetails: {
-          presencaPlenarioPct: curated.pillarDetails.atuacao.presencaPlenarioPct,
-          presencaComissoesPct: curated.pillarDetails.atuacao.presencaComissoesPct,
-          faltasJustificadasGenericas:
-            curated.pillarDetails.atuacao.faltasJustificadasGenericas,
-          abstencoes: curated.pillarDetails.atuacao.abstencoes,
-          relatorias: curated.pillarDetails.producao.relatorias,
-          projetosAprovados: curated.pillarDetails.producao.projetosAprovados,
-          requerimentosFiscalizacao:
-            curated.pillarDetails.producao.requerimentosFiscalizacao,
-          emendasRastreaveisPct:
-            curated.pillarDetails.transparencia.emendasRastreaveisPct,
-          dadosGabineteAbertos:
-            curated.pillarDetails.transparencia.dadosGabineteAbertos,
-          auxilioMoradia: curated.pillarDetails.privilegios.auxilioMoradia,
-          passaporteDiplomaticoFamiliares:
-            curated.pillarDetails.privilegios.passaporteDiplomaticoFamiliares,
-          auxilioMudancaReeleicao:
-            curated.pillarDetails.privilegios.auxilioMudancaReeleicao,
-          aposentadoriaEspecial:
-            curated.pillarDetails.privilegios.aposentadoriaEspecial,
-        },
-      });
-
-      const sexo: GenderType | undefined = bio?.sexo ?? curated.sexo;
-      const dataNascimento = bio?.dataNascimento ?? curated.dataNascimento;
-
-      items.push({
-        ...withIntegrity,
-        officialId: id,
-        partido,
-        uf,
-        sexo,
-        dataNascimento,
-        idade: calculateAge(dataNascimento),
-        avatarUrl: foto,
-        email: dep.email,
-        dataSource: 'curated-enriched',
-        lastSyncedAt: updatedAt,
-        institutionalRole,
-        excludedFromRanking: scored.excludedFromRanking,
-        exclusionReason: scored.exclusionReason,
-        situacao,
-        activeDays: scored.activeDays,
-        activeMonths,
-        orientacoesBancada2025: orientacoesTotal,
-        isPartialData: scored.isPartialData,
-        partialReason: scored.partialReason,
-        mandateDaysInPeriod: scored.activeDays,
-        partialPillars: scored.partialPillars,
-        pillars: scored.pillars,
-        pillarStatuses: scored.pillarStatuses,
-        pillarEffectiveWeights: scored.pillarEffectiveWeights,
-        pillarBreakdowns: scored.pillarBreakdowns,
-        baseObjectiveScore: scored.baseObjectiveScore,
-        objectiveScore: scored.objectiveScore,
-        canHighlight: scored.canHighlight,
-        pillarDetails: {
-          ...curated.pillarDetails,
-          privilegios: {
-            ...curated.pillarDetails.privilegios,
-            auxilioMoradia: auxilioMoradiaReal,
-            auxilioMoradiaValor: camaraAuxMoradiaVal,
-            segurancaPrivadaValor: Math.round(camaraSegPrivVal),
-            moradiaAuditada: camaraHousingAvailable,
-            resumo: auxilioMoradiaReal
-              ? `Excesso objetivo auditado na CEAP ${PERIOD_YEARS_SHORT} (fretamento de aeronaves/embarcações e locação de veículos). Auxílio-moradia e segurança privada exibidos em “Outros”.`
-              : `Excesso objetivo auditado na CEAP ${PERIOD_YEARS_SHORT} (fretamento de aeronaves/embarcações e locação de veículos). Sem auxílio-moradia registrado.`,
-          },
-          eficienciaGastos: {
-            gastoAnual: spendToUse,
-            gastoTotalMandato: totalSpend > 0 ? totalSpend : spendToUse,
-            mesesAtivos: activeMonths,
-            anosReferencia: [...SYNC_YEARS],
-            medianaEstado: scored.proportionalMedian,
-            tetoEstado: ufCeiling,
-            percentualAltoRisco: highRiskToUse,
-            divulgacaoPct: divulgacaoToUse,
-            dadoParcial: false,
-            categorias:
-              totalSpend > 0 && categories.length > 0
-                ? categories
-                : curated.pillarDetails.eficienciaGastos.categorias,
-            resumo:
-              totalSpend > 0
-                ? `CEAP ${PERIOD_YEARS_SHORT}: média anual de ${fmtMoney(spendToUse)}/ano (total acumulado ${fmtMoney(totalSpend)} em ${activeMonths} meses ativos; ${highRiskToUse}% alto risco; ${divulgacaoToUse}% divulgação) vs. mediana anual de ${uf}.`
-                : curated.pillarDetails.eficienciaGastos.resumo,
-          },
-          transparencia: {
-            ...curated.pillarDetails.transparencia,
-            emendasRastreaveisPct:
-              scored.emendasRastreaveisPct ??
-              curated.pillarDetails.transparencia.emendasRastreaveisPct,
-            resumo:
-              glosaQtd > 0
-                ? `${glosaQtd} glosa(s) na CEAP ${PERIOD_YEARS_SHORT} (${scored.glosaPct.toFixed(2).replace('.', ',')}% do gasto) · ${camaraDocPct.toFixed(1).replace('.', ',')}% com doc. fiscal${
-                    camaraTopPct !== undefined
-                      ? ` · maior fornecedor: ${camaraTopPct.toFixed(1).replace('.', ',')}%`
-                      : ''
-                  }.`
-                : `Sem glosas na CEAP ${PERIOD_YEARS_SHORT} · ${camaraDocPct.toFixed(1).replace('.', ',')}% com doc. fiscal${
-                    camaraTopPct !== undefined
-                      ? ` · maior fornecedor: ${camaraTopPct.toFixed(1).replace('.', ',')}%`
-                      : ''
-                  }.`,
-            conformidadeAdministrativa: {
-              ...curated.pillarDetails.transparencia.conformidadeAdministrativa,
-              glosasQtd: glosaQtd,
-              glosasValor: glosaTotal,
-              glosasPct: scored.glosaPct,
-              glosasDisponivel: camaraGlosasAvailable,
-              docComprovacaoPct: camaraDocPct,
-              topSupplierPct: camaraTopPct,
-              topSupplierName: camaraTopName,
-              tcuMonitorado: true,
-              emendasTotal: emendasCgu?.total,
-              emendasPixValor: emendasCgu?.pixValor,
-              emendasPixPct: emendasCgu?.pixPct,
-              emendasFonte: emendasCgu
-                ? 'Portal da Transparência / CGU'
-                : undefined,
-            },
-          },
-        },
-        officialDetails: {
-          ...curated.officialDetails,
-          nomeCivil: bio?.nomeCivil ?? curated.officialDetails?.nomeCivil,
-          totalEventos2025: eventosTotal,
-        },
-      });
-      continue;
     }
 
     const integrity = findIntegrityRecord('camara', id, bio?.nomeCivil, dep.nome, uf);
@@ -2312,13 +2132,12 @@ async function main() {
       divulgacaoPct: refDivulgacao,
     });
 
-    const sexo = bio?.sexo;
-    const dataNascimento = bio?.dataNascimento;
-    const h = stableHash(`spend-${id}`);
+    const sexo = bio?.sexo ?? curated?.sexo;
+    const dataNascimento = bio?.dataNascimento ?? curated?.dataNascimento;
     const spendingIsPartial = scored.partialPillars.includes('eficienciaGastos');
 
     items.push({
-      id: `camara-${id}`,
+      id: curated ? curated.id : `camara-${id}`,
       officialId: id,
       nome: dep.nome,
       casa: 'camara',
@@ -2328,11 +2147,13 @@ async function main() {
       sexo,
       dataNascimento,
       idade: calculateAge(dataNascimento),
-      votosEleicao: estimateElectionVotes(uf, 'camara', h),
-      votosEstimados: true,
-      mandatos: 1,
-      comissaoPrincipal: 'Clique no perfil para ver comissões ativas',
-      biografiaCurta: `Parlamentar na Câmara dos Deputados (${partido}-${uf}). Indicadores consolidados do mandato ${PERIOD_YEARS_SHORT} (${LEGISLATURA}.ª Legislatura) normalizados por ${activeMonths} mês(es) de exercício efetivo.`,
+      votosEleicao: curated?.votosEleicao,
+      mandatos: curated?.mandatos ?? 1,
+      comissaoPrincipal:
+        curated?.comissaoPrincipal ?? 'Clique no perfil para ver comissões ativas',
+      biografiaCurta:
+        curated?.biografiaCurta ??
+        `Parlamentar na Câmara dos Deputados (${partido}-${uf}). Indicadores consolidados do mandato ${PERIOD_YEARS_SHORT} (${LEGISLATURA}.ª Legislatura) normalizados por ${activeMonths} mês(es) de exercício efetivo.`,
       avatarUrl: foto,
       email: dep.email,
       dataSource: 'official-live',
@@ -2376,14 +2197,8 @@ async function main() {
       canHighlight: scored.canHighlight,
       pillarDetails: {
         atuacao: {
-          presencaPlenarioPct: Math.min(
-            100,
-            Math.round(45 + Math.min(eventosTotal / activeYears, 300) * 0.18)
-          ),
-          presencaComissoesPct: Math.min(
-            100,
-            Math.round(40 + Math.min(eventosTotal / activeYears, 300) * 0.19)
-          ),
+          presencaPlenarioPct: 0,
+          presencaComissoesPct: 0,
           faltasJustificadasGenericas: 0,
           ausenciasReiteradas: scored.ausenciasReiteradas,
           abstencoes: abstencoesTotal,
@@ -2395,8 +2210,8 @@ async function main() {
           }`,
         },
         producao: {
-          relatorias: Math.round(proposicoesTotal * 0.08),
-          projetosAprovados: Math.min(48, Math.round(proposicoesTotal * 0.04)),
+          relatorias: 0,
+          projetosAprovados: 0,
           requerimentosFiscalizacao: proposicoesTotal,
           dadoParcial: scored.partialPillars.includes('producao'),
           resumo: `${proposicoesTotal} proposições e autorias registradas em ${PERIOD_YEARS_SHORT} (média de ${(proposicoesTotal / activeYears).toFixed(1).replace('.', ',')}/ano em ${activeMonths} meses ativos).`,
@@ -2407,7 +2222,7 @@ async function main() {
           mesesAtivos: activeMonths,
           anosReferencia: [...SYNC_YEARS],
           medianaEstado: scored.proportionalMedian,
-          tetoEstado: Math.max(ufCeiling, Math.round(refMedian * 1.25)),
+          tetoEstado: Math.round(Math.max(ufCeiling, scored.proportionalMedian)),
           percentualAltoRisco: refHighRisk,
           divulgacaoPct: refDivulgacao,
           dadoParcial: spendingIsPartial,
@@ -2545,7 +2360,7 @@ async function main() {
 
     const institutionalRole: InstitutionalRole = senRoleById.get(codigo) ?? null;
     const rawActiveMonths = senActiveMonthsById.get(codigo)?.size ?? 0;
-    const activeMonths = curated ? Math.max(rawActiveMonths, maxPeriodMonths) : rawActiveMonths;
+    const activeMonths = rawActiveMonths;
     const activeDays = Math.min(PERIOD_YEARS * 365, Math.round(activeMonths * 30.4375));
     const activeYears = Math.max(activeMonths / 12, 0.25);
 
@@ -2570,7 +2385,9 @@ async function main() {
     const annualizedSpend =
       totalSpend > 0 ? Math.round(totalSpend / activeYears) : 0;
     const ufMedian = senMedianByUf[uf] ?? senGlobalMedian;
-    const ufCeiling = Math.round(ufMedian * 1.4);
+    const ufCeiling = Math.round(
+      Math.max(ufMedian, senMaxByUf[uf] ?? senGlobalMax)
+    );
     const realHighRisk =
       ceaps && ceaps.total > 0 ? Math.round((ceaps.highRisk / ceaps.total) * 100) : 0;
     const realDivulgacao =
@@ -2602,155 +2419,6 @@ async function main() {
 
     if (curated) {
       curatedMatchedIds.add(curated.id);
-      const withIntegrity = applyIntegrityRecord(
-        { ...curated, officialId: codigo },
-        info.NomeCompletoParlamentar
-      );
-      const scored = computeUnifiedParliamentarianScores({
-        casa: 'senado',
-        integrityFactor: withIntegrity.integrityFactor,
-        situacao: 'Exercício',
-        institutionalRole,
-        activeDays,
-        activeMonths,
-        periodYears: PERIOD_YEARS,
-        periodLabel: PERIOD_YEARS_SHORT,
-        orientacoesBancada2025: orientacoesTotal,
-        senadoHousingData,
-        senadoAposentadoriaData,
-        senadoEscritorioData,
-        topSupplierPct: senTopPct,
-        topSupplierName: senTopName,
-        docComprovacaoPct: senDocPct,
-        aeronavesEmbarcacoesValor: senAeroVal,
-        locacaoVeiculosValor: senLocVal,
-        viagensValor: senViagensVal,
-        viagensMedianaUf: senViagensMedianaUf,
-        segurancaPrivadaValor: senSegPrivVal,
-        segurancaConsultoriaValor: senSegConsVal,
-        emendasCgu,
-        gastoAnual: annualizedSpend,
-        medianaEstado: ufMedian,
-        percentualAltoRisco: realHighRisk,
-        divulgacaoPct: realDivulgacao,
-        curatedPillars: curated.pillars,
-        curatedComplete: true,
-        curatedDetails: {
-          presencaPlenarioPct: curated.pillarDetails.atuacao.presencaPlenarioPct,
-          presencaComissoesPct: curated.pillarDetails.atuacao.presencaComissoesPct,
-          faltasJustificadasGenericas:
-            curated.pillarDetails.atuacao.faltasJustificadasGenericas,
-          abstencoes: curated.pillarDetails.atuacao.abstencoes,
-          relatorias: curated.pillarDetails.producao.relatorias,
-          projetosAprovados: curated.pillarDetails.producao.projetosAprovados,
-          requerimentosFiscalizacao:
-            curated.pillarDetails.producao.requerimentosFiscalizacao,
-          emendasRastreaveisPct:
-            curated.pillarDetails.transparencia.emendasRastreaveisPct,
-          dadosGabineteAbertos:
-            curated.pillarDetails.transparencia.dadosGabineteAbertos,
-          auxilioMoradia: curated.pillarDetails.privilegios.auxilioMoradia,
-          passaporteDiplomaticoFamiliares:
-            curated.pillarDetails.privilegios.passaporteDiplomaticoFamiliares,
-          auxilioMudancaReeleicao:
-            curated.pillarDetails.privilegios.auxilioMudancaReeleicao,
-          aposentadoriaEspecial:
-            curated.pillarDetails.privilegios.aposentadoriaEspecial,
-        },
-      });
-
-      items.push({
-        ...withIntegrity,
-        officialId: codigo,
-        partido,
-        uf,
-        sexo,
-        dataNascimento,
-        idade: calculateAge(dataNascimento),
-        avatarUrl: foto,
-        email: info.EmailParlamentar,
-        dataSource: 'curated-enriched',
-        lastSyncedAt: updatedAt,
-        institutionalRole,
-        excludedFromRanking: scored.excludedFromRanking,
-        exclusionReason: scored.exclusionReason,
-        situacao: 'Exercício',
-        activeDays: scored.activeDays,
-        activeMonths,
-        orientacoesBancada2025: orientacoesTotal,
-        isPartialData: scored.isPartialData,
-        partialReason: scored.partialReason,
-        mandateDaysInPeriod: scored.activeDays,
-        partialPillars: scored.partialPillars,
-        pillars: scored.pillars,
-        pillarStatuses: scored.pillarStatuses,
-        pillarEffectiveWeights: scored.pillarEffectiveWeights,
-        pillarBreakdowns: scored.pillarBreakdowns,
-        baseObjectiveScore: scored.baseObjectiveScore,
-        objectiveScore: scored.objectiveScore,
-        canHighlight: scored.canHighlight,
-        pillarDetails: {
-          ...curated.pillarDetails,
-          eficienciaGastos: {
-            gastoAnual: annualizedSpend,
-            gastoTotalMandato: totalSpend,
-            mesesAtivos: activeMonths,
-            anosReferencia: [...SYNC_YEARS],
-            medianaEstado: scored.proportionalMedian,
-            tetoEstado: ufCeiling,
-            percentualAltoRisco: realHighRisk,
-            divulgacaoPct: realDivulgacao,
-            dadoParcial: false,
-            categorias:
-              realCategories.length > 0
-                ? realCategories
-                : curated.pillarDetails.eficienciaGastos.categorias,
-            resumo:
-              totalSpend === 0
-                ? `Sem uso da cota CEAPS em ${PERIOD_YEARS_SHORT} (R$ 0).`
-                : `CEAPS ${PERIOD_YEARS_SHORT}: média anual de ${fmtMoney(annualizedSpend)}/ano (total acumulado ${fmtMoney(totalSpend)} em ${activeMonths} meses ativos) vs. mediana anual de ${uf}.`,
-          },
-          transparencia: {
-            ...curated.pillarDetails.transparencia,
-            emendasRastreaveisPct:
-              scored.emendasRastreaveisPct ??
-              curated.pillarDetails.transparencia.emendasRastreaveisPct,
-            resumo: `CEAPS ${PERIOD_YEARS_SHORT}: ${senDocPct.toFixed(1).replace('.', ',')}% com identificação fiscal${senTopPct !== undefined ? ` · maior fornecedor: ${senTopPct.toFixed(1).replace('.', ',')}%` : ''}.`,
-            conformidadeAdministrativa: {
-              ...curated.pillarDetails.transparencia.conformidadeAdministrativa,
-              glosasDisponivel: false,
-              docComprovacaoPct: senDocPct,
-              topSupplierPct: senTopPct,
-              topSupplierName: senTopName,
-              tcuMonitorado: true,
-              emendasTotal: emendasCgu?.total,
-              emendasPixValor: emendasCgu?.pixValor,
-              emendasPixPct: emendasCgu?.pixPct,
-              emendasFonte: emendasCgu
-                ? 'Portal da Transparência / CGU'
-                : undefined,
-            },
-          },
-          privilegios: {
-            ...curated.pillarDetails.privilegios,
-            auxilioMoradia:
-              senadoHousingData?.auxilioMoradia ??
-              curated.pillarDetails.privilegios.auxilioMoradia,
-            segurancaPrivadaValor: Math.round(senSegPrivVal),
-            imovelFuncional: senadoHousingData?.imovelFuncional,
-            moradiaAuditada: Boolean(senadoHousingData),
-            aposentadoriaEspecial: Boolean(senadoAposentadoriaData?.aposentadoEspecial),
-            resumo: `Excesso objetivo auditado na CEAPS ${PERIOD_YEARS_SHORT} (fretamento aéreo/náutico, locação de veículos e aposentadoria IPC). Moradia e segurança exibidas em “Outros”.`,
-          },
-        },
-        officialDetails: {
-          ...curated.officialDetails,
-          nomeCivil:
-            info.NomeCompletoParlamentar ?? curated.officialDetails?.nomeCivil,
-          totalEventos2025: detail?.votacoes,
-        },
-      });
-      continue;
     }
 
     const integrity = findIntegrityRecord(
@@ -2800,11 +2468,10 @@ async function main() {
       divulgacaoPct: realDivulgacao,
     });
 
-    const h = stableHash(`sen-${codigo}`);
     const spendingIsPartial = scored.partialPillars.includes('eficienciaGastos');
 
     items.push({
-      id: `senado-${codigo}`,
+      id: curated ? curated.id : `senado-${codigo}`,
       officialId: codigo,
       nome,
       casa: 'senado',
@@ -2814,11 +2481,13 @@ async function main() {
       sexo,
       dataNascimento,
       idade: calculateAge(dataNascimento),
-      votosEleicao: estimateElectionVotes(uf, 'senado', h),
-      votosEstimados: true,
-      mandatos: 1,
-      comissaoPrincipal: 'Clique no perfil para ver comissões ativas',
-      biografiaCurta: `Senador(a) por ${uf} (${partido}). Indicadores consolidados do mandato ${PERIOD_YEARS_SHORT} (${LEGISLATURA}.ª Legislatura) normalizados por ${activeMonths} mês(es) de exercício efetivo.`,
+      votosEleicao: curated?.votosEleicao,
+      mandatos: curated?.mandatos ?? 1,
+      comissaoPrincipal:
+        curated?.comissaoPrincipal ?? 'Clique no perfil para ver comissões ativas',
+      biografiaCurta:
+        curated?.biografiaCurta ??
+        `Senador(a) por ${uf} (${partido}). Indicadores consolidados do mandato ${PERIOD_YEARS_SHORT} (${LEGISLATURA}.ª Legislatura) normalizados por ${activeMonths} mês(es) de exercício efetivo.`,
       avatarUrl: foto,
       email: info.EmailParlamentar,
       dataSource: 'official-live',
@@ -2867,14 +2536,8 @@ async function main() {
       canHighlight: scored.canHighlight,
       pillarDetails: {
         atuacao: {
-          presencaPlenarioPct: Math.min(
-            100,
-            Math.round(45 + Math.min(votacoesTotal / activeYears, 105) * 0.5)
-          ),
-          presencaComissoesPct: Math.min(
-            100,
-            Math.round(40 + Math.min(relatoriasTotal / activeYears, 30) * 1.8)
-          ),
+          presencaPlenarioPct: 0,
+          presencaComissoesPct: 0,
           faltasJustificadasGenericas: 0,
           ausenciasReiteradas: scored.ausenciasReiteradas,
           abstencoes: abstencoesTotal,
@@ -2883,7 +2546,7 @@ async function main() {
         },
         producao: {
           relatorias: relatoriasTotal,
-          projetosAprovados: Math.min(48, Math.round(autoriasTotal * 0.1)),
+          projetosAprovados: 0,
           requerimentosFiscalizacao: autoriasTotal,
           dadoParcial: scored.partialPillars.includes('producao'),
           resumo: `${relatoriasTotal} relatorias e ${autoriasTotal} autorias registradas em ${PERIOD_YEARS_SHORT} (média de ${(autoriasTotal / activeYears).toFixed(1).replace('.', ',')}/ano).`,

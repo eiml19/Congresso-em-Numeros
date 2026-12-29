@@ -333,10 +333,10 @@ export async function fetchLiveParliamentarianDetail(
           `${CAMARA_BASE}/deputados/${officialId}/orgaos?itens=50`
         ),
         fetchJson<CamaraProposicoesRes>(
-          `${CAMARA_BASE}/proposicoes?idDeputadoAutor=${officialId}&ano=${SPENDING_YEAR}&itens=20`
+          `${CAMARA_BASE}/proposicoes?idDeputadoAutor=${officialId}&ordem=DESC&ordenarPor=id&itens=10`
         ),
         fetchJson<CamaraDiscursosRes>(
-          `${CAMARA_BASE}/deputados/${officialId}/discursos?dataInicio=${SPENDING_YEAR}-01-01&dataFim=${SPENDING_YEAR}-12-31&itens=50`
+          `${CAMARA_BASE}/deputados/${officialId}/discursos?dataInicio=2023-02-01&dataFim=2026-12-31&itens=100`
         ),
         fetchJson<CamaraFrentesRes>(
           `${CAMARA_BASE}/deputados/${officialId}/frentes`
@@ -422,10 +422,10 @@ export async function fetchLiveParliamentarianDetail(
         };
       }>(`${SENADO_BASE}/senador/${officialId}.json`),
       fetchJson<SenadoVotacoesRes>(
-        `${SENADO_BASE}/senador/${officialId}/votacoes.json?ano=${SPENDING_YEAR}`
+        `${SENADO_BASE}/senador/${officialId}/votacoes.json?ano=2026`
       ),
       fetchJson<SenadoAutoriasRes>(
-        `${SENADO_BASE}/senador/${officialId}/autorias.json?ano=${SPENDING_YEAR}`
+        `${SENADO_BASE}/senador/${officialId}/autorias.json?ano=2026`
       ),
       fetchJson<SenadoComissoesRes>(
         `${SENADO_BASE}/senador/${officialId}/comissoes.json`
@@ -454,9 +454,21 @@ export async function fetchLiveParliamentarianDetail(
     }
 
     if (votRes.status === 'fulfilled') {
-      const rawVotes =
+      let rawVotes =
         votRes.value.VotacaoParlamentar?.Parlamentar?.Votacoes?.Votacao ?? [];
-      const votes = Array.isArray(rawVotes) ? rawVotes : [rawVotes];
+      let votes = Array.isArray(rawVotes) ? rawVotes : [rawVotes];
+      if (votes.length === 0) {
+        try {
+          const fallbackVot = await fetchJson<SenadoVotacoesRes>(
+            `${SENADO_BASE}/senador/${officialId}/votacoes.json?ano=${SPENDING_YEAR}`
+          );
+          rawVotes =
+            fallbackVot.VotacaoParlamentar?.Parlamentar?.Votacoes?.Votacao ?? [];
+          votes = Array.isArray(rawVotes) ? rawVotes : [rawVotes];
+        } catch {
+          // mantém vazio se o fallback também falhar
+        }
+      }
       nextOfficial.votacoesReaisRecentes = votes.slice(0, 8).map((v) => ({
         data: v.SessaoPlenaria?.DataSessao ?? '',
         materia: v.Materia
@@ -468,14 +480,27 @@ export async function fetchLiveParliamentarianDetail(
     }
 
     if (autRes.status === 'fulfilled') {
-      const rawAut =
+      let rawAut =
         autRes.value.MateriasAutoriaParlamentar?.Parlamentar?.Autorias
           ?.Autoria ?? [];
-      const autList = Array.isArray(rawAut) ? rawAut : [rawAut];
+      let autList = Array.isArray(rawAut) ? rawAut : [rawAut];
+      if (autList.length === 0) {
+        try {
+          const fallbackAut = await fetchJson<SenadoAutoriasRes>(
+            `${SENADO_BASE}/senador/${officialId}/autorias.json?ano=${SPENDING_YEAR}`
+          );
+          rawAut =
+            fallbackAut.MateriasAutoriaParlamentar?.Parlamentar?.Autorias
+              ?.Autoria ?? [];
+          autList = Array.isArray(rawAut) ? rawAut : [rawAut];
+        } catch {
+          // mantém vazio se o fallback também falhar
+        }
+      }
       nextOfficial.proposicoesRecentes = autList.slice(0, 6).map((a) => ({
         siglaTipo: a.Materia?.Sigla ?? 'MAT',
         numero: String(a.Materia?.Numero ?? ''),
-        ano: Number(a.Materia?.Ano ?? SPENDING_YEAR),
+        ano: Number(a.Materia?.Ano ?? 2026),
         ementa: a.Materia?.Ementa ?? 'Sem ementa detalhada.',
       }));
     }

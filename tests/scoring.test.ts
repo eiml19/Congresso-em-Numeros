@@ -451,6 +451,7 @@ test('Processos em andamento são apenas informativos e têm impacto estritament
   assert.ok(ricardoProcs[0].sourceUrl.startsWith('https://'));
   assert.match(ricardoProcs[0].verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
 
+  // Ação penal derivada da Operação Nexum (Jair Renan Bolsonaro) foi trancada pelo STJ em fev/2026
   const jairRenanProcs = findOngoingProceedings(
     'camara',
     undefined,
@@ -458,8 +459,7 @@ test('Processos em andamento são apenas informativos e têm impacto estritament
     'Jair Bolsonaro',
     'SC'
   );
-  assert.equal(jairRenanProcs.length, 1);
-  assert.ok(jairRenanProcs[0].courtOrBody.includes('TRF-1'));
+  assert.deepEqual(jairRenanProcs, []);
 
   // Parlamentar sem processos em andamento retorna lista vazia
   const emptyProcs = findOngoingProceedings(
@@ -510,7 +510,7 @@ test('Processos em andamento são apenas informativos e têm impacto estritament
       officialId: 220568,
       nome: 'Gustavo Gayer',
       uf: 'GO',
-      expectedCase: 'Pet 11567',
+      expectedCase: 'Inq 4974',
     },
     {
       casa: 'camara',
@@ -540,4 +540,15 @@ test('Processos em andamento são apenas informativos e têm impacto estritament
       `${c.nome} não deve ter condenação em integrityRecords`
     );
   }
+
+  // Datas e descrições auditadas em integrityRecords
+  const rafael = findIntegrityRecord('camara', 220626, undefined, 'Rafael Simões', 'MG');
+  assert.ok(rafael);
+  assert.equal(rafael.dataReferencia, 'Set/2025');
+  assert.equal(rafael.factor, 0.75);
+
+  const lindbergh = findIntegrityRecord('camara', 74858, undefined, 'Lindbergh Farias', 'RJ');
+  assert.ok(lindbergh);
+  assert.equal(lindbergh.dataReferencia, 'Dez/2023');
+  assert.equal(lindbergh.factor, 0.75);
 });

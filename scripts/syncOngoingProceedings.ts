@@ -659,7 +659,7 @@ async function main() {
     ...snapshot,
     items: updatedItems,
   };
-  const serialized = JSON.stringify(output, null, 2);
+  const serialized = JSON.stringify(output);
   fs.writeFileSync(SNAPSHOT_PATH, serialized, 'utf8');
 
   const activeLeg = snapshot.meta?.legislaturaAtual ?? 57;
