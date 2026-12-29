@@ -279,9 +279,9 @@ export function StateRankingView() {
                   <th className="w-12 py-3 pr-2 pl-4 text-right">#</th>
                   <th className="px-3 py-3">Estado</th>
                   <th
-                    className={`px-4 py-3 text-right ${
+                    className={`px-4 py-3 text-right transition-colors ${
                       sortBy === 'media'
-                        ? 'text-[#1A6B70] dark:text-[#3DA5AC]'
+                        ? 'bg-[#1B6B4A]/12 text-[#1B6B4A] dark:bg-[#3FB984]/16 dark:text-[#6EE7B7]'
                         : ''
                     }`}
                   >
@@ -358,11 +358,17 @@ export function StateRankingView() {
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td
+                        className={`px-4 py-3.5 text-right transition-colors ${
+                          isMediaSort
+                            ? 'bg-[#1B6B4A]/[0.05] dark:bg-[#3FB984]/[0.07]'
+                            : ''
+                        }`}
+                      >
                         <div
                           className={`font-serif tabular-nums ${
                             isMediaSort
-                              ? `text-lg font-semibold ${mediaColor.textClass}`
+                              ? `text-lg font-bold ${mediaColor.textClass}`
                               : 'text-sm font-medium text-[#1B2430] dark:text-[#E8EDF2]'
                           }`}
                         >
@@ -509,8 +515,20 @@ export function StateRankingView() {
                         ({row.camaraCount} Câm · {row.senadoCount} Sen)
                       </p>
                     </div>
-                    <div className="text-right">
-                      <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
+                    <div
+                      className={`text-right ${
+                        isMediaSort
+                          ? 'rounded-sm bg-[#1B6B4A]/10 px-2 py-1 dark:bg-[#3FB984]/15'
+                          : ''
+                      }`}
+                    >
+                      <span
+                        className={`block text-[10px] tracking-wide uppercase ${
+                          isMediaSort
+                            ? 'font-semibold text-[#1B6B4A] dark:text-[#6EE7B7]'
+                            : 'text-[#57606A] dark:text-[#94A3B8]'
+                        }`}
+                      >
                         {isMedianaSort
                           ? 'Mediana'
                           : isSelosSort
@@ -529,10 +547,10 @@ export function StateRankingView() {
                         </span>
                       ) : (
                         <span
-                          className={`font-serif text-xl font-semibold tabular-nums ${
+                          className={`font-serif text-xl tabular-nums ${
                             isMediaSort
-                              ? mediaColor.textClass
-                              : 'text-[#1B2430] dark:text-[#E8EDF2]'
+                              ? `font-bold ${mediaColor.textClass}`
+                              : 'font-semibold text-[#1B2430] dark:text-[#E8EDF2]'
                           }`}
                         >
                           {formatScore(row.mediaObjetiva)}

@@ -317,9 +317,9 @@ export function PartyRankingView() {
                 </th>
                 <th
                   scope="col"
-                  className={`px-3 py-3 text-right ${
+                  className={`px-3 py-3 text-right transition-colors ${
                     sortBy === 'media'
-                      ? 'text-[#1A6B70] dark:text-[#3DA5AC]'
+                      ? 'bg-[#1B6B4A]/12 text-[#1B6B4A] dark:bg-[#3FB984]/16 dark:text-[#6EE7B7]'
                       : ''
                   }`}
                 >
@@ -421,11 +421,17 @@ export function PartyRankingView() {
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5 text-right">
+                    <td
+                      className={`px-4 py-3.5 text-right transition-colors ${
+                        isMediaFocus
+                          ? 'bg-[#1B6B4A]/[0.05] dark:bg-[#3FB984]/[0.07]'
+                          : ''
+                      }`}
+                    >
                       <div
                         className={`font-serif tabular-nums ${
                           isMediaFocus
-                            ? `text-lg font-semibold ${mediaColor.textClass}`
+                            ? `text-lg font-bold ${mediaColor.textClass}`
                             : 'text-sm font-medium text-[#1B2430] dark:text-[#E8EDF2]'
                         }`}
                       >
@@ -615,14 +621,20 @@ export function PartyRankingView() {
                     </p>
                   </div>
 
-                  <div className="text-right">
+                  <div
+                    className={`text-right ${
+                      sortBy === 'media'
+                        ? 'rounded-sm bg-[#1B6B4A]/10 px-2 py-1 dark:bg-[#3FB984]/15'
+                        : ''
+                    }`}
+                  >
                     {sortBy === 'media' && (
                       <>
-                        <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
+                        <span className="block text-[10px] font-semibold tracking-wide text-[#1B6B4A] uppercase dark:text-[#6EE7B7]">
                           Média
                         </span>
                         <span
-                          className={`font-serif text-xl font-semibold tabular-nums ${scoreColor.textClass}`}
+                          className={`font-serif text-xl font-bold tabular-nums ${scoreColor.textClass}`}
                         >
                           {formatScore(row.mediaObjetiva)}
                         </span>

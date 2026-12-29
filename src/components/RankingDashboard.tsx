@@ -66,6 +66,40 @@ import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 import { MathFormula } from '@/components/MathFormula';
 
 const PAGE_SIZE = 25;
+const PILLAR_SORT_MAP: Partial<
+  Record<SortOption, { key: PillarKey; label: string; title: string }>
+> = {
+  'atuacao-desc': {
+    key: 'atuacao',
+    label: 'Atuação',
+    title:
+      'Ordenado pelo pilar Atuação em Plenário e Comissões (Nota Objetiva exibida abaixo)',
+  },
+  'producao-desc': {
+    key: 'producao',
+    label: 'Produção',
+    title:
+      'Ordenado pelo pilar Produção e Fiscalização Técnica (Nota Objetiva exibida abaixo)',
+  },
+  'gastos-desc': {
+    key: 'eficienciaGastos',
+    label: 'Gastos',
+    title:
+      'Ordenado pelo pilar Eficiência de Gastos (Nota Objetiva exibida abaixo)',
+  },
+  'transparencia-desc': {
+    key: 'transparencia',
+    label: 'Transparência',
+    title:
+      'Ordenado pelo pilar Transparência e Mandato (Nota Objetiva exibida abaixo)',
+  },
+  'mordomias-desc': {
+    key: 'privilegios',
+    label: 'Mordomias',
+    title:
+      'Ordenado pelo pilar Uso de Mordomias e Excessos (Nota Objetiva exibida abaixo)',
+  },
+};
 const VALID_UFS = new Set([
   'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT',
   'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP',
@@ -927,6 +961,12 @@ export function RankingDashboard() {
 
           {/* Desktop Editorial Table */}
           {(() => {
+            const isObjectiveSort =
+              effectiveSortBy === 'objective-desc' ||
+              effectiveSortBy === 'objective-asc';
+            const activeSortPillar = PILLAR_SORT_MAP[effectiveSortBy] ?? null;
+            const isPerfColHighlighted =
+              isObjectiveSort || Boolean(activeSortPillar);
             const isGovSort =
               effectiveSortBy === 'gov-alignment-desc' ||
               effectiveSortBy === 'gov-alignment-asc';
@@ -942,8 +982,20 @@ export function RankingDashboard() {
                       <th scope="col" className="py-3 pr-3 pl-2">
                         Parlamentar
                       </th>
-                      <th scope="col" className="w-28 px-3 py-3 text-right">
-                        Desempenho
+                      <th
+                        scope="col"
+                        title={
+                          activeSortPillar
+                            ? activeSortPillar.title
+                            : 'Nota Objetiva de Desempenho (0 a 10)'
+                        }
+                        className={`w-28 px-3 py-3 text-right transition-colors ${
+                          isPerfColHighlighted
+                            ? 'bg-[#1B6B4A]/12 text-[#1B6B4A] dark:bg-[#3FB984]/16 dark:text-[#6EE7B7]'
+                            : ''
+                        }`}
+                      >
+                        {activeSortPillar ? activeSortPillar.label : 'Desempenho'}
                       </th>
                       <th
                         scope="col"
@@ -1105,16 +1157,68 @@ export function RankingDashboard() {
                             </div>
                           </td>
 
-                          {/* 1. Desempenho */}
-                          <td className="px-3 py-3 text-right">
+                          {/* 1. Desempenho (ou Pilar Individual ativo na ordenação) */}
+                          <td
+                            className={`px-3 py-3 text-right transition-colors ${
+                              isPerfColHighlighted
+                                ? 'bg-[#1B6B4A]/[0.05] dark:bg-[#3FB984]/[0.07]'
+                                : ''
+                            }`}
+                          >
                             {isExcluded ? (
                               <span className="font-serif text-xs text-[#57606A] dark:text-[#94A3B8]">
                                 —
                               </span>
+                            ) : activeSortPillar ? (
+                              (() => {
+                                const pVal = p.pillars[activeSortPillar.key];
+                                const pillarColor =
+                                  pVal !== null
+                                    ? getObjectiveScoreColor(pVal)
+                                    : null;
+                                return (
+                                  <>
+                                    {pVal !== null && pillarColor ? (
+                                      <>
+                                        <div
+                                          className={`font-serif text-[17px] font-bold tabular-nums ${pillarColor.textClass}`}
+                                        >
+                                          {formatScore(pVal)}
+                                        </div>
+                                        <div className="mt-1 ml-auto h-[3px] w-16 bg-[#DDD6C7] dark:bg-[#273649]">
+                                          <div
+                                            className={`h-full ${pillarColor.barClass}`}
+                                            style={{
+                                              width: `${Math.min(100, pVal * 10)}%`,
+                                            }}
+                                          />
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <span
+                                        title="Pilar indisponível na API oficial"
+                                        className="font-mono text-xs text-[#94A3B8] dark:text-[#57606A]"
+                                      >
+                                        —
+                                      </span>
+                                    )}
+                                    <div
+                                      title="Nota Objetiva geral (0 a 10)"
+                                      className="mt-1 font-mono text-[10px] text-[#57606A] tabular-nums dark:text-[#94A3B8]"
+                                    >
+                                      Obj.: {formatScore(p.displayScore)}
+                                    </div>
+                                  </>
+                                );
+                              })()
                             ) : (
                               <>
                                 <div
-                                  className={`font-serif text-base font-semibold tabular-nums ${scoreColor.textClass}`}
+                                  className={`font-serif tabular-nums ${scoreColor.textClass} ${
+                                    isObjectiveSort
+                                      ? 'text-[17px] font-bold'
+                                      : 'text-base font-semibold'
+                                  }`}
                                 >
                                   {formatScore(p.displayScore)}
                                 </div>
@@ -1139,45 +1243,6 @@ export function RankingDashboard() {
                                       : 'Parcial'}
                                   </div>
                                 )}
-                                {(() => {
-                                  const sortPillarMap: Partial<
-                                    Record<
-                                      SortOption,
-                                      { key: PillarKey; label: string }
-                                    >
-                                  > = {
-                                    'atuacao-desc': {
-                                      key: 'atuacao',
-                                      label: 'Atuação',
-                                    },
-                                    'producao-desc': {
-                                      key: 'producao',
-                                      label: 'Produção',
-                                    },
-                                    'gastos-desc': {
-                                      key: 'eficienciaGastos',
-                                      label: 'Gastos',
-                                    },
-                                    'transparencia-desc': {
-                                      key: 'transparencia',
-                                      label: 'Transp.',
-                                    },
-                                    'mordomias-desc': {
-                                      key: 'privilegios',
-                                      label: 'Mordomias',
-                                    },
-                                  };
-                                  const activeSortPillar =
-                                    sortPillarMap[effectiveSortBy];
-                                  if (!activeSortPillar) return null;
-                                  const pVal = p.pillars[activeSortPillar.key];
-                                  return (
-                                    <div className="mt-0.5 font-mono text-[10px] text-[#1A6B70] dark:text-[#3DA5AC]">
-                                      {activeSortPillar.label}:{' '}
-                                      {pVal === null ? '—' : formatScore(pVal)}
-                                    </div>
-                                  );
-                                })()}
                               </>
                             )}
                           </td>
@@ -1479,34 +1544,83 @@ export function RankingDashboard() {
 
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-4">
-                      <div>
-                        <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
-                          Desempenho
-                        </span>
-                        {isExcluded ? (
-                          <span className="font-mono text-sm text-[#57606A] dark:text-[#94A3B8]">
-                            —
-                          </span>
-                        ) : (
-                          <>
+                      {(() => {
+                        const isObjectiveSort =
+                          effectiveSortBy === 'objective-desc' ||
+                          effectiveSortBy === 'objective-asc';
+                        const activeSortPillar =
+                          PILLAR_SORT_MAP[effectiveSortBy] ?? null;
+                        const isHighlighted =
+                          isObjectiveSort || Boolean(activeSortPillar);
+                        const pVal = activeSortPillar
+                          ? p.pillars[activeSortPillar.key]
+                          : null;
+                        const pillarColor =
+                          pVal !== null ? getObjectiveScoreColor(pVal) : null;
+                        return (
+                          <div
+                            className={
+                              isHighlighted
+                                ? 'rounded-sm bg-[#1B6B4A]/10 px-1.5 py-0.5 dark:bg-[#3FB984]/15'
+                                : ''
+                            }
+                          >
                             <span
-                              className={`font-serif text-base font-semibold tabular-nums ${scoreColor.textClass}`}
+                              className={`block text-[10px] tracking-wide uppercase ${
+                                isHighlighted
+                                  ? 'font-semibold text-[#1B6B4A] dark:text-[#6EE7B7]'
+                                  : 'text-[#57606A] dark:text-[#94A3B8]'
+                              }`}
                             >
-                              {formatScore(p.displayScore)}
+                              {activeSortPillar
+                                ? activeSortPillar.label
+                                : 'Desempenho'}
                             </span>
-                            {p.isPartialData && (
-                              <span
-                                title={p.partialReason}
-                                className="ml-1.5 rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 font-mono text-[9px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
-                              >
-                                {(p.availablePillarsCount ?? 5) === 4
-                                  ? 'Parcial 4/5'
-                                  : 'Parcial'}
+                            {isExcluded ? (
+                              <span className="font-mono text-sm text-[#57606A] dark:text-[#94A3B8]">
+                                —
                               </span>
+                            ) : activeSortPillar ? (
+                              <>
+                                <span
+                                  className={`font-serif text-base font-bold tabular-nums ${
+                                    pillarColor
+                                      ? pillarColor.textClass
+                                      : 'text-[#94A3B8] dark:text-[#57606A]'
+                                  }`}
+                                >
+                                  {pVal !== null ? formatScore(pVal) : '—'}
+                                </span>
+                                <span className="block font-mono text-[10px] text-[#57606A] tabular-nums dark:text-[#94A3B8]">
+                                  Obj.: {formatScore(p.displayScore)}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span
+                                  className={`font-serif text-base tabular-nums ${scoreColor.textClass} ${
+                                    isObjectiveSort
+                                      ? 'font-bold'
+                                      : 'font-semibold'
+                                  }`}
+                                >
+                                  {formatScore(p.displayScore)}
+                                </span>
+                                {p.isPartialData && (
+                                  <span
+                                    title={p.partialReason}
+                                    className="ml-1.5 rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 font-mono text-[9px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
+                                  >
+                                    {(p.availablePillarsCount ?? 5) === 4
+                                      ? 'Parcial 4/5'
+                                      : 'Parcial'}
+                                  </span>
+                                )}
+                              </>
                             )}
-                          </>
-                        )}
-                      </div>
+                          </div>
+                        );
+                      })()}
                       <div>
                         <span className="block text-[10px] tracking-wide text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
                           Match
