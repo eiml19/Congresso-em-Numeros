@@ -17,10 +17,12 @@ import {
 } from 'lucide-react';
 import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
 import {
+  PILLAR_METADATA,
   SPECTRUM_OPTIONS,
   calculateDistributionStats,
-  calculateIdeologicalMatch,
+  calculateIdeologicalMatchBreakdown,
   classifyPoliticalSpectrum,
+  computeCatalogSummary,
   formatScore,
   formatUpdatedAtPtBr,
   formatVotes,
@@ -41,6 +43,7 @@ import {
   GenderType,
   HouseType,
   IntegrityFilterOption,
+  PillarKey,
   PoliticalSpectrum,
   SortOption,
 } from '@/types/parliament';
@@ -106,6 +109,7 @@ export function RankingDashboard() {
   );
   const [integridade, setIntegridade] =
     useState<IntegrityFilterOption>('todos');
+  const [minPillar, setMinPillar] = useState<PillarKey | 'todos'>('todos');
   const [showExcluded, setShowExcluded] = useState(false);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('objective-desc');
@@ -115,8 +119,8 @@ export function RankingDashboard() {
     (sexo !== 'todos' ? 1 : 0) +
     (espectro !== 'todos' ? 1 : 0) +
     (integridade !== 'todos' ? 1 : 0) +
-    (showExcluded ? 1 : 0) +
-    (ignoreConvictions ? 1 : 0);
+    (minPillar !== 'todos' ? 1 : 0) +
+    (showExcluded ? 1 : 0);
 
   const deferredSearch = useDeferredValue(search);
   const deferredIdeology = useDeferredValue(ideologyProfile);
@@ -139,6 +143,11 @@ export function RankingDashboard() {
     [parliamentarians]
   );
 
+  const catalogSummary = useMemo(
+    () => computeCatalogSummary(parliamentarians),
+    [parliamentarians]
+  );
+
   const rows = useMemo(() => {
     const filtered = filterParliamentarians(parliamentarians, {
       casa,
@@ -148,23 +157,24 @@ export function RankingDashboard() {
       sexo,
       espectro,
       integridade,
+      minPillar,
+      minPillarScore: 7,
       showExcluded,
     });
     const bills = getKeyBills();
     const enriched = filtered.map((p) => {
-      const displayScore = ignoreConvictions
-        ? p.baseObjectiveScore
-        : p.objectiveScore;
+      const matchBreakdown = calculateIdeologicalMatchBreakdown(
+        deferredIdeology,
+        p.ideology,
+        p.votes,
+        bills,
+        deferredBillPositions
+      );
       return {
         ...p,
-        displayScore,
-        matchPct: calculateIdeologicalMatch(
-          deferredIdeology,
-          p.ideology,
-          p.votes,
-          bills,
-          deferredBillPositions
-        ),
+        displayScore: p.objectiveScore,
+        matchPct: matchBreakdown.totalPct,
+        matchBreakdown,
         spectrumLabel: getSpectrumLabel(classifyPoliticalSpectrum(p.ideology)),
       };
     });
@@ -199,6 +209,36 @@ export function RankingDashboard() {
             return a.matchPct - b.matchPct;
           }
           return b.displayScore - a.displayScore;
+        case 'atuacao-desc': {
+          const vA = a.pillars.atuacao ?? -1;
+          const vB = b.pillars.atuacao ?? -1;
+          if (vB !== vA) return vB - vA;
+          return b.displayScore - a.displayScore;
+        }
+        case 'producao-desc': {
+          const vA = a.pillars.producao ?? -1;
+          const vB = b.pillars.producao ?? -1;
+          if (vB !== vA) return vB - vA;
+          return b.displayScore - a.displayScore;
+        }
+        case 'gastos-desc': {
+          const vA = a.pillars.eficienciaGastos ?? -1;
+          const vB = b.pillars.eficienciaGastos ?? -1;
+          if (vB !== vA) return vB - vA;
+          return b.displayScore - a.displayScore;
+        }
+        case 'transparencia-desc': {
+          const vA = a.pillars.transparencia ?? -1;
+          const vB = b.pillars.transparencia ?? -1;
+          if (vB !== vA) return vB - vA;
+          return b.displayScore - a.displayScore;
+        }
+        case 'mordomias-desc': {
+          const vA = a.pillars.privilegios ?? -1;
+          const vB = b.pillars.privilegios ?? -1;
+          if (vB !== vA) return vB - vA;
+          return b.displayScore - a.displayScore;
+        }
         case 'age-desc': {
           const ageA = a.idade ?? -1;
           const ageB = b.idade ?? -1;
@@ -230,6 +270,7 @@ export function RankingDashboard() {
     sexo,
     espectro,
     integridade,
+    minPillar,
     showExcluded,
     effectiveSortBy,
     deferredIdeology,
@@ -253,6 +294,7 @@ export function RankingDashboard() {
     sexo !== 'todos' ||
     espectro !== 'todos' ||
     integridade !== 'todos' ||
+    minPillar !== 'todos' ||
     showExcluded ||
     sortBy !== 'objective-desc';
 
@@ -264,6 +306,7 @@ export function RankingDashboard() {
     setSexo('todos');
     setEspectro('todos');
     setIntegridade('todos');
+    setMinPillar('todos');
     setShowExcluded(false);
     setSortBy('objective-desc');
     setPage(1);
@@ -301,7 +344,7 @@ export function RankingDashboard() {
               {catalogLoading
                 ? 'Carregando base pré-processada do Congresso...'
                 : catalogMeta?.liveConnected
-                  ? `Câmara (${catalogMeta.camaraCount}) · Senado (${catalogMeta.senadoCount}) · ${formatPeriodLabel(catalogMeta)} · Atualizado em ${formatUpdatedAtPtBr(updatedAt ?? catalogMeta.syncedAt)}`
+                  ? `${catalogSummary.eligibleForRanking} elegíveis · ${catalogSummary.activeInLegislature} em exercício (${catalogSummary.activeCamara} Câmara, ${catalogSummary.activeSenado} Senado)${catalogSummary.incomingNextLeg > 0 ? ` · ${catalogSummary.incomingNextLeg} eleitos 2027` : ''} · ${formatPeriodLabel(catalogMeta)} · Atualizado em ${formatUpdatedAtPtBr(updatedAt ?? catalogMeta.syncedAt)}`
                   : 'Base local de contingência'}
             </p>
 
@@ -495,6 +538,13 @@ export function RankingDashboard() {
               <option value="objective-asc">Nota objetiva (↑)</option>
               <option value="match-desc">Match (↓)</option>
               <option value="match-asc">Match (↑)</option>
+              <optgroup label="Por pilar individual">
+                <option value="atuacao-desc">Maior Atuação</option>
+                <option value="producao-desc">Maior Produção</option>
+                <option value="gastos-desc">Maior Eficiência de Gastos</option>
+                <option value="transparencia-desc">Maior Transparência</option>
+                <option value="mordomias-desc">Menor uso de Mordomias</option>
+              </optgroup>
               <option value="age-desc">Idade (mais velhos)</option>
               <option value="age-asc">Idade (mais jovens)</option>
               {hasReliableVotes && (
@@ -532,7 +582,7 @@ export function RankingDashboard() {
         {/* Painel expansível: Filtros secundários */}
         {showMoreFilters && (
           <div className="space-y-3 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3.5 dark:border-[#273649] dark:bg-[#151F2B]">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               <select
                 aria-label="Filtrar por gênero"
                 value={sexo}
@@ -577,6 +627,23 @@ export function RankingDashboard() {
                 <option value="ficha-limpa">Somente Ficha limpa</option>
                 <option value="condenacoes">Com condenação (F&lt;1)</option>
               </select>
+
+              <select
+                aria-label="Filtrar por destaque em pilar (nota mínima 7,00)"
+                value={minPillar}
+                onChange={(e) => {
+                  setMinPillar(e.target.value as PillarKey | 'todos');
+                  setPage(1);
+                }}
+                className="w-full rounded border border-[#DDD6C7] bg-[#ECE7DC] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
+              >
+                <option value="todos">Pilar mínimo (≥ 7,00): Todos</option>
+                {PILLAR_METADATA.map((meta) => (
+                  <option key={meta.key} value={meta.key}>
+                    {meta.shortLabel} ≥ 7,00
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#DDD6C7] pt-2.5 dark:border-[#273649]">
@@ -595,34 +662,6 @@ export function RankingDashboard() {
                   eleitos 2027
                 </span>
               </label>
-
-              <label
-                title="Exibe apenas a nota base técnica antes de aplicar o fator judicial (F_integridade). Os alertas judiciais continuam visíveis."
-                className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#1B2430] select-none dark:text-[#E8EDF2]"
-              >
-                <input
-                  type="checkbox"
-                  checked={ignoreConvictions}
-                  onChange={(e) => setIgnoreConvictions(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-[#1A6B70]"
-                />
-                <span className="underline decoration-dotted underline-offset-2">
-                  Ver nota sem fator judicial
-                </span>
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* Anti-misleading-screenshot persistent banner when ignoreConvictions is ON */}
-        {ignoreConvictions && (
-          <div className="flex items-start gap-2.5 border border-[#B4761C]/40 border-l-4 border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <strong>Modo de simulação ativo:</strong> as condenações foram
-              desconsideradas no cálculo da nota apenas para análise técnica.
-              Os selos de integridade, alertas judiciais e a nota real com
-              penalidade permanecem visíveis em cada linha.
             </div>
           </div>
         )}
@@ -736,9 +775,9 @@ export function RankingDashboard() {
                 <tr className="border-b-2 border-[#1A6B70] text-[11px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
                   <th scope="col" className="w-12 py-3 pr-2 pl-4 text-right">#</th>
                   <th scope="col" className="py-3 pr-4 pl-3">Parlamentar</th>
-                  <th scope="col" className="w-40 px-4 py-3 text-right">Nota objetiva</th>
-                  <th scope="col" className="w-32 px-4 py-3 text-right">Match</th>
-                  <th scope="col" className="px-4 py-3">Integridade</th>
+                  <th scope="col" className="w-40 px-4 py-3 text-right">Desempenho</th>
+                  <th scope="col" className="w-36 px-4 py-3 text-right">Match</th>
+                  <th scope="col" className="px-4 py-3">Integridade pública</th>
                   <th scope="col" className="w-28 py-3 pr-4 pl-2 text-right">Ação</th>
                 </tr>
               </thead>
@@ -873,18 +912,35 @@ export function RankingDashboard() {
                               <div
                                 title={
                                   p.partialReason ??
-                                  'Dado parcial: mandato inferior a 90 dias no período ou pilar obrigatório indisponível.'
+                                  'Nota parcial: verifique a cobertura de pilares no perfil.'
                                 }
-                                className="mt-1 inline-block rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]"
+                                className="mt-1 inline-block rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1.5 py-0.5 font-mono text-[10px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
                               >
-                                Dado parcial
+                                {(p.availablePillarsCount ?? 5) === 4
+                                  ? 'Parcial (4/5 pilares)'
+                                  : 'Dado parcial'}
                               </div>
                             )}
-                            {ignoreConvictions && hasPenalty && (
-                              <div className="mt-1 font-mono text-[10px] font-medium text-[#92400E] dark:text-[#FDE68A]">
-                                c/ condenação: {formatScore(p.objectiveScore)}
-                              </div>
-                            )}
+                            {(() => {
+                              const sortPillarMap: Partial<
+                                Record<SortOption, { key: PillarKey; label: string }>
+                              > = {
+                                'atuacao-desc': { key: 'atuacao', label: 'Atuação' },
+                                'producao-desc': { key: 'producao', label: 'Produção' },
+                                'gastos-desc': { key: 'eficienciaGastos', label: 'Gastos' },
+                                'transparencia-desc': { key: 'transparencia', label: 'Transp.' },
+                                'mordomias-desc': { key: 'privilegios', label: 'Mordomias' },
+                              };
+                              const activeSortPillar = sortPillarMap[effectiveSortBy];
+                              if (!activeSortPillar) return null;
+                              const pVal = p.pillars[activeSortPillar.key];
+                              return (
+                                <div className="mt-0.5 font-mono text-[10px] text-[#1A6B70] dark:text-[#3DA5AC]">
+                                  {activeSortPillar.label}:{' '}
+                                  {pVal === null ? '—' : formatScore(pVal)}
+                                </div>
+                              );
+                            })()}
                           </>
                         )}
                       </td>
@@ -904,6 +960,11 @@ export function RankingDashboard() {
                                 className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
                                 style={{ width: `${p.matchPct}%` }}
                               />
+                            </div>
+                            <div className="mt-1 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                              {p.matchBreakdown.totalVotesCast === 0
+                                ? '0 votos · base partidária'
+                                : `${p.matchBreakdown.totalVotesCast} voto(s)`}
                             </div>
                           </>
                         )}
@@ -1048,7 +1109,7 @@ export function RankingDashboard() {
                     <div className="flex items-center gap-5">
                       <div>
                         <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
-                          Nota objetiva
+                          Desempenho
                         </span>
                         {isExcluded ? (
                           <span className="font-mono text-sm text-[#57606A] dark:text-[#94A3B8]">
@@ -1064,14 +1125,11 @@ export function RankingDashboard() {
                             {p.isPartialData && (
                               <span
                                 title={p.partialReason}
-                                className="ml-1.5 rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1 py-0.5 font-mono text-[9px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]"
+                                className="ml-1.5 rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 font-mono text-[9px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
                               >
-                                Dado parcial
-                              </span>
-                            )}
-                            {ignoreConvictions && hasPenalty && (
-                              <span className="block font-mono text-[10px] text-[#92400E] dark:text-[#FDE68A]">
-                                c/ cond.: {formatScore(p.objectiveScore)}
+                                {(p.availablePillarsCount ?? 5) === 4
+                                  ? 'Parcial (4/5)'
+                                  : 'Dado parcial'}
                               </span>
                             )}
                           </>
@@ -1167,7 +1225,11 @@ export function RankingDashboard() {
               downloadParliamentariansJson(
                 rows,
                 `congresso-em-numeros-leg${selectedLegislature}${ufSuffix}.json`,
-                { ignoreConvictions, updatedAt }
+                {
+                  ignoreConvictions,
+                  updatedAt,
+                  periodLabel: formatPeriodLabel(catalogMeta),
+                }
               );
               showToast(`${rows.length} registros exportados em JSON.`);
             }}
@@ -1180,7 +1242,7 @@ export function RankingDashboard() {
         <div className="flex flex-wrap items-center gap-4">
           <div className="py-1 text-xs leading-relaxed text-[#1B2430] sm:text-sm dark:text-[#E8EDF2]">
             <MathFormula
-              tex="\text{Nota Objetiva} = (0{,}25A + 0{,}25P + 0{,}25E + 0{,}20T + 0{,}05M) \times F_{\text{integridade}}"
+              tex="\text{Nota de Desempenho} = 0{,}25A + 0{,}25P + 0{,}25E + 0{,}20T + 0{,}05M"
               className="inline-block"
             />
           </div>

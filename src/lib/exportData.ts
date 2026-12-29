@@ -1,5 +1,42 @@
+import {
+  METHODOLOGY_UPDATED_AT,
+  METHODOLOGY_VERSION,
+} from '@/data/methodologyChangelog';
 import { getAwardTier } from '@/lib/scoring';
 import type { IntegrityFactor, Parliamentarian } from '@/types/parliament';
+
+export interface ExportFieldDoc {
+  campo: string;
+  tipo: string;
+  descricao: string;
+}
+
+export const EXPORT_FIELD_DICTIONARY: ReadonlyArray<ExportFieldDoc> = [
+  { campo: 'nome', tipo: 'texto', descricao: 'Nome parlamentar oficial exibido na Câmara ou no Senado.' },
+  { campo: 'casa', tipo: 'texto', descricao: 'Casa legislativa (Câmara dos Deputados ou Senado Federal).' },
+  { campo: 'partido', tipo: 'texto', descricao: 'Sigla partidária atualizada conforme as APIs oficiais.' },
+  { campo: 'uf', tipo: 'texto', descricao: 'Unidade da Federação representada pelo parlamentar.' },
+  { campo: 'nota_objetiva', tipo: 'número (0–10)', descricao: 'Nota técnica de desempenho calculada pelos 5 pilares (sem multiplicador judicial).' },
+  { campo: 'selo', tipo: 'texto', descricao: 'Selo Ouro (≥ 8,00), Prata (7,50–7,99) ou Bronze (7,00–7,49); bloqueado se houver condenação colegiada ou definitiva.' },
+  { campo: 'integridade', tipo: 'texto', descricao: 'Situação de integridade pública em fonte oficial (Ficha limpa, 2.ª instância ou Trânsito em julgado).' },
+  { campo: 'presenca', tipo: 'número (0–10)', descricao: 'Pilar Atuação em Plenário e Comissões (peso base 25%).' },
+  { campo: 'producao', tipo: 'número (0–10)', descricao: 'Pilar Produção e Fiscalização Técnica (peso base 25%).' },
+  { campo: 'gastos', tipo: 'número (0–10)', descricao: 'Pilar Eficiência de Gastos frente à mediana estadual (peso base 25%).' },
+  { campo: 'transparencia', tipo: 'número (0–10)', descricao: 'Pilar Transparência e Mandato (peso base 20%).' },
+  { campo: 'mordomias', tipo: 'número (0–10)', descricao: 'Pilar Uso de Mordomias e Excessos (peso base 5%).' },
+  { campo: 'legislatura', tipo: 'inteiro', descricao: 'Número da legislatura de referência (ex.: 57 para 2023–2026).' },
+  { campo: 'cobertura_pilares', tipo: 'inteiro (0–5)', descricao: 'Quantidade de pilares com dados oficiais disponíveis (JSON).' },
+  { campo: 'excluido_do_ranking', tipo: 'booleano', descricao: 'Indica se o parlamentar está fora do ranking comparativo principal (JSON).' },
+  { campo: 'motivo_exclusao', tipo: 'texto | null', descricao: 'Justificativa objetiva da exclusão (cargo institucional, licença, período ou cobertura insuficiente).' },
+];
+
+export const OFFICIAL_EXPORT_SOURCES = [
+  'https://dadosabertos.camara.leg.br',
+  'https://legis.senado.leg.br/dadosabertos',
+  'https://adm.senado.gov.br/adm-dadosabertos',
+  'https://portaldatransparencia.gov.br',
+  'https://dadosabertos.tse.jus.br',
+] as const;
 
 function formatAwardTier(tier: 'ouro' | 'prata' | 'bronze' | null): string {
   if (tier === 'ouro') return 'Selo Ouro';
@@ -34,9 +71,9 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 }
 
 function formatIntegrityText(factor: IntegrityFactor): string {
-  if (factor === 0.5) return 'Trânsito em julgado (x0,50)';
-  if (factor === 0.75) return '2.ª instância (x0,75)';
-  return 'Ficha limpa (x1,00)';
+  if (factor === 0.5) return 'Trânsito em julgado';
+  if (factor === 0.75) return '2.ª instância';
+  return 'Ficha limpa';
 }
 
 function formatNumberOrEmpty(val: number | null | undefined): string {
@@ -89,7 +126,11 @@ export function buildParliamentariansCsv(
 
 export function buildParliamentariansExportJson(
   items: Parliamentarian[],
-  options?: { ignoreConvictions?: boolean; updatedAt?: string | null }
+  options?: {
+    ignoreConvictions?: boolean;
+    updatedAt?: string | null;
+    periodLabel?: string;
+  }
 ): string {
   const ignoreConvictions = Boolean(options?.ignoreConvictions);
   const records = items.map((p) => {
@@ -98,6 +139,7 @@ export function buildParliamentariansExportJson(
       Boolean(p.excludedFromRanking),
       p.integrityFactor
     );
+    const availableCount = p.availablePillarsCount ?? 5;
     return {
       id: p.id,
       nome: p.nome,
@@ -117,6 +159,8 @@ export function buildParliamentariansExportJson(
       gastos: p.pillars.eficienciaGastos,
       transparencia: p.pillars.transparencia,
       mordomias: p.pillars.privilegios,
+      cobertura_pilares: availableCount,
+      cobertura_pct: p.pillarCoveragePct ?? Math.round((availableCount / 5) * 100),
       legislatura: p.legislatura ?? 57,
       excluido_do_ranking: Boolean(p.excludedFromRanking),
       motivo_exclusao: p.exclusionReason ?? null,
@@ -126,7 +170,12 @@ export function buildParliamentariansExportJson(
   return JSON.stringify(
     {
       fonte: 'Congresso em Números (dados abertos da Câmara, Senado e CGU)',
+      versao_metodologia: METHODOLOGY_VERSION,
+      metodologia_atualizada_em: METHODOLOGY_UPDATED_AT,
+      periodo: options?.periodLabel ?? 'Mandato 2023–2026 (57.ª Legislatura)',
       atualizado_em: options?.updatedAt ?? null,
+      fontes_oficiais: OFFICIAL_EXPORT_SOURCES,
+      dicionario_campos: EXPORT_FIELD_DICTIONARY,
       total_registros: records.length,
       registros: records,
     },
@@ -163,7 +212,11 @@ export function downloadParliamentariansCsv(
 export function downloadParliamentariansJson(
   items: Parliamentarian[],
   filename = 'congresso-em-numeros.json',
-  options?: { ignoreConvictions?: boolean; updatedAt?: string | null }
+  options?: {
+    ignoreConvictions?: boolean;
+    updatedAt?: string | null;
+    periodLabel?: string;
+  }
 ) {
   const json = buildParliamentariansExportJson(items, options);
   triggerBrowserDownload(json, 'application/json;charset=utf-8;', filename);

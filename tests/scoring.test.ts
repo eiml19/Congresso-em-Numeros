@@ -6,21 +6,39 @@ import {
   calculateBaseObjectiveScore,
   calculateDistributionStats,
   calculateIdeologicalMatch,
+  calculateIdeologicalMatchBreakdown,
   calculateObjectiveScore,
+  computeCatalogSummary,
   computeEffectivePillarWeights,
   computeIndividualIdeologyFromVotes,
   computeUnifiedParliamentarianScores,
+  evaluateVoteAlignment,
   getAwardTier,
   getExclusionBadgeLabel,
   getMandateTransitionLabel,
+  getVoteLabel,
 } from '../src/lib/scoring';
 import { KEY_BILLS, getPartyBaselineIdeology } from '../src/data/mockData';
 import { findIntegrityRecord } from '../src/data/integrityRecords';
 import { findOngoingProceedings } from '../src/data/ongoingProceedings';
 import { resolveActiveLegislatureState } from '../src/lib/legislature';
-import { buildParliamentariansCsv } from '../src/lib/exportData';
+import {
+  buildParliamentariansCsv,
+  buildParliamentariansExportJson,
+} from '../src/lib/exportData';
+import {
+  DATA_CORRECTIONS_LOG,
+  METHODOLOGY_HISTORY,
+  METHODOLOGY_VERSION,
+} from '../src/data/methodologyChangelog';
+import {
+  buildOfficialParliamentarianLinks,
+  getPillarSourceLink,
+} from '../src/lib/officialLinks';
+import { filterParliamentarians } from '../src/services/parliamentApi';
 import { stripCguLdoSuffix } from '../src/lib/normalizeName';
 import {
+  buildReportIssueUrl,
   isValidParliamentarianId,
   serializeJsonLd,
 } from '../src/lib/siteConfig';
@@ -33,11 +51,11 @@ test('Nota Objetiva calcula média ponderada exata com todos os pilares disponí
     transparencia: 8,
     privilegios: 10,
   };
-  // 0.25*8 + 0.25*6 + 0.25*10 + 0.20*8 + 0.05*10 = 2.0 + 1.5 + 2.5 + 1.6 + 0.5 = 8.10
+  // Metodologia v2.0 (Opção A): Nota de Desempenho técnica NÃO é multiplicada por integrityFactor
   assert.equal(calculateBaseObjectiveScore(pillars), 8.1);
   assert.equal(calculateObjectiveScore(pillars, 1.0), 8.1);
-  assert.equal(calculateObjectiveScore(pillars, 0.75), 6.07);
-  assert.equal(calculateObjectiveScore(pillars, 0.5), 4.05);
+  assert.equal(calculateObjectiveScore(pillars, 0.75), 8.1);
+  assert.equal(calculateObjectiveScore(pillars, 0.5), 8.1);
 
   const sumWeights = Object.values(PILLAR_WEIGHTS).reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sumWeights - 1) < 1e-9);
@@ -592,4 +610,235 @@ test('Exportação CSV gera UTF-8 BOM e todas as colunas obrigatórias', () => {
   );
   assert.ok(lines[1].startsWith('"Fulano, Jr.",Câmara dos Deputados,PT,SP,8.25,Selo Ouro,'));
   assert.ok(lines[1].endsWith(',57'));
+});
+
+test('Regra híbrida (B + A) exclui < 4/5 pilares e marca 4/5 como parcial', () => {
+  const partial4 = computeUnifiedParliamentarianScores({
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 365,
+    missingMandatoryPillars: ['producao'],
+    gastoAnual: 300000,
+    medianaEstado: 350000,
+    percentualAltoRisco: 10,
+    divulgacaoPct: 10,
+    camaraGlosasAvailable: true,
+    camaraGabineteAberto: true,
+    docComprovacaoPct: 98,
+    topSupplierPct: 15,
+  });
+  assert.equal(partial4.availablePillarsCount, 4);
+  assert.equal(partial4.pillarCoveragePct, 80);
+  assert.equal(partial4.excludedFromRanking, false);
+  assert.equal(partial4.isPartialData, true);
+  assert.ok(partial4.partialReason?.includes('4/5 pilares'));
+
+  const insufficient3 = computeUnifiedParliamentarianScores({
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 365,
+    missingMandatoryPillars: ['atuacao', 'producao'],
+    gastoAnual: 300000,
+    medianaEstado: 350000,
+    percentualAltoRisco: 10,
+    divulgacaoPct: 10,
+    camaraGlosasAvailable: true,
+    camaraGabineteAberto: true,
+    docComprovacaoPct: 98,
+    topSupplierPct: 15,
+  });
+  assert.equal(insufficient3.availablePillarsCount, 3);
+  assert.equal(insufficient3.pillarCoveragePct, 60);
+  assert.equal(insufficient3.excludedFromRanking, true);
+  assert.equal(insufficient3.exclusionReason, 'COBERTURA_INSUFICIENTE');
+  assert.ok(
+    getExclusionBadgeLabel('COBERTURA_INSUFICIENTE')?.includes('Cobertura insuficiente')
+  );
+});
+
+test('Match v2.0 não dá crédito 0,5 para abstenção, separa obstrução e reporta cobertura', () => {
+  assert.equal(getVoteLabel('OBSTRUCAO'), 'Obstrução');
+  const bill = KEY_BILLS[0];
+  assert.equal(
+    evaluateVoteAlignment(IDEOLOGY_PRESETS.direita, bill, 'OBSTRUCAO'),
+    'neutro'
+  );
+  assert.equal(
+    evaluateVoteAlignment(IDEOLOGY_PRESETS.direita, bill, 'ABSTENCAO'),
+    'neutro'
+  );
+
+  const zeroVotes = calculateIdeologicalMatchBreakdown(
+    IDEOLOGY_PRESETS.direita,
+    IDEOLOGY_PRESETS.direita,
+    [],
+    KEY_BILLS
+  );
+  assert.equal(zeroVotes.totalVotesCast, 0);
+  assert.equal(zeroVotes.coverageLevel, 'sem-votos');
+
+  const onlyAbstAndObstr = calculateIdeologicalMatchBreakdown(
+    IDEOLOGY_PRESETS.direita,
+    IDEOLOGY_PRESETS.centro,
+    [
+      { billId: 'pl-4173-2023', voto: 'ABSTENCAO' },
+      { billId: 'pec-45-2019', voto: 'OBSTRUCAO' },
+    ],
+    KEY_BILLS
+  );
+  assert.equal(onlyAbstAndObstr.evaluableBills, 0);
+  assert.equal(onlyAbstAndObstr.abstencoesCount, 1);
+  assert.equal(onlyAbstAndObstr.obstrucoesCount, 1);
+  assert.equal(onlyAbstAndObstr.votesMatchPct, null);
+  assert.equal(onlyAbstAndObstr.coverageLevel, 'sem-votos');
+});
+
+test('computeCatalogSummary padroniza cadastrados, ativos, elegíveis, novos 2027 e cobertura', () => {
+  const sample = [
+    {
+      id: 'dep-1',
+      casa: 'camara',
+      excludedFromRanking: false,
+      availablePillarsCount: 5,
+    },
+    {
+      id: 'dep-2',
+      casa: 'camara',
+      excludedFromRanking: false,
+      availablePillarsCount: 4,
+    },
+    {
+      id: 'sen-1',
+      casa: 'senado',
+      excludedFromRanking: true,
+      exclusionReason: 'COBERTURA_INSUFICIENTE',
+      availablePillarsCount: 3,
+    },
+    {
+      id: 'tse2026-cam-99',
+      casa: 'camara',
+      excludedFromRanking: true,
+      exclusionReason: 'PERIODO_INSUFICIENTE',
+      availablePillarsCount: 0,
+    },
+  ] as Parameters<typeof computeCatalogSummary>[0];
+
+  const summary = computeCatalogSummary(sample);
+  assert.equal(summary.totalRegistered, 4);
+  assert.equal(summary.activeInLegislature, 3);
+  assert.equal(summary.activeCamara, 2);
+  assert.equal(summary.activeSenado, 1);
+  assert.equal(summary.eligibleForRanking, 2);
+  assert.equal(summary.excludedActive, 1);
+  assert.equal(summary.incomingNextLeg, 1);
+  assert.equal(summary.fullCoverageCount, 1);
+  assert.equal(summary.partialCoverageCount, 1);
+  assert.equal(summary.insufficientCoverageCount, 1);
+});
+
+test('buildOfficialParliamentarianLinks e getPillarSourceLink geram URLs oficiais e fallbacks', () => {
+  const camara = buildOfficialParliamentarianLinks('camara', 204554);
+  assert.equal(camara.profile.url, 'https://www.camara.leg.br/deputados/204554');
+  assert.equal(
+    camara.producao.url,
+    'https://www.camara.leg.br/deputados/204554/projetos-e-proposicoes'
+  );
+  assert.equal(
+    camara.eficienciaGastos.url,
+    'https://dadosabertos.camara.leg.br/api/v2/deputados/204554/despesas'
+  );
+  assert.equal(
+    getPillarSourceLink('camara', 'transparencia', 204554).url,
+    'https://portaldatransparencia.gov.br/emendas'
+  );
+
+  const senado = buildOfficialParliamentarianLinks('senado', 5982);
+  assert.equal(
+    senado.profile.url,
+    'https://www25.senado.leg.br/web/senadores/senador/-/perfil/5982'
+  );
+  assert.equal(
+    senado.eficienciaGastos.url,
+    'https://www6g.senado.leg.br/transparencia/sen/5982/'
+  );
+
+  const fallbackCam = buildOfficialParliamentarianLinks('camara');
+  assert.equal(fallbackCam.profile.url, 'https://dadosabertos.camara.leg.br');
+  const fallbackSen = buildOfficialParliamentarianLinks('senado');
+  assert.equal(
+    fallbackSen.eficienciaGastos.url,
+    'https://www6g.senado.leg.br/transparencia/sen/'
+  );
+});
+
+test('buildReportIssueUrl pré-preenche título, página e aviso de verificação manual', () => {
+  const url = buildReportIssueUrl({
+    parliamentarianName: 'Parlamentar Teste',
+    parliamentarianId: 'parlamentar-teste',
+    pagePath: '/parlamentar/parlamentar-teste',
+    topic: 'Despesas CEAP',
+  });
+  const parsed = new URL(url);
+  assert.equal(parsed.origin, 'https://github.com');
+  assert.ok(parsed.searchParams.get('title')?.includes('Parlamentar Teste'));
+  const body = parsed.searchParams.get('body') ?? '';
+  assert.ok(body.includes('/parlamentar/parlamentar-teste'));
+  assert.ok(body.includes('Despesas CEAP'));
+  assert.ok(body.includes('verificação manual'));
+});
+
+test('Histórico metodológico e exportação JSON incluem versão v2.0 e dicionário de campos', () => {
+  assert.equal(METHODOLOGY_VERSION, 'v2.0');
+  assert.ok(METHODOLOGY_HISTORY.some((h) => h.version === 'v2.0' && h.impactedScores));
+  assert.ok(DATA_CORRECTIONS_LOG.length >= 3);
+
+  const mockList = [
+    {
+      id: 'dep-teste',
+      nome: 'Deputada Teste',
+      casa: 'camara',
+      partido: 'ABC',
+      uf: 'SP',
+      objectiveScore: 7.8,
+      baseObjectiveScore: 7.8,
+      integrityFactor: 1.0,
+      excludedFromRanking: false,
+      availablePillarsCount: 4,
+      pillarCoveragePct: 80,
+      legislatura: 57,
+      pillars: {
+        atuacao: 8.2,
+        producao: 6.5,
+        eficienciaGastos: 7.9,
+        transparencia: 8.0,
+        privilegios: null,
+      },
+    },
+  ] as unknown as Parameters<typeof buildParliamentariansExportJson>[0];
+
+  const json = JSON.parse(
+    buildParliamentariansExportJson(mockList, {
+      updatedAt: '2026-12-29T00:00:00Z',
+      periodLabel: 'Mandato 2023–2026 (57.ª Legislatura)',
+    })
+  );
+  assert.equal(json.versao_metodologia, 'v2.0');
+  assert.equal(json.periodo, 'Mandato 2023–2026 (57.ª Legislatura)');
+  assert.ok(Array.isArray(json.fontes_oficiais) && json.fontes_oficiais.length >= 4);
+  assert.ok(Array.isArray(json.dicionario_campos) && json.dicionario_campos.length >= 13);
+  assert.equal(json.registros[0].cobertura_pilares, 4);
+  assert.equal(json.registros[0].cobertura_pct, 80);
+
+  const filtered = filterParliamentarians(mockList, {
+    minPillar: 'atuacao',
+    minPillarScore: 7,
+  });
+  assert.equal(filtered.length, 1);
+  const filteredOut = filterParliamentarians(mockList, {
+    minPillar: 'producao',
+    minPillarScore: 7,
+  });
+  assert.equal(filteredOut.length, 0);
 });

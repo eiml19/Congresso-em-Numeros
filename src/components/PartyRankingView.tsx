@@ -260,28 +260,13 @@ export function PartyRankingView() {
               onChange={(e) => setSortBy(e.target.value as PartySortKey)}
               className="rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1.5 text-xs font-medium text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
             >
-              <option value="media">Ordenar: Média objetiva (↓)</option>
+              <option value="media">Ordenar: Média de desempenho (↓)</option>
               <option value="mediana">Ordenar: Mediana (↓)</option>
               <option value="selos">
                 Ordenar: Selos (Ouro ×3 · Prata ×2 · Bronze ×1)
               </option>
               <option value="bancada">Ordenar: Tamanho da bancada (↓)</option>
             </select>
-
-            <label
-              title="Exibe apenas a nota base técnica antes de aplicar o fator judicial (F_integridade). Os alertas judiciais continuam visíveis."
-              className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#57606A] select-none dark:text-[#94A3B8]"
-            >
-              <input
-                type="checkbox"
-                checked={ignoreConvictions}
-                onChange={(e) => setIgnoreConvictions(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#1A6B70]"
-              />
-              <span className="underline decoration-dotted underline-offset-2">
-                Ver nota sem fator judicial
-              </span>
-            </label>
           </div>
         </div>
 
@@ -304,7 +289,7 @@ export function PartyRankingView() {
                       : ''
                   }`}
                 >
-                  Média objetiva
+                  Média de desempenho
                 </th>
                 <th
                   scope="col"

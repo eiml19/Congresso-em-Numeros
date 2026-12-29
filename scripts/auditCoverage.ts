@@ -362,11 +362,16 @@ async function main() {
   if (snap.meta?.spendingYear) {
     YEAR = snap.meta.spendingYear;
   }
+  const allItems = snap.items;
+  const activeItems = allItems.filter(
+    (p) => !p.id.startsWith('tse2026-') && !p.isHistorical
+  );
+  const incomingCount = allItems.length - activeItems.length;
   console.log(
-    `Auditoria de cobertura [${phase.toUpperCase()}] — snapshot ${snap.updatedAt} (${snap.items.length} parlamentares) | normalizador: ${mode}`
+    `Auditoria de cobertura [${phase.toUpperCase()}] — snapshot ${snap.updatedAt} (${activeItems.length} ativos da 57.ª Leg. | ${incomingCount} novos eleitos 2027 excluídos do denominador) | normalizador: ${mode}`
   );
 
-  const coverage = computeCoverage(snap.items);
+  const coverage = computeCoverage(activeItems);
   printCoverage(coverage);
 
   const aliases: NameAliasMap = fs.existsSync(ALIASES_PATH)
@@ -376,7 +381,7 @@ async function main() {
   console.log('\nVerificando fontes externas e cruzamento de nomes...');
   try {
     const housing = await loadHousingNames();
-    const senators = snap.items.filter((p) => p.casa === 'senado');
+    const senators = activeItems.filter((p) => p.casa === 'senado');
     printMatchExamples(diagnose('Senado Auxílio-Moradia (API Adm.)', housing, senators, mode, aliases));
   } catch (err) {
     console.warn('   [AVISO] Falha ao carregar Auxílio-Moradia:', err instanceof Error ? err.message : err);
@@ -384,7 +389,7 @@ async function main() {
   try {
     const authors = await loadEmendasAuthors();
     console.log(`   [fonte] Emendas CGU ${YEAR}: ${authors.length} autores individuais com valor > 0`);
-    printMatchExamples(diagnose('Emendas CGU (Portal da Transparência)', authors, snap.items, mode, aliases));
+    printMatchExamples(diagnose('Emendas CGU (Portal da Transparência)', authors, activeItems, mode, aliases));
   } catch (err) {
     console.warn('   [AVISO] Falha ao carregar Emendas CGU:', err instanceof Error ? err.message : err);
   }

@@ -4,7 +4,7 @@ import { Link } from 'next-view-transitions';
 import { useAppContext } from '@/context/AppContext';
 import { formatPeriodLabel } from '@/lib/legislature';
 import { TWELVE_AXES_URL } from '@/lib/scoring';
-import { GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '@/lib/siteConfig';
+import { GITHUB_REPO_URL, buildReportIssueUrl } from '@/lib/siteConfig';
 
 export function Footer() {
   const { catalogMeta } = useAppContext();
@@ -70,7 +70,9 @@ export function Footer() {
                 Código aberto no GitHub ↗
               </a>
               <a
-                href={GITHUB_ISSUES_URL}
+                href={buildReportIssueUrl({
+                  topic: 'Erro ou atualização de dado',
+                })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-medium text-[#57606A] underline underline-offset-2 hover:text-[#1B2430] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]"

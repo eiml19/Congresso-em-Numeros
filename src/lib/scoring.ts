@@ -8,6 +8,7 @@ import {
   IntegrityFactor,
   KeyBill,
   MandateTransitionStatus,
+  Parliamentarian,
   ParliamentarianVote,
   PillarAvailability,
   PillarBreakdownItem,
@@ -680,11 +681,13 @@ export function calculateBaseObjectiveScore(
 
 export function calculateObjectiveScore(
   pillars: PillarScores,
-  integrityFactor: IntegrityFactor,
+  _integrityFactor: IntegrityFactor,
   statuses?: PillarStatuses
 ): number {
-  const base = calculateBaseObjectiveScore(pillars, statuses);
-  return Math.round(base * integrityFactor * 100) / 100;
+  // Metodologia v2.0 (Opção A — Seção 3.7):
+  // Nota de Desempenho puramente técnica (0–10), sem multiplicador judicial.
+  // A Integridade Pública é exibida separadamente e bloqueia selos de mérito.
+  return calculateBaseObjectiveScore(pillars, statuses);
 }
 
 export interface ScoreColorBand {
@@ -855,45 +858,7 @@ function round2(v: number, lo = 0, hi = 10): number {
 }
 
 /**
- * Motor único — Atuação na Câmara (25%): combina presenças efetivas em eventos
- * e votações nominais em plenário (votacoesVotos-2025), penalizando abstenções
- * e ausências reiteradas abaixo do piso anual.
- */
-export function scoreCamaraAtuacao(
-  eventos2025: number,
-  votacoes2025 = 0,
-  abstencoes2025 = 0
-): {
-  score: number;
-  ausenciasReiteradas: number;
-} {
-  const safeEvents = Math.max(0, eventos2025);
-  const safeVotes = Math.max(0, votacoes2025);
-  const safeAbst = Math.max(0, abstencoes2025);
-  const ausenciasReiteradas = Math.max(0, Math.round((180 - safeEvents) / 15));
-  const voteBonus = Math.min(1.2, safeVotes * 0.003);
-  const abstPenalty = Math.min(1.2, safeAbst * 0.08);
-  const score = round2(
-    1.9 +
-      Math.min(safeEvents, 340) * 0.019 +
-      voteBonus -
-      abstPenalty -
-      Math.min(2.2, ausenciasReiteradas * 0.25)
-  );
-  return { score, ausenciasReiteradas };
-}
-
-/**
- * Motor único — Produção na Câmara (25%): curva côncava (retornos decrescentes).
- */
-export function scoreCamaraProducao(proposicoes2025: number): number {
-  return round2(
-    2.2 + Math.min(Math.sqrt(Math.max(0, proposicoes2025)) * 0.34, 7.6)
-  );
-}
-
-/**
- * Motor único — Transparência e conformidade administrativa (15%).
+ * Motor único — Transparência e conformidade administrativa (20%).
  * Penaliza glosas pelo PERCENTUAL do valor glosado sobre o total gasto na CEAP,
  * com tolerância para micro-glosas (<= 0,5% do total gasto).
  */
@@ -910,50 +875,6 @@ export function calculateGlosaPenalty(
   }
   const penalty = round2(Math.min(4.0, (glosaPct - 0.5) * 0.45), 0, 4.0);
   return { glosaPct, penalty };
-}
-
-export function scoreCamaraTransparencia(
-  glosaQtd: number,
-  glosaTotal: number,
-  gastoAnual = 0
-): number {
-  const { penalty } = calculateGlosaPenalty(glosaTotal, gastoAnual);
-  return round2(5.0 - penalty, 1.0, 5.0);
-}
-
-/**
- * Motor único — Atuação no Senado (25%): combina votações nominais com relatorias
- * efetivas, penalizando abstenções e ausências reiteradas (<95 votações).
- */
-export function scoreSenadoAtuacao(
-  votacoes2025: number,
-  relatorias2025: number,
-  abstencoes2025: number
-): { score: number; ausenciasReiteradas: number } {
-  const safeVotes = Math.max(0, votacoes2025);
-  const ausenciasReiteradas = Math.max(0, Math.round((95 - safeVotes) / 8));
-  const score = round2(
-    1.8 +
-      Math.min(safeVotes, 110) * 0.022 +
-      Math.min(Math.sqrt(Math.max(0, relatorias2025)) * 0.6, 3.6) -
-      Math.min(1.5, Math.max(0, abstencoes2025) * 0.35) -
-      Math.min(2.0, ausenciasReiteradas * 0.25)
-  );
-  return { score, ausenciasReiteradas };
-}
-
-/**
- * Motor único — Produção no Senado (25%): curva côncava sobre relatorias e autorias.
- */
-export function scoreSenadoProducao(
-  relatorias2025: number,
-  autorias2025: number
-): number {
-  return round2(
-    1.8 +
-      Math.min(Math.sqrt(Math.max(0, relatorias2025)) * 0.58, 3.6) +
-      Math.min(Math.sqrt(Math.max(0, autorias2025)) * 0.3, 3.8)
-  );
 }
 
 export function getInstitutionalRoleLabel(
@@ -1000,6 +921,8 @@ export function getExclusionBadgeLabel(
       return 'Fora do Ranking — Licenciado (Executivo)';
     case 'PERIODO_INSUFICIENTE':
       return 'Fora do Ranking — Período insuficiente (< 90 dias)';
+    case 'COBERTURA_INSUFICIENTE':
+      return 'Fora do Ranking — Cobertura insuficiente (< 4/5 pilares)';
     case 'MANDATO_ENCERRADO':
       return 'Fora do Ranking — Mandato encerrado (57.ª Leg.)';
     default:
@@ -1187,6 +1110,8 @@ export interface UnifiedScoringResult {
   isPartialData: boolean;
   partialReason?: string;
   partialPillars: PillarKey[];
+  availablePillarsCount: number;
+  pillarCoveragePct: number;
 }
 
 export const MIN_MANDATE_DAYS_COMPLETE = 90;
@@ -2038,6 +1963,31 @@ export function computeUnifiedParliamentarianScores(
     privilegios: privilegiosBreakdown,
   };
 
+  const availablePillarsCount = ALL_PILLAR_KEYS.filter(
+    (k) => pillarStatuses[k] === 'available' && pillars[k] !== null
+  ).length;
+  const pillarCoveragePct = Math.round(
+    (availablePillarsCount / ALL_PILLAR_KEYS.length) * 100
+  );
+
+  // Regra híbrida (B + A) para pilares indisponíveis (Seção 3.2):
+  // - < 4/5 pilares (< 80%): exclui do ranking comparativo principal
+  // - 4/5 pilares (80%): mantém redistribuição proporcional e marca explicitamente como Parcial
+  let finalIsPartialData = isPartialData;
+  if (!excludedFromRanking && availablePillarsCount < 4) {
+    excludedFromRanking = true;
+    exclusionReason = 'COBERTURA_INSUFICIENTE';
+    finalIsPartialData = true;
+    partialReasons.push(
+      `Cobertura de dados insuficiente (${availablePillarsCount}/5 pilares · ${pillarCoveragePct}%)`
+    );
+  } else if (!excludedFromRanking && availablePillarsCount === 4) {
+    finalIsPartialData = true;
+    partialReasons.push(
+      `Nota parcial (${availablePillarsCount}/5 pilares · ${pillarCoveragePct}% de cobertura — peso redistribuído)`
+    );
+  }
+
   const pillarEffectiveWeights = computeEffectivePillarWeights(
     pillars,
     pillarStatuses
@@ -2059,7 +2009,7 @@ export function computeUnifiedParliamentarianScores(
     pillarBreakdowns,
     baseObjectiveScore,
     objectiveScore,
-    canHighlight: !excludedFromRanking && input.integrityFactor > 0.5,
+    canHighlight: !excludedFromRanking && input.integrityFactor === 1.0,
     ausenciasReiteradas,
     activeDays,
     proportionalMedian,
@@ -2068,10 +2018,12 @@ export function computeUnifiedParliamentarianScores(
     emendasRastreaveisPct,
     excludedFromRanking,
     exclusionReason,
-    isPartialData,
+    isPartialData: finalIsPartialData,
     partialReason:
       partialReasons.length > 0 ? partialReasons.join('; ') : undefined,
     partialPillars,
+    availablePillarsCount,
+    pillarCoveragePct,
   };
 }
 
@@ -2143,7 +2095,12 @@ export interface IdeologicalMatchBreakdown {
   axisMatchPct: number;
   votesMatchPct: number | null;
   evaluableBills: number;
+  totalVotesCast: number;
+  abstencoesCount: number;
+  obstrucoesCount: number;
+  ausenciasCount: number;
   voteWeight: number;
+  coverageLevel: 'alta' | 'media' | 'baixa' | 'sem-votos';
 }
 
 /**
@@ -2221,28 +2178,58 @@ export function calculateIdeologicalMatchBreakdown(
       axisMatchPct,
       votesMatchPct: null,
       evaluableBills: 0,
+      totalVotesCast: 0,
+      abstencoesCount: 0,
+      obstrucoesCount: 0,
+      ausenciasCount: 0,
       voteWeight: 0,
+      coverageLevel: 'sem-votos',
     };
   }
 
   const billById = new Map(keyBills.map((b) => [b.id, b]));
   let evaluableBills = 0;
   let alignedScore = 0;
+  let totalVotesCast = 0;
+  let abstencoesCount = 0;
+  let obstrucoesCount = 0;
+  let ausenciasCount = 0;
 
   for (const v of votes) {
-    if (v.voto === 'AUSENTE') continue;
     const bill = billById.get(v.billId);
     if (!bill) continue;
+    if (v.voto === 'AUSENTE') {
+      ausenciasCount += 1;
+      continue;
+    }
+    if (v.voto === 'ABSTENCAO') {
+      abstencoesCount += 1;
+      continue;
+    }
+    if (v.voto === 'OBSTRUCAO') {
+      obstrucoesCount += 1;
+      continue;
+    }
+
+    // Apenas SIM e NÃO são votos posicionados efetivamente
+    totalVotesCast += 1;
     const expected = getUserExpectedVote(user, bill, userBillPositions);
     if (expected === 'NEUTRO') continue;
 
     evaluableBills += 1;
-    if (v.voto === 'ABSTENCAO') {
-      alignedScore += 0.5;
-    } else if (v.voto === expected) {
+    if (v.voto === expected) {
       alignedScore += 1;
     }
   }
+
+  const coverageLevel: IdeologicalMatchBreakdown['coverageLevel'] =
+    totalVotesCast === 0
+      ? 'sem-votos'
+      : totalVotesCast >= 5
+        ? 'alta'
+        : totalVotesCast >= 3
+          ? 'media'
+          : 'baixa';
 
   if (evaluableBills === 0) {
     return {
@@ -2250,7 +2237,12 @@ export function calculateIdeologicalMatchBreakdown(
       axisMatchPct,
       votesMatchPct: null,
       evaluableBills: 0,
+      totalVotesCast,
+      abstencoesCount,
+      obstrucoesCount,
+      ausenciasCount,
       voteWeight: 0,
+      coverageLevel,
     };
   }
 
@@ -2265,7 +2257,12 @@ export function calculateIdeologicalMatchBreakdown(
     axisMatchPct,
     votesMatchPct: Math.round(votesMatchRaw),
     evaluableBills,
+    totalVotesCast,
+    abstencoesCount,
+    obstrucoesCount,
+    ausenciasCount,
     voteWeight,
+    coverageLevel,
   };
 }
 
@@ -2352,7 +2349,12 @@ export function evaluateVoteAlignment(
   userBillPositions?: UserBillPositions
 ): 'alinhado' | 'divergente' | 'neutro' {
   const expected = getUserExpectedVote(user, bill, userBillPositions);
-  if (expected === 'NEUTRO' || voto === 'ABSTENCAO' || voto === 'AUSENTE') {
+  if (
+    expected === 'NEUTRO' ||
+    voto === 'ABSTENCAO' ||
+    voto === 'OBSTRUCAO' ||
+    voto === 'AUSENTE'
+  ) {
     return 'neutro';
   }
   return voto === expected ? 'alinhado' : 'divergente';
@@ -2404,6 +2406,8 @@ export function getVoteLabel(vote: VotePosition | 'NEUTRO'): string {
       return 'Não';
     case 'ABSTENCAO':
       return 'Abstenção';
+    case 'OBSTRUCAO':
+      return 'Obstrução';
     case 'AUSENTE':
       return 'Ausente';
     case 'NEUTRO':
@@ -2436,4 +2440,72 @@ export function getAwardTier(
   if (rounded >= 7.5) return 'prata';
   if (rounded >= 7.0) return 'bronze';
   return null;
+}
+
+export interface CatalogSummary {
+  totalRegistered: number;
+  activeInLegislature: number;
+  activeCamara: number;
+  activeSenado: number;
+  eligibleForRanking: number;
+  excludedActive: number;
+  incomingNextLeg: number;
+  fullCoverageCount: number;
+  partialCoverageCount: number;
+  insufficientCoverageCount: number;
+}
+
+/**
+ * Resume e padroniza os totais do catálogo para que Home, Ranking, Perfil
+ * e Comparador diferenciem sempre cadastrados, em exercício, elegíveis,
+ * novos eleitos e cobertura dos dados.
+ */
+export function computeCatalogSummary(
+  items: Parliamentarian[]
+): CatalogSummary {
+  let incomingNextLeg = 0;
+  let activeCamara = 0;
+  let activeSenado = 0;
+  let eligibleForRanking = 0;
+  let excludedActive = 0;
+  let fullCoverageCount = 0;
+  let partialCoverageCount = 0;
+  let insufficientCoverageCount = 0;
+
+  for (const p of items) {
+    const isIncoming = p.id.startsWith('tse2026-');
+    if (isIncoming) {
+      incomingNextLeg++;
+      continue;
+    }
+
+    if (p.casa === 'camara') activeCamara++;
+    else activeSenado++;
+
+    if (p.exclusionReason === 'COBERTURA_INSUFICIENTE') {
+      insufficientCoverageCount++;
+    }
+
+    if (p.excludedFromRanking) {
+      excludedActive++;
+    } else {
+      eligibleForRanking++;
+      const avail = p.availablePillarsCount ?? 5;
+      if (avail >= 5) fullCoverageCount++;
+      else partialCoverageCount++;
+    }
+  }
+
+  return {
+    totalRegistered: items.length,
+    activeInLegislature: activeCamara + activeSenado,
+    activeCamara,
+    activeSenado,
+    eligibleForRanking,
+    excludedActive,
+    incomingNextLeg,
+    fullCoverageCount,
+    partialCoverageCount,
+    insufficientCoverageCount,
+  };
 }

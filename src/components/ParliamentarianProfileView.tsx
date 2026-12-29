@@ -15,7 +15,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatPeriodYearsShort } from '@/lib/legislature';
-import { GITHUB_ISSUES_URL } from '@/lib/siteConfig';
+import {
+  buildOfficialParliamentarianLinks,
+  getPillarSourceLink,
+} from '@/lib/officialLinks';
+import { buildReportIssueUrl } from '@/lib/siteConfig';
 import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
 
 const ProfileRadarChart = dynamic(
@@ -60,12 +64,13 @@ import {
   IDEOLOGY_AXES,
   PILLAR_METADATA,
   calculateAxisMatch,
-  calculateIdeologicalMatch,
+  calculateIdeologicalMatchBreakdown,
   classifyPoliticalSpectrum,
   computeEffectivePillarWeights,
   evaluateVoteAlignment,
   formatCurrency,
   formatScore,
+  formatUpdatedAtPtBr,
   formatVotes,
   getExclusionBadgeLabel,
   getHouseLabel,
@@ -109,6 +114,10 @@ export function ParliamentarianProfileView({
     catalogMeta,
   } = useAppContext();
   const periodYearsShort = formatPeriodYearsShort(catalogMeta);
+  const officialLinks = useMemo(
+    () => buildOfficialParliamentarianLinks(p.casa, p.officialId),
+    [p.casa, p.officialId]
+  );
 
   const isPillarUnavailable = (key: PillarKey) =>
     p.pillarStatuses?.[key] === 'unavailable' || p.pillars[key] === null;
@@ -154,9 +163,9 @@ export function ParliamentarianProfileView({
   const mutedTickColor = isDark ? '#94A3B8' : '#57606A';
 
   const bills = useMemo(() => getKeyBills(), []);
-  const matchPct = useMemo(
+  const matchBreakdown = useMemo(
     () =>
-      calculateIdeologicalMatch(
+      calculateIdeologicalMatchBreakdown(
         ideologyProfile,
         p.ideology,
         p.votes,
@@ -165,12 +174,14 @@ export function ParliamentarianProfileView({
       ),
     [ideologyProfile, p.ideology, p.votes, bills, userBillPositions]
   );
+  const matchPct = matchBreakdown.totalPct;
+  const availablePillarsCount = p.availablePillarsCount ?? 5;
+  const pillarCoveragePct =
+    p.pillarCoveragePct ?? Math.round((availablePillarsCount / 5) * 100);
 
   const selected = isInCompare(p.id);
   const compareFull = compareIds.length >= MAX_COMPARE && !selected;
-  const displayScore = ignoreConvictions
-    ? p.baseObjectiveScore
-    : p.objectiveScore;
+  const displayScore = p.objectiveScore;
   const scoreColor = getObjectiveScoreColor(displayScore);
   const spectrumLabel = getSpectrumLabel(classifyPoliticalSpectrum(p.ideology));
   const isExcluded = Boolean(p.excludedFromRanking);
@@ -316,55 +327,64 @@ export function ParliamentarianProfileView({
           href="/ranking"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[#57606A] hover:text-[#1B2430] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Voltar ao Ranking</span>
         </Link>
 
-        <button
-          type="button"
-          disabled={compareFull}
-          aria-pressed={selected}
-          onClick={() => toggleCompare(p.id)}
-          className={`min-h-9 cursor-pointer rounded border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
-            selected
-              ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
-              : 'border-[#1B2430] bg-[#FAF8F3] text-[#1B2430] hover:bg-[#1B2430] hover:text-white dark:border-[#E8EDF2] dark:bg-transparent dark:text-[#E8EDF2] dark:hover:bg-[#E8EDF2] dark:hover:text-[#0E151D]'
-          }`}
-        >
-          {selected ? '✓ Na lista de comparação' : '+ Comparar lado a lado'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={officialLinks.profile.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${officialLinks.profile.label} (abre em nova aba)`}
+            className="inline-flex min-h-9 items-center gap-1 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-1.5 text-xs font-medium text-[#1A6B70] transition-colors hover:border-[#1A6B70] hover:bg-[#E3F1F1] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#3DA5AC] dark:hover:border-[#3DA5AC] dark:hover:bg-[#1D2A3A]"
+          >
+            <span>Ficha oficial</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+          <a
+            href={buildReportIssueUrl({
+              parliamentarianName: p.nome,
+              parliamentarianId: p.id,
+              pagePath: `/parlamentar/${p.id}`,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Reportar erro nos dados de ${p.nome} (abre em nova aba)`}
+            className="inline-flex min-h-9 items-center gap-1 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-1.5 text-xs font-medium text-[#57606A] transition-colors hover:border-[#1B2430] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:border-[#E8EDF2] dark:hover:text-[#E8EDF2]"
+          >
+            <span>Reportar erro</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+          <button
+            type="button"
+            disabled={compareFull}
+            aria-pressed={selected}
+            onClick={() => toggleCompare(p.id)}
+            className={`min-h-9 cursor-pointer rounded border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
+              selected
+                ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                : 'border-[#1B2430] bg-[#FAF8F3] text-[#1B2430] hover:bg-[#1B2430] hover:text-white dark:border-[#E8EDF2] dark:bg-transparent dark:text-[#E8EDF2] dark:hover:bg-[#E8EDF2] dark:hover:text-[#0E151D]'
+            }`}
+          >
+            {selected ? '✓ Na lista de comparação' : '+ Comparar lado a lado'}
+          </button>
+        </div>
       </div>
 
-      {/* Simulation Mode Banner if active */}
-      {ignoreConvictions && p.integrityFactor < 1.0 && (
-        <div className="flex items-start gap-2.5 border border-[#B4761C]/40 border-l-4 border-l-[#B4761C] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div>
-            <strong>Simulação ativa (condenações desconsideradas):</strong> a
-            nota exibida em destaque ({formatScore(p.baseObjectiveScore)}) é a
-            nota técnica bruta. A nota oficial com a condenação aplicada é{' '}
-            <strong className="font-mono">
-              {formatScore(p.objectiveScore)}
-            </strong>
-            .
-          </div>
-        </div>
-      )}
-
-      {/* Judicial Alert Banner — ALWAYS VISIBLE */}
+      {/* Judicial Alert Banner — ALWAYS VISIBLE (separated from Performance Score) */}
       {p.integrityFactor === 0.5 && (
         <div className="flex items-start gap-3 border border-[#B33A3A]/35 border-l-4 border-l-[#881337] bg-[#FDF2F2] p-4 text-[#881337] dark:border-[#DF6A6A]/40 dark:bg-[#450A0A]/60 dark:text-[#DF6A6A]">
           <Ban className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="space-y-1 text-xs leading-relaxed">
             <p className="text-sm font-semibold">
-              Condenação definitiva — F_integridade = 0,5
+              Integridade Pública — Condenação definitiva (trânsito em julgado)
               {p.integrityTribunal ? ` · ${p.integrityTribunal}` : ''}
               {p.integrityProcess ? ` (${p.integrityProcess})` : ''}
             </p>
             <p>{p.integritySummary}</p>
-            <p className="font-mono">
-              Base {formatScore(p.baseObjectiveScore)} × 0,5 ={' '}
-              {formatScore(p.objectiveScore)}.
+            <p className="font-mono text-[11px]">
+              Exibida separadamente da Nota de Desempenho ({formatScore(p.objectiveScore)}); bloqueia Selos Ouro, Prata e Bronze.
             </p>
           </div>
         </div>
@@ -375,14 +395,13 @@ export function ParliamentarianProfileView({
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="space-y-1 text-xs leading-relaxed">
             <p className="text-sm font-semibold">
-              Condenação em órgão colegiado — F_integridade = 0,75
+              Integridade Pública — Condenação em órgão colegiado (2.ª instância)
               {p.integrityTribunal ? ` · ${p.integrityTribunal}` : ''}
               {p.integrityProcess ? ` (${p.integrityProcess})` : ''}
             </p>
             <p>{p.integritySummary}</p>
-            <p className="font-mono">
-              Base {formatScore(p.baseObjectiveScore)} × 0,75 ={' '}
-              {formatScore(p.objectiveScore)}.
+            <p className="font-mono text-[11px]">
+              Exibida separadamente da Nota de Desempenho ({formatScore(p.objectiveScore)}); bloqueia Selos Ouro, Prata e Bronze.
             </p>
           </div>
         </div>
@@ -451,7 +470,12 @@ export function ParliamentarianProfileView({
               não alteram a Nota Objetiva em respeito à presunção de inocência.
             </p>
             <a
-              href={`${GITHUB_ISSUES_URL}?title=${encodeURIComponent(`Atualização de processo: ${p.nome}`)}`}
+              href={buildReportIssueUrl({
+                parliamentarianName: p.nome,
+                parliamentarianId: p.id,
+                pagePath: `/parlamentar/${p.id}`,
+                topic: 'Atualização ou arquivamento processual',
+              })}
               target="_blank"
               rel="noopener noreferrer"
               className="shrink-0 font-medium text-[#1B2430] underline underline-offset-2 hover:text-[#1A6B70] dark:text-[#E8EDF2] dark:hover:text-[#3DA5AC]"
@@ -553,20 +577,23 @@ export function ParliamentarianProfileView({
             <div className="flex shrink-0 items-start gap-8">
               <div>
                 <p className="text-[11px] font-medium tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                  Nota objetiva
+                  Nota de desempenho
                 </p>
-                <p
-                  className={`mt-1 font-serif text-4xl font-semibold tabular-nums ${scoreColor.textClass}`}
-                >
-                  {formatScore(displayScore)}
-                </p>
-                {p.integrityFactor < 1.0 && (
-                  <p className="mt-1 font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-                    {ignoreConvictions
-                      ? `c/ condenação: ${formatScore(p.objectiveScore)}`
-                      : `base ${formatScore(p.baseObjectiveScore)} × ${p.integrityFactor.toString().replace('.', ',')}`}
+                <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                  <p
+                    className={`font-serif text-4xl font-semibold tabular-nums ${scoreColor.textClass}`}
+                  >
+                    {formatScore(displayScore)}
                   </p>
-                )}
+                  {availablePillarsCount === 4 && (
+                    <span className="rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+                      Parcial (4/5 pilares)
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                  Cobertura: {availablePillarsCount}/5 pilares ({pillarCoveragePct}%)
+                </p>
               </div>
 
               <div
@@ -581,10 +608,15 @@ export function ParliamentarianProfileView({
                 <p className="mt-1 font-serif text-4xl font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
                   {matchPct}%
                 </p>
+                <p className="mt-0.5 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                  {matchBreakdown.totalVotesCast === 0
+                    ? '0 votos · base partidária'
+                    : `${matchBreakdown.totalVotesCast} voto(s) avaliado(s)`}
+                </p>
                 <button
                   type="button"
                   onClick={openQuiz}
-                  className="mt-1 cursor-pointer text-[11px] font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                  className="mt-0.5 cursor-pointer text-[11px] font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
                 >
                   {getPresetLabel(activePreset)} · Ajustar
                 </button>
@@ -832,6 +864,63 @@ export function ParliamentarianProfileView({
             </div>
           </div>
 
+          {p.casa === 'camara' && p.pillarDetails.producao.camaraBreakdown && (
+            <div className="pt-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                  Detalhamento da produção legislativa ({periodYearsShort})
+                </p>
+                <span className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                  Indicadores descritivos (não alteram a fórmula atual do pilar)
+                </span>
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-2 border-t border-[#DDD6C7] pt-3 sm:grid-cols-4 lg:grid-cols-7 dark:border-[#273649]">
+                {[
+                  {
+                    label: 'PL / PEC / PLP',
+                    value: p.pillarDetails.producao.camaraBreakdown.projetosLegislativos,
+                  },
+                  {
+                    label: 'Requerimentos',
+                    value: p.pillarDetails.producao.camaraBreakdown.requerimentos,
+                  },
+                  {
+                    label: 'Autoria principal',
+                    value: p.pillarDetails.producao.camaraBreakdown.autoriaPrincipal,
+                  },
+                  {
+                    label: 'Coautoria',
+                    value: p.pillarDetails.producao.camaraBreakdown.coautoria,
+                  },
+                  {
+                    label: 'Norma jurídica',
+                    value: p.pillarDetails.producao.camaraBreakdown.transformadasEmNorma,
+                  },
+                  {
+                    label: 'Aprovadas / avanço',
+                    value: p.pillarDetails.producao.camaraBreakdown.aprovadas,
+                  },
+                  {
+                    label: 'Relatorias oficiais',
+                    value: p.pillarDetails.producao.camaraBreakdown.relatoriasOficiais,
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-2 dark:border-[#273649] dark:bg-[#151F2B]"
+                  >
+                    <dt className="text-[10px] font-medium text-[#57606A] dark:text-[#94A3B8]">
+                      {stat.label}
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-base font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                      {stat.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
           {official.proposicoesRecentes &&
             official.proposicoesRecentes.length > 0 && (
               <div className="pt-2">
@@ -865,8 +954,9 @@ export function ParliamentarianProfileView({
             Perfil nos 5 pilares objetivos
           </h2>
           <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
-            Notas técnicas de 0 a 10 antes do multiplicador{' '}
-            <MathFormula tex="F_{\text{integridade}}" />.
+            Notas técnicas de 0 a 10 ({availablePillarsCount}/5 pilares ·{' '}
+            {pillarCoveragePct}% de cobertura). Integridade pública exibida
+            separadamente.
           </p>
 
           <div className="mt-4 h-[300px] w-full min-w-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-2 dark:border-[#273649] dark:bg-[#151F2B]">
@@ -1172,21 +1262,36 @@ export function ParliamentarianProfileView({
                                   ? 'Pilar indisponível — peso redistribuído entre os demais pilares'
                                   : `Total do pilar: ${formatScore(score)} / 10,00 · ${contributionTooltip}`}
                               </span>
-                              <a
-                                href={officialSourceUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
-                              >
-                                <span>
-                                  Fonte oficial (
-                                  {p.casa === 'camara'
-                                    ? 'Portal da Câmara'
-                                    : 'Portal do Senado'}
-                                  )
-                                </span>
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
+                              {(() => {
+                                const pillarLink = getPillarSourceLink(
+                                  p.casa,
+                                  meta.key,
+                                  p.officialId
+                                );
+                                return (
+                                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    {p.lastSyncedAt && (
+                                      <span className="text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                                        Coletado em{' '}
+                                        {formatUpdatedAtPtBr(p.lastSyncedAt)}
+                                      </span>
+                                    )}
+                                    <a
+                                      href={pillarLink.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`Fonte primária: ${pillarLink.label} (abre em nova aba)`}
+                                      className="inline-flex items-center gap-1 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                                    >
+                                      <span>{pillarLink.label}</span>
+                                      <ExternalLink
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                      />
+                                    </a>
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
                         )}
@@ -1411,8 +1516,9 @@ export function ParliamentarianProfileView({
                 Votações em projetos-chave vs. seu perfil
               </h2>
               <p className="mt-0.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
-                Comparativo entre o posicionamento registrado e a tendência dos
-                seus 8 eixos.
+                {matchBreakdown.totalVotesCast === 0
+                  ? 'Baixa cobertura: sem votos nominais nos Projetos-Chave — Match estimado apenas pela linha partidária.'
+                  : `${matchBreakdown.totalVotesCast} votação(ões) posicionada(s) avaliada(s)${matchBreakdown.abstencoesCount > 0 ? ` · ${matchBreakdown.abstencoesCount} abstenção(ões)` : ''}${matchBreakdown.obstrucoesCount > 0 ? ` · ${matchBreakdown.obstrucoesCount} obstrução(ões)` : ''}.`}
               </p>
             </div>
             <select
@@ -1527,7 +1633,23 @@ export function ParliamentarianProfileView({
             premiar parlamentares milionários), sofrendo penalidade progressiva
             acima da mediana e descontos adicionais para rubricas de maior risco
             (&gt;15%) e divulgação parlamentar (&gt;20%). Sem despesa registrada,
-            aplica-se teto conservador (4,50 — dado parcial).
+            aplica-se teto conservador (4,50 — dado parcial).{' '}
+            <strong>Contexto:</strong> gastos elevados reduzem a eficiência de
+            custos, mas não configuram irregularidade por si sós; as despesas
+            variam conforme o tamanho do estado, passagens e estrutura de
+            gabinete.
+          </p>
+          <p className="mt-2 text-xs">
+            <a
+              href={officialLinks.eficienciaGastos.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Consultar despesas oficiais: ${officialLinks.eficienciaGastos.label} (abre em nova aba)`}
+              className="inline-flex items-center gap-1 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+            >
+              <span>Consultar despesas oficiais na fonte ({officialLinks.eficienciaGastos.label})</span>
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
           </p>
         </div>
 

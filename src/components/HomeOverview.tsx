@@ -7,11 +7,13 @@ import { formatPeriodLabel } from '@/lib/legislature';
 import { useAppContext } from '@/context/AppContext';
 import {
   IDEOLOGY_PRESETS,
+  PILLAR_METADATA,
   SCORE_COLOR_LEGEND,
   TWELVE_AXES_URL,
   calculateDistributionStats,
   calculateIdeologicalMatch,
   classifyPoliticalSpectrum,
+  computeCatalogSummary,
   formatScore,
   formatUpdatedAtPtBr,
   getHouseLabel,
@@ -93,6 +95,11 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
     );
   }, [parliamentarians, hasLiveCatalog, initialData]);
 
+  const catalogSummary = useMemo(
+    () => computeCatalogSummary(parliamentarians),
+    [parliamentarians]
+  );
+
   const storyStats = useMemo(() => {
     if (!hasLiveCatalog && initialData?.storyStats) {
       return initialData.storyStats;
@@ -105,9 +112,8 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
       .map((p) => p.objectiveScore);
     const camaraDist = calculateDistributionStats(camaraScores);
     const senadoDist = calculateDistributionStats(senadoScores);
-    const excludedCount = parliamentarians.filter(
-      (p) => p.excludedFromRanking
-    ).length;
+    const excludedCount =
+      catalogSummary.excludedActive + catalogSummary.incomingNextLeg;
     const licensedCount = parliamentarians.filter(
       (p) => p.exclusionReason === 'LICENCIADO_EXECUTIVO'
     ).length;
@@ -116,9 +122,7 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
         !p.id.startsWith('tse2026-') &&
         p.exclusionReason === 'PERIODO_INSUFICIENTE'
     ).length;
-    const incoming2027Count = parliamentarians.filter((p) =>
-      p.id.startsWith('tse2026-')
-    ).length;
+    const incoming2027Count = catalogSummary.incomingNextLeg;
     const institutionalCount = parliamentarians.filter(
       (p) => p.exclusionReason === 'CARGO_INSTITUCIONAL'
     ).length;
@@ -132,7 +136,7 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
       incoming2027Count,
       institutionalCount,
     };
-  }, [parliamentarians, hasLiveCatalog, initialData]);
+  }, [parliamentarians, hasLiveCatalog, initialData, catalogSummary]);
 
   const goldHeadline =
     distribution.acimaDe8Pct < 15
@@ -417,6 +421,105 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
         </section>
       )}
 
+      {/* O que medimos — e o que não medimos */}
+      <section
+        aria-label="O que medimos e o que não medimos"
+        className="space-y-4 border-b border-[#DDD6C7] pb-10 dark:border-[#273649]"
+      >
+        <div>
+          <p className="font-mono text-[10px] font-semibold tracking-widest text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
+            Escopo e limites da plataforma
+          </p>
+          <h2 className="mt-1 font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            O que medimos — e o que não medimos
+          </h2>
+          <p className="mt-1 max-w-2xl text-xs text-[#57606A] dark:text-[#94A3B8]">
+            Nenhuma nota única resume toda a atuação parlamentar. Por isso,
+            exibimos os 5 pilares técnicos separadamente, a cobertura real dos
+            dados e a integridade pública em coluna própria.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-sm border border-[#DDD6C7] border-l-4 border-l-[#1A6B70] bg-[#FAF8F3] p-5 dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B]">
+            <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              O que a plataforma mede
+            </h3>
+            <ul className="mt-3 space-y-2 text-xs text-[#57606A] dark:text-[#94A3B8]">
+              {PILLAR_METADATA.map((meta) => (
+                <li
+                  key={meta.key}
+                  className="flex items-baseline justify-between gap-3 border-b border-[#DDD6C7]/70 pb-1.5 last:border-b-0 last:pb-0 dark:border-[#273649]/70"
+                >
+                  <span className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                    {meta.label}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] font-semibold text-[#1A6B70] dark:text-[#3DA5AC]">
+                    {meta.weightLabel}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 border-t border-[#DDD6C7] pt-2.5 text-[11px] text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+              Cobertura atual:{' '}
+              <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                {hasLiveCatalog
+                  ? `${catalogSummary.fullCoverageCount}/${catalogSummary.eligibleForRanking}`
+                  : `${distribution.count}/${distribution.count}`}
+              </strong>{' '}
+              elegíveis com 5/5 pilares disponíveis
+              {hasLiveCatalog && catalogSummary.activeInLegislature > 0
+                ? ` (${catalogSummary.activeInLegislature} em exercício na 57.ª Legislatura${catalogSummary.incomingNextLeg > 0 ? ` · ${catalogSummary.incomingNextLeg} eleitos para 2027` : ''}).`
+                : '.'}
+            </p>
+          </div>
+
+          <div className="rounded-sm border border-[#DDD6C7] border-l-4 border-l-[#57606A] bg-[#FAF8F3] p-5 dark:border-[#273649] dark:border-l-[#94A3B8] dark:bg-[#151F2B]">
+            <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              O que a plataforma NÃO mede
+            </h3>
+            <ul className="mt-3 list-disc space-y-2 pl-4 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+              <li>
+                <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                  Mérito ideológico:
+                </strong>{' '}
+                não julga se uma pauta política é &ldquo;boa&rdquo; ou
+                &ldquo;ruim&rdquo;.
+              </li>
+              <li>
+                <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                  Qualidade jurídica subjetiva:
+                </strong>{' '}
+                volume de proposições não equivale automaticamente a impacto
+                legislativo.
+              </li>
+              <li>
+                <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                  Legalidade automática de despesas:
+                </strong>{' '}
+                gastos elevados reduzem eficiência de custos, mas não comprovam
+                irregularidade isoladamente.
+              </li>
+              <li>
+                <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                  Penalidade judicial dentro da nota técnica:
+                </strong>{' '}
+                condenações colegiadas ou definitivas e processos em andamento
+                são exibidos em seção separada.
+              </li>
+            </ul>
+            <p className="mt-3 border-t border-[#DDD6C7] pt-2.5 text-[11px]">
+              <Link
+                href="/metodologia"
+                className="font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+              >
+                Consultar fórmulas, limitações e histórico de versões →
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Interactive Real Examples — promovido para logo após a Régua/Leitura rápida */}
       <section className="space-y-4 border-b border-[#DDD6C7] pb-10 dark:border-[#273649]">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
@@ -696,8 +799,8 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
         <div className="border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-4 rounded-sm dark:border-[#273649] dark:bg-[#151F2B]">
           <MathFormula
             display
-            ariaLabel="Nota Objetiva igual a 0,25 vezes Atuação mais 0,25 vezes Produção mais 0,25 vezes Eficiência de Gastos mais 0,20 vezes Transparência mais 0,05 vezes Mordomias e Excessos, multiplicado pelo Fator de Integridade."
-            tex="\text{Nota Objetiva} = \Big[(0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdot E) + (0{,}20 \cdot T) + (0{,}05 \cdot M)\Big] \times F_{\text{integridade}}"
+            ariaLabel="Nota de Desempenho igual a 0,25 vezes Atuação mais 0,25 vezes Produção mais 0,25 vezes Eficiência de Gastos mais 0,20 vezes Transparência mais 0,05 vezes Mordomias e Excessos. Integridade Pública é exibida separadamente."
+            tex="\text{Nota de Desempenho} = (0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdot E) + (0{,}20 \cdot T) + (0{,}05 \cdot M)"
           />
         </div>
 
@@ -729,28 +832,28 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
             </div>
           </div>
 
-          {/* Integrity multipliers */}
+          {/* Integrity status (separated from performance score) */}
           <div className="border border-[#DDD6C7] bg-[#FAF8F3] p-4 rounded-sm dark:border-[#273649] dark:bg-[#151F2B]">
             <p className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-              Multiplicadores de integridade (F_integridade)
+              Integridade Pública (separada da nota técnica)
             </p>
             <div className="mt-3 space-y-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <IntegrityBadge factor={1.0} compact />
                 <span className="text-[#57606A] dark:text-[#94A3B8]">
-                  Sem condenação colegiada
+                  Elegível aos Selos Ouro, Prata e Bronze
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <IntegrityBadge factor={0.75} compact />
                 <span className="text-[#57606A] dark:text-[#94A3B8]">
-                  Condenação em 2.ª instância / Turma
+                  2.ª instância — bloqueia selos de mérito
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <IntegrityBadge factor={0.5} compact />
                 <span className="text-[#57606A] dark:text-[#94A3B8]">
-                  Condenação definitiva (trânsito em julgado)
+                  Trânsito em julgado — bloqueia selos de mérito
                 </span>
               </div>
             </div>

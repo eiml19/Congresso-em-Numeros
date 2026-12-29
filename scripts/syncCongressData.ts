@@ -1623,6 +1623,184 @@ async function fetchSenatorMeta(
 
 // ---------- Main ----------
 
+interface CamaraProdBreakdownEntry {
+  projetosLegislativos: number;
+  requerimentos: number;
+  outrosTipos: number;
+  autoriaPrincipal: number;
+  coautoria: number;
+  transformadasEmNorma: number;
+  aprovadas: number;
+  arquivadasOuRejeitadas: number;
+  relatoriasOficiais: number;
+}
+
+function emptyCamaraProdBreakdown(): CamaraProdBreakdownEntry {
+  return {
+    projetosLegislativos: 0,
+    requerimentos: 0,
+    outrosTipos: 0,
+    autoriaPrincipal: 0,
+    coautoria: 0,
+    transformadasEmNorma: 0,
+    aprovadas: 0,
+    arquivadasOuRejeitadas: 0,
+    relatoriasOficiais: 0,
+  };
+}
+
+function extractDepIdFromUri(uri?: string | null): number {
+  if (!uri) return 0;
+  const m = String(uri).match(/\/deputados\/(\d+)(?:$|[/?#])/);
+  return m ? Number(m[1]) : 0;
+}
+
+async function fetchOrLoadCamaraProdBreakdown(
+  year: number,
+  activeDepIds: Set<number>
+): Promise<Record<string, CamaraProdBreakdownEntry>> {
+  const cachePath = path.join(DATA_CACHE_DIR, `camara-prod-${year}.json`);
+  const isClosedYear = year < CURRENT_CALENDAR_YEAR;
+  if (!FORCE_FULL && isClosedYear && fs.existsSync(cachePath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8')) as {
+        byDep?: Record<string, CamaraProdBreakdownEntry>;
+      };
+      if (parsed.byDep && typeof parsed.byDep === 'object') {
+        console.log(`   [CACHE HIT] Produção detalhada Câmara ${year}`);
+        return parsed.byDep;
+      }
+    } catch {
+      // recria o cache abaixo se estiver corrompido
+    }
+  }
+
+  console.log(`   [SYNC] Detalhamento de proposições Câmara ${year}...`);
+  const propsUrl = `https://dadosabertos.camara.leg.br/arquivos/proposicoes/json/proposicoes-${year}.json`;
+  const autUrl = `https://dadosabertos.camara.leg.br/arquivos/proposicoesAutores/json/proposicoesAutores-${year}.json`;
+
+  const [propsRes, autRes] = await Promise.allSettled([
+    fetchJsonWithRetry<{
+      dados?: Array<{
+        id?: number;
+        siglaTipo?: string;
+        ultimoStatus?: {
+          uriRelator?: string | null;
+          descricaoSituacao?: string | null;
+        };
+      }>;
+    }>(propsUrl, 120000, `camara/proposicoes-${year}`),
+    fetchJsonWithRetry<{
+      dados?: Array<{
+        idProposicao?: number;
+        idDeputadoAutor?: number | string;
+        uriAutor?: string;
+        ordemAssinatura?: number | string;
+      }>;
+    }>(autUrl, 90000, `camara/proposicoesAutores-${year}`),
+  ]);
+
+  const byDep: Record<string, CamaraProdBreakdownEntry> = {};
+  const ensure = (depId: number): CamaraProdBreakdownEntry => {
+    const k = String(depId);
+    if (!byDep[k]) byDep[k] = emptyCamaraProdBreakdown();
+    return byDep[k];
+  };
+
+  if (propsRes.status !== 'fulfilled' || !Array.isArray(propsRes.value.dados)) {
+    console.warn(
+      `   [AVISO] proposicoes-${year}.json indisponível:`,
+      propsRes.status === 'rejected' ? propsRes.reason : 'formato inesperado'
+    );
+    return byDep;
+  }
+
+  const PROJ_TYPES = new Set(['PL', 'PEC', 'PLP', 'PDL', 'PRC', 'MPV']);
+  const REQ_TYPES = new Set(['REQ', 'RIC', 'INC', 'RCP', 'PFC', 'MSC']);
+  const propMeta = new Map<
+    number,
+    {
+      tipoCat: 'proj' | 'req' | 'outros';
+      statusCat: 'norma' | 'aprovada' | 'arquivada' | 'tramitando';
+    }
+  >();
+
+  for (const pr of propsRes.value.dados) {
+    const pid = Number(pr.id ?? 0);
+    if (!pid) continue;
+    const sigla = String(pr.siglaTipo ?? '').toUpperCase().trim();
+    const tipoCat: 'proj' | 'req' | 'outros' = PROJ_TYPES.has(sigla)
+      ? 'proj'
+      : REQ_TYPES.has(sigla)
+        ? 'req'
+        : 'outros';
+
+    const sit = String(pr.ultimoStatus?.descricaoSituacao ?? '');
+    let statusCat: 'norma' | 'aprovada' | 'arquivada' | 'tramitando' =
+      'tramitando';
+    if (/transformad[oa]\s+em\s+norma/i.test(sit)) statusCat = 'norma';
+    else if (
+      /aprovad|sancionad|promulgad|enviad[oa]\s+[àa]\s+san[çc][aã]o|remetid[oa]\s+ao\s+senado/i.test(
+        sit
+      )
+    ) {
+      statusCat = 'aprovada';
+    } else if (/arquivad|rejeitad|prejudicad|retirad/i.test(sit)) {
+      statusCat = 'arquivada';
+    }
+    propMeta.set(pid, { tipoCat, statusCat });
+
+    const relId = extractDepIdFromUri(pr.ultimoStatus?.uriRelator);
+    if (relId && activeDepIds.has(relId)) {
+      ensure(relId).relatoriasOficiais += 1;
+    }
+  }
+
+  if (autRes.status === 'fulfilled' && Array.isArray(autRes.value.dados)) {
+    const seen = new Set<string>();
+    for (const a of autRes.value.dados) {
+      const pid = Number(a.idProposicao ?? 0);
+      const depId =
+        Number(a.idDeputadoAutor ?? 0) || extractDepIdFromUri(a.uriAutor);
+      if (!pid || !depId || !activeDepIds.has(depId)) continue;
+      const meta = propMeta.get(pid);
+      if (!meta) continue;
+      const dedupeKey = `${depId}:${pid}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      const entry = ensure(depId);
+      if (meta.tipoCat === 'proj') entry.projetosLegislativos += 1;
+      else if (meta.tipoCat === 'req') entry.requerimentos += 1;
+      else entry.outrosTipos += 1;
+
+      const ordem = Number(a.ordemAssinatura ?? 1);
+      if (ordem === 1) entry.autoriaPrincipal += 1;
+      else entry.coautoria += 1;
+
+      if (meta.statusCat === 'norma') entry.transformadasEmNorma += 1;
+      else if (meta.statusCat === 'aprovada') entry.aprovadas += 1;
+      else if (meta.statusCat === 'arquivada') entry.arquivadasOuRejeitadas += 1;
+    }
+  } else {
+    console.warn(
+      `   [AVISO] proposicoesAutores-${year}.json indisponível para breakdown`
+    );
+  }
+
+  try {
+    fs.mkdirSync(DATA_CACHE_DIR, { recursive: true });
+    fs.writeFileSync(
+      cachePath,
+      JSON.stringify({ year, savedAt: new Date().toISOString(), byDep }),
+      'utf8'
+    );
+  } catch (err) {
+    console.warn(`   [AVISO] Falha ao salvar ${cachePath}:`, err);
+  }
+  return byDep;
+}
+
 async function main() {
   const startedAt = Date.now();
   const updatedAt = new Date().toISOString();
@@ -1780,6 +1958,28 @@ async function main() {
   console.log(
     `   Resumo cache: ${cacheHits} ano(s) reaproveitado(s) do cache | ${SYNC_YEARS.length - cacheHits} ano(s) coletado(s) da API.`
   );
+
+  // Detalhamento descritivo da produção legislativa da Câmara (sem alterar a fórmula)
+  const camaraProdBreakdownById = new Map<number, CamaraProdBreakdownEntry>();
+  if (LEGISLATURA === 57 || SYNC_YEARS.length > 0) {
+    for (const year of SYNC_YEARS) {
+      const yearBd = await fetchOrLoadCamaraProdBreakdown(year, activeDepIds);
+      for (const [depIdStr, entry] of Object.entries(yearBd)) {
+        const depId = Number(depIdStr);
+        const acc = camaraProdBreakdownById.get(depId) ?? emptyCamaraProdBreakdown();
+        acc.projetosLegislativos += entry.projetosLegislativos;
+        acc.requerimentos += entry.requerimentos;
+        acc.outrosTipos += entry.outrosTipos;
+        acc.autoriaPrincipal += entry.autoriaPrincipal;
+        acc.coautoria += entry.coautoria;
+        acc.transformadasEmNorma += entry.transformadasEmNorma;
+        acc.aprovadas += entry.aprovadas;
+        acc.arquivadasOuRejeitadas += entry.arquivadasOuRejeitadas;
+        acc.relatoriasOficiais += entry.relatoriasOficiais;
+        camaraProdBreakdownById.set(depId, acc);
+      }
+    }
+  }
 
   // Consolidação multi-ano em memória
   const camaraCeapById = new Map<number, RuntimeCeapAgg>();
@@ -2268,6 +2468,8 @@ async function main() {
       partialReason: scored.partialReason,
       mandateDaysInPeriod: scored.activeDays,
       partialPillars: scored.partialPillars,
+      availablePillarsCount: scored.availablePillarsCount,
+      pillarCoveragePct: scored.pillarCoveragePct,
       pillars: scored.pillars,
       pillarStatuses: scored.pillarStatuses,
       pillarEffectiveWeights: scored.pillarEffectiveWeights,
@@ -2290,11 +2492,16 @@ async function main() {
           }`,
         },
         producao: {
-          relatorias: 0,
-          projetosAprovados: 0,
+          relatorias: camaraProdBreakdownById.get(id)?.relatoriasOficiais ?? 0,
+          projetosAprovados:
+            (camaraProdBreakdownById.get(id)?.transformadasEmNorma ?? 0) +
+            (camaraProdBreakdownById.get(id)?.aprovadas ?? 0),
           requerimentosFiscalizacao: proposicoesTotal,
           dadoParcial: scored.partialPillars.includes('producao'),
           resumo: `${proposicoesTotal} proposições e autorias registradas em ${PERIOD_YEARS_SHORT} (média de ${(proposicoesTotal / activeYears).toFixed(1).replace('.', ',')}/ano em ${activeMonths} meses ativos).`,
+          ...(camaraProdBreakdownById.get(id)
+            ? { camaraBreakdown: camaraProdBreakdownById.get(id) }
+            : {}),
         },
         eficienciaGastos: {
           gastoAnual: annualizedSpend,
@@ -2608,6 +2815,8 @@ async function main() {
       partialReason: scored.partialReason,
       mandateDaysInPeriod: scored.activeDays,
       partialPillars: scored.partialPillars,
+      availablePillarsCount: scored.availablePillarsCount,
+      pillarCoveragePct: scored.pillarCoveragePct,
       pillars: scored.pillars,
       pillarStatuses: scored.pillarStatuses,
       pillarEffectiveWeights: scored.pillarEffectiveWeights,

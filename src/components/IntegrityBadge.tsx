@@ -20,11 +20,11 @@ export function IntegrityBadge({
         className={`inline-flex items-center gap-1.5 rounded-sm border border-[#B33A3A]/40 bg-[#FDF2F2] font-medium text-[#881337] dark:border-[#DF6A6A]/40 dark:bg-[#450A0A]/60 dark:text-[#DF6A6A] ${
           compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-1 text-xs'
         }`}
-        title="Condenação definitiva (trânsito em julgado): reduz a nota objetiva pela metade (×0,5) e bloqueia destaques positivos."
+        title="Condenação definitiva (trânsito em julgado): exibida separadamente da Nota de Desempenho e bloqueia Selos Ouro, Prata e Bronze."
       >
         <Ban className={compact ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'} />
         <span>
-          Trânsito em julgado (×0,5)
+          Trânsito em julgado
           {processLabel ? ` · ${processLabel}` : ''}
         </span>
       </span>
@@ -37,13 +37,13 @@ export function IntegrityBadge({
         className={`inline-flex items-center gap-1.5 rounded-sm border border-[#B4761C]/40 bg-[#FFFBEB] font-medium text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/60 dark:text-[#FDE68A] ${
           compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-1 text-xs'
         }`}
-        title="Condenação em órgão colegiado (2.ª instância / Turma): aplica multiplicador ×0,75 na nota objetiva."
+        title="Condenação em órgão colegiado (2.ª instância / Turma): exibida separadamente da Nota de Desempenho e bloqueia Selos Ouro, Prata e Bronze."
       >
         <AlertTriangle
           className={compact ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
         />
         <span>
-          2.ª instância (×0,75)
+          2.ª instância
           {processLabel ? ` · ${processLabel}` : ''}
         </span>
       </span>

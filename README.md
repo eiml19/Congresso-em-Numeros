@@ -18,25 +18,26 @@ Ao contrário de rankings tradicionais que misturam desempenho verificável com 
 
 ## 2. Metodologia Matemática
 
-### Fórmula da Nota Objetiva
+### Fórmula da Nota de Desempenho (Metodologia v2.0 — 29/12/2026)
 
-$$\text{Nota Objetiva} = \Big[(0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdot E) + (0{,}20 \cdot T) + (0{,}05 \cdot M)\Big] \times F_{\text{integridade}}$$
+$$\text{Nota de Desempenho} = (0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdot E) + (0{,}20 \cdot T) + (0{,}05 \cdot M)$$
 
 | Pilar | Peso | Critérios objetivos (100% APIs abertas) |
 | --- | :---: | --- |
 | **Atuação em Plenário e Comissões ($A$)** | 25% | Presença efetiva em eventos deliberativos, votações nominais, relatorias no Senado e orientações de bancada (para lideranças). Penaliza ausências reiteradas e abstenções. |
-| **Produção e Fiscalização Técnica ($P$)** | 25% | Relatorias, proposições, autorias e requerimentos de fiscalização com curva de retornos decrescentes, independentemente de viés ideológico. |
-| **Eficiência de Gastos ($E$)** | 25% | Curva não-linear comparada à mediana estadual (com estabilização *shrinkage* no Senado). Penalidade progressiva acima da mediana, rubricas de alto risco (> 15%) e divulgação parlamentar (> 20%). |
+| **Produção e Fiscalização Técnica ($P$)** | 25% | Relatorias, proposições, autorias e requerimentos de fiscalização com curva de retornos decrescentes, independentemente de viés ideológico. Na Câmara, o Perfil também exibe descritivamente PL/PEC/PLP, requerimentos, autoria principal vs. coautoria, normas jurídicas e relatorias oficiais. |
+| **Eficiência de Gastos ($E$)** | 25% | Curva não-linear comparada à mediana estadual anualizada (com estabilização *shrinkage* no Senado). Penalidade progressiva acima da mediana, rubricas de alto risco (> 15%) e divulgação parlamentar (> 20%). |
 | **Transparência e Mandato ($T$)** | 20% | Glosas proporcionais na CEAP (tolerância para micro-glosas ≤ 0,5%), qualidade documental (CPF/CNPJ e NF-e), diversificação de fornecedores (maior CNPJ), abertura de gabinetes/escritórios e rastreabilidade de emendas (CGU / Emendas Pix). |
 | **Uso de Mordomias e Excessos ($M$)** | 5% | Parte de 10,00 e desconta apenas excessos objetivos: fretamento de aeronaves/embarcações (−4,00 a −6,00), locação de veículos acima do teto de anomalia (até −2,50) e aposentadoria especial parlamentar/IPC no Senado (−2,50). |
 
 - **Bloco informativo “Outros” (fora do cálculo):** *Auxílio-moradia / Imóvel funcional* e *Segurança privada na cota* são exibidos em destaque no perfil em um bloco separado, **sem nota numérica e sem `0,00`**, para evitar viés patrimonial ou punir necessidades legítimas de segurança.
-- **Redistribuição automática de pesos:** caso algum pilar não possua dado público estruturado (`unavailable`), seu peso é redistribuído proporcionalmente entre os pilares ativos (soma sempre = 100%).
-- **Fator de Integridade Judicial ($F_{\text{integridade}}$):**
-  - `1,00` — Ficha limpa (multiplicador oculto na interface).
-  - `0,75` — Condenação em órgão colegiado (2.ª instância) — alerta âmbar.
-  - `0,50` — Condenação definitiva (trânsito em julgado) — alerta vinho.
-  - Opção analítica **“Ver nota sem fator judicial”** mantendo sempre visíveis os selos de alerta e a nota real com penalidade.
+- **Regra híbrida para dados incompletos (cobertura de pilares):**
+  - **< 4/5 pilares (< 80%):** excluído do ranking comparativo principal (`COBERTURA_INSUFICIENTE`), mantendo acesso na busca e no perfil.
+  - **4/5 pilares (80%):** redistribuição proporcional de peso com badge explícita **`Parcial (4/5 pilares)`** no Ranking, Perfil e Comparador.
+  - **5/5 pilares (100%):** avaliação plena.
+- **Integridade Pública (separada da Nota de Desempenho):**
+  - Decisões judiciais **não** aplicam multiplicador punitivo na nota técnica. O status de Integridade Pública é exibido lado a lado e condenações em **2.ª instância** ou **trânsito em julgado** bloqueiam os Selos Ouro, Prata e Bronze.
+  - Processos em andamento (ações penais com denúncia recebida e representações admitidas no Conselho de Ética `COETICA`/`CEDP`) são exibidos de forma meramente informativa (`Impacto: 0,00`).
 - **Escala de cores e Selos de Mérito (exigem ficha limpa):**
   - **Selo Ouro:** `≥ 8,00` · **Selo Prata:** `7,50–7,99` · **Selo Bronze:** `7,00–7,49`.
 - **Regras institucionais e mandatos parciais:**
@@ -49,7 +50,8 @@ $$\text{Nota Objetiva} = \Big[(0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdo
 - Combina **até 50% de alinhamento nos votos nominais reais nos 11 Projetos-Chave** (`PLP 93/2023`, `PL 4173/2023`, `PEC 45/2019`, `PL 1847/2024`, `PEC 45/2023`, `PL 2630/2020`, `Lei 14.701/2023`, `PL 2159/2021`, `PL 2253/2022`, `PL 3780/2023` e `PL 914/2024`) com **50% de afinidade nos 8 eixos** (`−3` a `+3`: Economia, Tributação, Trabalho, Costumes, Liberdades, Meio Ambiente, Segurança e Soberania).
 - O vetor de 8 eixos de cada parlamentar (inclusive dos perfis curados) é calibrado objetivamente a partir da linha de base partidária combinada aos seus votos nominais reais, diferenciando parlamentares do mesmo partido.
 - **Personalização pelo leitor:**
-  - 5 presets rápidos (*Esquerda Radical*, *Esquerda*, *Centro*, *Direita*, *Direita Radical*).
+  - 5 presets rápidos (*Esquerda*, *Centro-Esquerda*, *Centro*, *Centro-Direita*, *Direita*).
+  - **Abstenções** e **obstruções** são contabilizadas separadamente (sem crédito de `0,5` no Match), com exibição clara do número de votações avaliadas e aviso discreto quando há `0 votos`.
   - Painel expansível com **12 correntes pré-definidas**, **8 sliders de eixos**, **Concordo / Neutro / Discordo** direto nos 11 Projetos-Chave (com precedência no cálculo do Match), **Quiz Rápido** e link para o teste externo **12axes**.
 
 ---
@@ -72,8 +74,8 @@ $$\text{Nota Objetiva} = \Big[(0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdo
 
 Todo o frontend e as rotas internas (`/api/congresso` e `/api/congresso/[id]`) consomem uma **Fonte Única de Verdade (SSOT)** pré-processada em `public/data/parliamentarians-snapshot.json` (garantindo 100% de paridade entre Ranking, Perfil, Comparador, Partidos e Estados):
 
-- **Câmara dos Deputados (`dadosabertos.camara.leg.br`):** deputados em exercício, Mesa Diretora, CEAP 2025 em lote, presenças em eventos, votações nominais, orientações de bancada, proposições/autorias e quadro de pessoal (`funcionarios.json`).
-- **Senado Federal (`legis.senado.leg.br` e `adm.senado.gov.br`):** senadores em exercício e mandatos 2023–2031, CEAPS 2025, votações nominais, relatorias, autorias, auxílio-moradia/imóveis funcionais, aposentados/IPC e escritórios de apoio.
+- **Câmara dos Deputados (`dadosabertos.camara.leg.br`):** deputados em exercício, Mesa Diretora, CEAP **2023–2026** em lote, presenças em eventos, votações nominais, orientações de bancada, proposições/autorias (com detalhamento descritivo por tipo, autoria principal vs. coautoria, normas e relatorias), Conselho de Ética (`REP`) e quadro de pessoal (`funcionarios.json`).
+- **Senado Federal (`legis.senado.leg.br` e `adm.senado.gov.br`):** senadores em exercício e mandatos 2023–2031, CEAPS **2023–2026**, votações nominais, relatorias, autorias, Conselho de Ética (`DEN`/`REP`), auxílio-moradia/imóveis funcionais, aposentados/IPC e escritórios de apoio.
 - **Portal da Transparência / CGU:** emendas parlamentares individuais e percentual em Transferência Especial (Emendas Pix), via API oficial (`TRANSPARENCIA_API_KEY`) ou download em lote CSV.
 - **TSE Dados Abertos (`consulta_cand_2026.zip` e DivulgaCandContas 2026):**
   - Classificação dos 594 parlamentares vigentes para a **58.ª Legislatura (2027)** em `data/transition2027.json` (`REELEITO`, `ELEITO_SENADOR`, `ELEITO_DEPUTADO`, `MANDATO_EM_CURSO`, `NAO_CONTINUA`).

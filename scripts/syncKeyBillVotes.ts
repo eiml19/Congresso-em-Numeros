@@ -30,7 +30,8 @@ function mapCamaraVote(raw?: string | null): VotePosition | null {
     .toLowerCase()
     .trim();
   if (s === 'sim') return 'SIM';
-  if (s === 'nao' || s === 'obstrucao') return 'NAO';
+  if (s === 'nao') return 'NAO';
+  if (s === 'obstrucao') return 'OBSTRUCAO';
   if (s.includes('abstenc')) return 'ABSTENCAO';
   if (s.includes('artigo 17')) return 'AUSENTE';
   return null;
@@ -44,6 +45,7 @@ function mapSenadoVote(raw?: string | null): VotePosition | null {
     .trim();
   if (s === 'sim') return 'SIM';
   if (s === 'nao') return 'NAO';
+  if (s.includes('obstru')) return 'OBSTRUCAO';
   if (s.includes('abstenc')) return 'ABSTENCAO';
   if (
     s === 'p-nrv' ||

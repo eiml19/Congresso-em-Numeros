@@ -126,7 +126,7 @@ export function enrichParliamentarian(raw: ParliamentarianRaw): Parliamentarian 
     idade,
     baseObjectiveScore,
     objectiveScore,
-    canHighlight: raw.integrityFactor > 0.5,
+    canHighlight: raw.integrityFactor === 1.0,
   };
 }
 
@@ -200,6 +200,13 @@ export function filterParliamentarians(
         filters.integridade === 'condenacoes' &&
         p.integrityFactor >= 1.0
       ) {
+        return false;
+      }
+    }
+    if (filters.minPillar && filters.minPillar !== 'todos') {
+      const threshold = filters.minPillarScore ?? 7;
+      const val = p.pillars[filters.minPillar];
+      if (val === null || val < threshold) {
         return false;
       }
     }

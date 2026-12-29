@@ -4,7 +4,14 @@ import {
   ALL_INTEGRITY_RECORDS,
   getIntegrityRecordProfileHref,
 } from '@/data/integrityRecords';
-import { GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '@/lib/siteConfig';
+import {
+  DATA_CORRECTIONS_LOG,
+  METHODOLOGY_HISTORY,
+  METHODOLOGY_UPDATED_AT,
+  METHODOLOGY_VERSION,
+} from '@/data/methodologyChangelog';
+import { EXPORT_FIELD_DICTIONARY } from '@/lib/exportData';
+import { GITHUB_REPO_URL, buildReportIssueUrl } from '@/lib/siteConfig';
 import {
   ADVANCED_IDEOLOGY_PROFILES,
   AXIS_METADATA,
@@ -35,28 +42,37 @@ export function MethodologyView() {
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1B2430] sm:text-4xl dark:text-[#E8EDF2]">
           Metodologia Aberta
         </h1>
+        <p className="font-mono text-[11px] font-medium text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
+          Metodologia {METHODOLOGY_VERSION} · Última atualização:{' '}
+          {METHODOLOGY_UPDATED_AT.split('-').reverse().join('/')}
+        </p>
         <p className="text-base leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
-          Por que separamos rigorosamente o desempenho verificável do
-          alinhamento ideológico — e como corrigimos distorções estatísticas
-          entre a Câmara dos Deputados e o Senado Federal.
+          Por que separamos rigorosamente o desempenho verificável, a
+          integridade pública e o alinhamento ideológico — com todas as fórmulas
+          exatas usadas pelo código e limitações conhecidas documentadas.
         </p>
       </header>
 
       {/* Main Formula */}
       <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
         <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-          1. Fórmula da Nota Objetiva e escala de cores
+          1. Fórmula da Nota de Desempenho e escala de cores
         </h2>
         <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
-          A Nota Objetiva é exibida com duas casas decimais e permanece idêntica
-          para todos os cidadãos, independentemente do perfil ideológico
-          escolhido:
+          A Nota de Desempenho (0,00 a 10,00) é puramente técnica e idêntica
+          para todos os cidadãos, independentemente do perfil ideológico. A{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            Integridade Pública
+          </strong>{' '}
+          é exibida em coluna e selo separados — sem multiplicador dentro da
+          nota — e condenações colegiadas ou definitivas bloqueiam os Selos
+          Ouro, Prata e Bronze.
         </p>
 
         <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-5 dark:border-[#273649] dark:bg-[#151F2B]">
           <MathFormula
             display
-            tex="\text{Nota Objetiva} = \Big[(0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdot E) + (0{,}20 \cdot T) + (0{,}05 \cdot M)\Big] \times F_{\text{integridade}}"
+            tex="\text{Nota de Desempenho} = (0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdot E) + (0{,}20 \cdot T) + (0{,}05 \cdot M)"
           />
           <p className="mt-3 text-center text-xs text-[#57606A] dark:text-[#94A3B8]">
             <MathFormula tex="A" /> = Atuação · <MathFormula tex="P" /> = Produção ·{' '}
@@ -134,12 +150,18 @@ export function MethodologyView() {
         <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
           <li>
             <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-              Teto conservador para dados parciais (4,50–5,00):
+              Regra híbrida para dados incompletos (Cobertura de pilares):
             </strong>{' '}
-            pilares sem auditoria completa na API (como transparência detalhada
-            de emendas ou privilégios não automatizados) nunca recebem notas
-            padrão altas; são limitados a um teto conservador e exibem o selo
-            explícito <code className="font-mono">Dado parcial</code>.
+            diferenciamos nota zero de dado indisponível (<code className="font-mono">null</code>).
+            Com <strong className="font-mono">&lt; 4/5 pilares (&lt; 80%)</strong>, o
+            parlamentar fica fora do ranking comparativo (<code className="font-mono">COBERTURA_INSUFICIENTE</code>),
+            permanecendo auditável na busca e no perfil. Com{' '}
+            <strong className="font-mono">4/5 pilares (80%)</strong>, o peso do pilar
+            ausente é redistribuído proporcionalmente entre os 4 pilares ativos e a
+            nota recebe o selo explícito <code className="font-mono">Parcial (4/5 pilares)</code>{' '}
+            no Ranking, Perfil e Comparador. Apenas <strong className="font-mono">5/5 pilares</strong>{' '}
+            representa avaliação plena. O teto conservador (<code className="font-mono">4,50</code> / <code className="font-mono">4,80</code>)
+            aplica-se a mandatos curtos (<code className="font-mono">&lt; 90 dias</code>) ou licenças.
           </li>
           <li>
             <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
@@ -193,6 +215,27 @@ export function MethodologyView() {
 
         <div className="space-y-3 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-5 dark:border-[#273649] dark:bg-[#151F2B]">
           <p className="text-xs font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+            Fórmulas exatas dos 5 pilares (src/lib/scoring.ts)
+          </p>
+          <p className="text-[11px] font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+            Atuação (25%) — Câmara e Senado (anualizado por meses ativos):
+          </p>
+          <MathFormula
+            display
+            tex="A_{\text{Câm}} = \operatorname{clamp}_{0}^{10}\!\left(1{,}6 + 0{,}019\min(e,340) + \min(1{,}2,\,0{,}003v) - \min(1{,}2,\,0{,}08a) - \min(2{,}2,\,0{,}25\cdot\text{faixas}_{e<180})\right)"
+          />
+          <MathFormula
+            display
+            tex="A_{\text{Sen}} = \operatorname{clamp}_{0}^{10}\!\left(1{,}6 + 0{,}022\min(v,110) + \min(3{,}6,\,0{,}60\sqrt{r}) - \min(1{,}5,\,0{,}35a) - \min(2{,}0,\,0{,}25\cdot\text{faixas}_{v<95})\right)"
+          />
+          <p className="pt-2 text-[11px] font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+            Produção (25%) — Câmara e Senado (curva côncava; detalhamento por tipo/autoria/norma exibido de forma descritiva na Câmara):
+          </p>
+          <MathFormula
+            display
+            tex="P_{\text{Câm}} = \operatorname{clamp}_{0}^{10}\!\left(2{,}0 + \min(7{,}6,\,0{,}34\sqrt{p})\right) \qquad P_{\text{Sen}} = \operatorname{clamp}_{0}^{10}\!\left(1{,}6 + \min(3{,}6,\,0{,}58\sqrt{r}) + \min(3{,}8,\,0{,}30\sqrt{u})\right)"
+          />
+          <p className="pt-2 text-xs font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
             Mediana estabilizada no Senado (shrinkage)
           </p>
           <MathFormula
@@ -200,12 +243,67 @@ export function MethodologyView() {
             tex="\tilde{m}_{\text{UF}} = 0{,}65 \cdot m_{\text{nacional}} + 0{,}35 \cdot m_{\text{UF}}"
           />
           <p className="pt-2 text-xs font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-            Curva progressiva de eficiência de gastos (com alto risco r e divulgação d)
+            Eficiência de Gastos (25%, com alto risco r e divulgação d)
           </p>
           <MathFormula
             display
-            tex="E(g, \tilde{m}, r, d) = \begin{cases} 4{,}50 & \text{se } g \le 0 \text{ (dado parcial)} \\ \operatorname{clamp}_{0}^{10}\!\left(10 - \mathbf{1}_{g > \tilde{m}}\!\left[14\left(\frac{g-\tilde{m}}{\tilde{m}}\right) + 8\left(\frac{g-\tilde{m}}{\tilde{m}}\right)^{1{,}6}\right] - \min\!\big(4{,}2,\; \mathbf{1}_{r > 15}[0{,}065(r-15)]\big) - \min\!\big(1{,}5,\; \mathbf{1}_{d > 20}[0{,}045(d-20)]\big)\right) & \text{se } g > 0 \end{cases}"
+            tex="E(g, \tilde{m}, r, d) = \begin{cases} 4{,}50 & \text{se dado parcial} \\ \operatorname{clamp}_{0}^{10}\!\left(10 - \mathbf{1}_{g > \tilde{m}}\!\left[14\left(\frac{g-\tilde{m}}{\tilde{m}}\right) + 8\left(\frac{g-\tilde{m}}{\tilde{m}}\right)^{1{,}6}\right] - \min\!\big(4{,}2,\; \mathbf{1}_{r > 15}[0{,}065(r-15)]\big) - \min\!\big(1{,}5,\; \mathbf{1}_{d > 20}[0{,}045(d-20)]\big)\right) & \text{caso contrário} \end{cases}"
           />
+          <p className="pt-2 text-[11px] font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+            Transparência (20%) e Uso de Mordomias e Excessos (5%):
+          </p>
+          <MathFormula
+            display
+            tex="T = \operatorname{clamp}_{0}^{10}(5{,}0 + \Delta_{\text{glosas}} + \Delta_{\text{doc}} + \Delta_{\text{fornecedor}} + \Delta_{\text{emendas CGU}} + \Delta_{\text{gabinete/esc.}})"
+          />
+          <MathFormula
+            display
+            tex="M = \operatorname{clamp}_{0}^{10}(10{,}0 - \text{pen}_{\text{fretamento}} - \text{pen}_{\text{locação}} - \text{pen}_{\text{aposentadoria IPC}})"
+          />
+          <p className="pt-2 text-[11px] leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+            <strong>Limitações conhecidas:</strong> a contagem de proposições na Câmara não captura isoladamente qualidade ou impacto legislativo (por isso exibimos PL/PEC/PLP, requerimentos, autoria principal vs. coautoria e transformações em norma de forma descritiva no Perfil). Gastos elevados não comprovam irregularidade; as categorias e estruturas de CEAP (Câmara) e CEAPS (Senado) são distintas. A API em lote da Câmara não distingue o motivo específico de faltas justificadas individuais.
+          </p>
+        </div>
+
+        <div className="space-y-2 pt-2">
+          <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Justificativa provisória dos pesos e análise de sensibilidade
+          </h3>
+          <p className="text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+            Os pesos atuais (25% Atuação, 25% Produção, 25% Gastos, 20% Transparência e 5% Mordomias) equilibram atividade legislativa, uso de recursos e prestação de contas, mas são parâmetros metodológicos provisórios sujeitos à validação contínua. Abaixo, o efeito medido sobre os 591 parlamentares elegíveis da 57.ª Legislatura ao variar ±5 pontos percentuais:
+          </p>
+          <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[560px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#1B2430] text-[11px] font-semibold text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
+                  <th className="py-2 pr-3 pl-3">Cenário testado</th>
+                  <th className="px-3 py-2 text-right">Desvio médio</th>
+                  <th className="px-3 py-2 text-right">Maior salto</th>
+                  <th className="py-2 pr-3 pl-3 text-right">Top 20 mantido</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] font-mono text-[11px] dark:divide-[#273649]">
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-sans">Atuação +5pp / Gastos −5pp</td>
+                  <td className="px-3 py-2 text-right">18,3 pos.</td>
+                  <td className="px-3 py-2 text-right">76 pos.</td>
+                  <td className="py-2 pr-3 pl-3 text-right">17/20</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-sans">Produção +5pp / Atuação −5pp</td>
+                  <td className="px-3 py-2 text-right">10,4 pos.</td>
+                  <td className="px-3 py-2 text-right">90 pos.</td>
+                  <td className="py-2 pr-3 pl-3 text-right">18/20</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-sans">Transparência +5pp / Produção −5pp</td>
+                  <td className="px-3 py-2 text-right">9,8 pos.</td>
+                  <td className="px-3 py-2 text-right">71 pos.</td>
+                  <td className="py-2 pr-3 pl-3 text-right">18/20</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -312,32 +410,30 @@ export function MethodologyView() {
         </div>
       </section>
 
-      {/* Integrity Factor */}
+      {/* Integrity Status (separated from Performance Score) */}
       <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
         <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-          4. Fator de integridade (<MathFormula tex="F_{\text{integridade}}" />)
+          4. Integridade pública (separada da Nota de Desempenho)
         </h2>
-
-        <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-4 dark:border-[#273649] dark:bg-[#151F2B]">
-          <MathFormula
-            display
-            tex="F_{\text{integridade}} = \begin{cases} 1{,}00 & \text{sem condenação colegiada por crime contra a Administração Pública} \\ 0{,}75 & \text{condenação em órgão colegiado (2.ª instância / Turma)} \\ 0{,}50 & \text{condenação definitiva (trânsito em julgado)} \end{cases}"
-          />
-        </div>
 
         <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
             Última auditoria judicial: dezembro de 2026.
           </strong>{' '}
-          A plataforma separa rigorosamente decisões colegiadas que alteram a
-          Nota Objetiva de procedimentos em andamento exibidos apenas para
-          transparência:
+          A partir da Metodologia v2.0, decisões judiciais{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            não aplicam multiplicador punitivo
+          </strong>{' '}
+          sobre a Nota de Desempenho técnica. Em vez disso, o status de
+          Integridade Pública é exibido em coluna e selo destacados lado a lado,
+          bloqueando os Selos Ouro, Prata e Bronze em caso de condenação
+          colegiada ou definitiva:
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
             <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-              a) Condenações colegiadas / definitivas (aplicam multiplicador)
+              a) Condenações colegiadas / definitivas (bloqueiam selos de mérito)
             </h3>
             <p className="mt-1.5">
               Baseadas exclusivamente em{' '}
@@ -348,10 +444,9 @@ export function MethodologyView() {
               <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
                 STF, STJ, TRFs, TJs e TSE
               </strong>
-              ). Aplicam <code className="font-mono">×0,75</code> (2.ª instância
-              / Turma) ou <code className="font-mono">×0,50</code> (trânsito em
-              julgado). Condenações anuladas ou apenas de 1.ª instância não
-              aplicam desconto.
+              ). Distinguem condenação em 2.ª instância / Turma (recorrível) e
+              condenação definitiva (trânsito em julgado). Condenações anuladas
+              ou apenas de 1.ª instância não geram restrição de selo.
             </p>
           </div>
 
@@ -388,13 +483,10 @@ export function MethodologyView() {
         </div>
 
         <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
-          No Ranking, o leitor pode ativar a simulação{' '}
-          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-            “Ver nota sem fator judicial”
-          </strong>{' '}
-          para fins estritamente analíticos. Para impedir recortes ou prints
-          fora de contexto, o sistema mantém visíveis o aviso de simulação, o
-          selo judicial de alerta e a nota real com a penalidade aplicada.
+          Em todas as telas (Ranking, Perfil, Comparador e Rankings Partidário e
+          Estadual), a Nota de Desempenho aparece lado a lado com o selo de
+          Integridade Pública — permitindo avaliar produtividade técnica e
+          histórico judicial sem misturar os dois conceitos em uma única nota.
         </p>
 
         <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
@@ -459,17 +551,19 @@ export function MethodologyView() {
         <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
           O Match Ideológico combina até{' '}
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-            50% dos votos nominais reais nos Projetos-Chave
+            50% dos votos nominais posicionados (SIM/NÃO) nos Projetos-Chave
           </strong>{' '}
           (<MathFormula tex="w = \min(0{,}50,\; 0{,}125 \cdot |V|)" />) com{' '}
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
             50% de afinidade nos 8 eixos
           </strong>
-          . Além disso, o vetor individual de 8 eixos de cada parlamentar
-          (inclusive dos perfis curados) é calibrado objetivamente a partir da
-          linha de base da bancada combinada aos seus votos reais em plenário —
-          fazendo com que parlamentares de um mesmo partido tenham notas de
-          Match distintas quando votam de maneira diferente.
+          . <strong className="text-[#1B2430] dark:text-[#E8EDF2]">Abstenções</strong>,{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">obstruções</strong> e{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">ausências</strong> são
+          contabilizadas separadamente e <strong>não</strong> recebem crédito
+          parcial de alinhamento. Quando o parlamentar não possui votos nos
+          Projetos-Chave, a interface sinaliza explicitamente{' '}
+          <code className="font-mono">0 votos · base partidária</code>.
         </p>
 
         <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -533,7 +627,7 @@ export function MethodologyView() {
       </section>
 
       {/* Open APIs */}
-      <section className="space-y-4">
+      <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
         <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
           6. Fontes de dados abertos e código aberto
         </h2>
@@ -568,13 +662,16 @@ export function MethodologyView() {
               <ExternalLink className="h-3 w-3" />
             </a>
             <a
-              href={GITHUB_ISSUES_URL}
+              href={buildReportIssueUrl({
+                pagePath: '/metodologia',
+                topic: 'Erro ou atualização de dado',
+              })}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-[#1B2430] underline underline-offset-2 hover:text-[#1A6B70] dark:text-[#E8EDF2] dark:hover:text-[#3DA5AC]"
             >
               <span>Reportar erro ou atualização de dado</span>
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           </div>
         </div>
@@ -607,6 +704,177 @@ export function MethodologyView() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div className="space-y-2 pt-3">
+          <h3 className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+            Dicionário dos campos exportados (CSV / JSON)
+          </h3>
+          <p className="text-xs text-[#57606A] dark:text-[#94A3B8]">
+            Os arquivos CSV mantêm 13 colunas estáveis (UTF-8 com BOM para
+            Excel); o JSON inclui também metadados de versão, período, fontes
+            oficiais e cobertura por pilar. Nenhum dado pessoal protegido (como
+            CPF ou endereço residencial) é exposto.
+          </p>
+          <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[580px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b-2 border-[#1B2430] text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
+                  <th className="py-2 pr-3 pl-3">Campo</th>
+                  <th className="w-36 px-3 py-2">Tipo</th>
+                  <th className="py-2 pr-3 pl-3">Descrição</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                {EXPORT_FIELD_DICTIONARY.map((field) => (
+                  <tr key={field.campo}>
+                    <td className="py-2 pr-3 pl-3 font-mono text-[11px] font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      {field.campo}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      {field.tipo}
+                    </td>
+                    <td className="py-2 pr-3 pl-3 text-[#57606A] dark:text-[#94A3B8]">
+                      {field.descricao}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Version History, Corrections Log & Contest Channel */}
+      <section className="space-y-6">
+        <div className="space-y-2">
+          <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            7. Histórico de versões, correções e contestação
+          </h2>
+          <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+            Mudanças metodológicas e correções relevantes são registradas
+            publicamente, indicando quando houve alteração nas notas ou na
+            posição dos parlamentares.
+          </p>
+        </div>
+
+        {/* Changelog */}
+        <div className="space-y-3">
+          <h3 className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+            Evolução da metodologia
+          </h3>
+          <div className="space-y-3">
+            {METHODOLOGY_HISTORY.map((entry) => (
+              <div
+                key={entry.version}
+                className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 dark:border-[#273649] dark:bg-[#151F2B]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                      {entry.version}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      {entry.date.split('-').reverse().join('/')}
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                      entry.impactedScores
+                        ? 'border-[#B4761C]/35 bg-[#FFFBEB] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]'
+                        : 'border-[#DDD6C7] bg-[#ECE7DC] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    {entry.impactedScores
+                      ? 'Alterou notas / ranking'
+                      : 'Sem impacto em notas'}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[#1B2430] dark:text-[#E8EDF2]">
+                  {entry.summary}
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+                  {entry.changes.map((change, idx) => (
+                    <li key={`${entry.version}-${idx}`}>{change}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Data corrections log */}
+        <div className="space-y-2">
+          <h3 className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+            Registro público de correções verificadas
+          </h3>
+          <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b-2 border-[#1B2430] text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
+                  <th className="w-24 py-2.5 pr-3 pl-3">Data</th>
+                  <th className="w-40 px-3 py-2.5">Escopo</th>
+                  <th className="px-3 py-2.5">Correção realizada</th>
+                  <th className="w-44 py-2.5 pr-3 pl-3">Fonte</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                {DATA_CORRECTIONS_LOG.map((corr, idx) => (
+                  <tr key={`${corr.date}-${idx}`}>
+                    <td className="py-2.5 pr-3 pl-3 font-mono text-[11px] whitespace-nowrap text-[#57606A] dark:text-[#94A3B8]">
+                      {corr.date.split('-').reverse().join('/')}
+                    </td>
+                    <td className="px-3 py-2.5 font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      {corr.scope}
+                    </td>
+                    <td className="px-3 py-2.5 leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+                      {corr.description}
+                    </td>
+                    <td className="py-2.5 pr-3 pl-3 text-[#57606A] dark:text-[#94A3B8]">
+                      {corr.source}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Structured Contest/Correction Channel */}
+        <div className="rounded-sm border border-[#DDD6C7] border-l-4 border-l-[#1A3A5C] bg-[#FAF8F3] p-4 dark:border-[#273649] dark:border-l-[#7DA6D2] dark:bg-[#151F2B]">
+          <h3 className="font-serif text-lg font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Canal de contestação e correção de dados
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+            Encontrou divergência em despesa, filiação partidária, presença,
+            voto ou situação processual? Abra um registro público estruturado
+            pelo botão abaixo. O formulário já inclui campos para:
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+            <li>Identificação do parlamentar ou página afetada;</li>
+            <li>Descrição objetiva do possível erro ou atualização;</li>
+            <li>Link oficial ou evidência primária verificável.</li>
+          </ol>
+          <p className="mt-2 text-[11px] leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+            <strong>Importante:</strong> não há alteração automática. Toda
+            comunicação fica registrada para acompanhamento público e passa por
+            verificação manual em fonte oficial antes de modificar os dados
+            publicados.
+          </p>
+          <div className="mt-3">
+            <a
+              href={buildReportIssueUrl({
+                pagePath: '/metodologia',
+                topic: 'Contestação ou correção de dado',
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded bg-[#1A6B70] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#145559] dark:bg-[#3DA5AC] dark:text-[#0E151D] dark:hover:bg-[#52B8BF]"
+            >
+              <span>Enviar contestação ou correção (GitHub Issues)</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </section>
     </article>

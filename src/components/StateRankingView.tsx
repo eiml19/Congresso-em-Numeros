@@ -230,21 +230,6 @@ export function StateRankingView() {
             </option>
             <option value="bancada">Ordenar: Tamanho da bancada</option>
           </select>
-
-          <label
-            title="Exibe apenas a nota base técnica antes de aplicar o fator judicial (F_integridade). Os alertas judiciais continuam visíveis."
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#57606A] select-none dark:text-[#94A3B8]"
-          >
-            <input
-              type="checkbox"
-              checked={ignoreConvictions}
-              onChange={(e) => setIgnoreConvictions(e.target.checked)}
-              className="h-3.5 w-3.5 accent-[#1A6B70]"
-            />
-            <span className="underline decoration-dotted underline-offset-2">
-              Ver nota sem fator judicial
-            </span>
-          </label>
         </div>
       </section>
 

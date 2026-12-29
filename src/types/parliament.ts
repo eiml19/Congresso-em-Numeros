@@ -21,6 +21,7 @@ export type ExclusionReason =
   | 'CARGO_INSTITUCIONAL'
   | 'LICENCIADO_EXECUTIVO'
   | 'PERIODO_INSUFICIENTE'
+  | 'COBERTURA_INSUFICIENTE'
   | 'MANDATO_ENCERRADO'
   | null;
 
@@ -154,6 +155,17 @@ export interface PillarDetails {
     requerimentosFiscalizacao: number;
     dadoParcial?: boolean;
     resumo: string;
+    camaraBreakdown?: {
+      projetosLegislativos: number;
+      requerimentos: number;
+      outrosTipos: number;
+      autoriaPrincipal: number;
+      coautoria: number;
+      transformadasEmNorma: number;
+      aprovadas: number;
+      arquivadasOuRejeitadas: number;
+      relatoriasOficiais: number;
+    };
   };
   eficienciaGastos: {
     gastoAnual: number;
@@ -227,7 +239,12 @@ export type ParliamentarianDataSource =
   | 'curated-enriched'
   | 'illustrative';
 
-export type VotePosition = 'SIM' | 'NAO' | 'ABSTENCAO' | 'AUSENTE';
+export type VotePosition =
+  | 'SIM'
+  | 'NAO'
+  | 'ABSTENCAO'
+  | 'OBSTRUCAO'
+  | 'AUSENTE';
 
 export type UserBillPosition = 'SIM' | 'NAO';
 export type UserBillPositions = Record<string, UserBillPosition>;
@@ -313,6 +330,8 @@ export interface ParliamentarianRaw {
   partialReason?: string;
   mandateDaysInPeriod?: number;
   partialPillars?: PillarKey[];
+  availablePillarsCount?: number;
+  pillarCoveragePct?: number;
   officialDetails?: OfficialParliamentarianDetails;
   yearlyHistory?: YearlyMandatePoint[];
   ideology: IdeologyProfile;
@@ -346,6 +365,11 @@ export type SortOption =
   | 'objective-asc'
   | 'match-desc'
   | 'match-asc'
+  | 'atuacao-desc'
+  | 'producao-desc'
+  | 'gastos-desc'
+  | 'transparencia-desc'
+  | 'mordomias-desc'
   | 'age-desc'
   | 'age-asc'
   | 'votes-desc'
@@ -361,5 +385,7 @@ export interface ParliamentFilterParams {
   sexo?: GenderType | 'todos';
   espectro?: PoliticalSpectrum | 'todos';
   integridade?: IntegrityFilterOption;
+  minPillar?: PillarKey | 'todos';
+  minPillarScore?: number;
   showExcluded?: boolean;
 }

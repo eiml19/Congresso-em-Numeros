@@ -3,14 +3,16 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'next-view-transitions';
 import dynamic from 'next/dynamic';
-import { AlertTriangle, ArrowLeft, Search } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ExternalLink, Search } from 'lucide-react';
+import { buildOfficialParliamentarianLinks } from '@/lib/officialLinks';
 import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
 import {
   AXIS_METADATA,
   IDEOLOGY_AXES,
   PILLAR_METADATA,
   calculateAxisMatch,
-  calculateIdeologicalMatch,
+  calculateIdeologicalMatchBreakdown,
+  computeCatalogSummary,
   formatCurrency,
   formatScore,
   getHouseLabel,
@@ -79,6 +81,13 @@ function VoteBadge({ vote }: { vote?: VotePosition }) {
       </span>
     );
   }
+  if (vote === 'OBSTRUCAO') {
+    return (
+      <span className="inline-flex items-center rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-medium text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+        {label}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center rounded-sm border border-[#DDD6C7] bg-[#ECE7DC] px-2 py-0.5 text-[11px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]">
       {label}
@@ -108,27 +117,22 @@ export function CompareView() {
 
   const selected = useMemo(
     () =>
-      getParliamentariansByIds(compareIds, parliamentarians).map((p) => ({
-        ...p,
-        displayScore: ignoreConvictions
-          ? p.baseObjectiveScore
-          : p.objectiveScore,
-        matchPct: calculateIdeologicalMatch(
+      getParliamentariansByIds(compareIds, parliamentarians).map((p) => {
+        const matchBreakdown = calculateIdeologicalMatchBreakdown(
           ideologyProfile,
           p.ideology,
           p.votes,
           bills,
           userBillPositions
-        ),
-      })),
-    [
-      compareIds,
-      ideologyProfile,
-      userBillPositions,
-      parliamentarians,
-      ignoreConvictions,
-      bills,
-    ]
+        );
+        return {
+          ...p,
+          displayScore: p.objectiveScore,
+          matchPct: matchBreakdown.totalPct,
+          matchBreakdown,
+        };
+      }),
+    [compareIds, ideologyProfile, userBillPositions, parliamentarians, bills]
   );
 
   const sortedAll = useMemo(
@@ -184,6 +188,44 @@ export function CompareView() {
     return Math.max(...selected.map((p) => p.matchPct));
   }, [selected]);
 
+  const catalogSummary = useMemo(
+    () => computeCatalogSummary(parliamentarians),
+    [parliamentarians]
+  );
+
+  const equivalenceWarnings = useMemo(() => {
+    if (selected.length < 2) return [] as string[];
+    const warnings: string[] = [];
+    const houses = new Set(selected.map((p) => p.casa));
+    if (houses.size > 1) {
+      warnings.push(
+        'Comparação entre Casas distintas (Câmara × Senado): as estruturas da CEAP e CEAPS, regras de presença e dinâmica de proposições são diferentes — interprete comparações de volume com cautela.'
+      );
+    }
+    const monthsList = selected
+      .map((p) => p.activeMonths)
+      .filter((m): m is number => typeof m === 'number' && Number.isFinite(m));
+    if (monthsList.length >= 2) {
+      const diff = Math.round(Math.max(...monthsList) - Math.min(...monthsList));
+      if (diff >= 6) {
+        warnings.push(
+          `Períodos de exercício distintos: há diferença de ${diff} meses ativos entre os parlamentares selecionados; gastos e produção são anualizados para atenuar a distorção.`
+        );
+      }
+    }
+    if (selected.some((p) => p.excludedFromRanking)) {
+      warnings.push(
+        'Um ou mais parlamentares selecionados estão fora do ranking comparativo (cargo institucional, licença, cobertura ou mandato curto).'
+      );
+    }
+    return warnings;
+  }, [selected]);
+
+  const hasYearlyHistory = useMemo(
+    () => selected.some((p) => (p.yearlyHistory?.length ?? 0) > 0),
+    [selected]
+  );
+
   const { visibleBills, divergenceCount } = useMemo(() => {
     let divCount = 0;
     const filtered = bills.filter((bill) => {
@@ -216,8 +258,12 @@ export function CompareView() {
             Comparador lado a lado
           </h1>
           <p className="max-w-2xl text-sm text-[#57606A] dark:text-[#94A3B8]">
-            Contraste até 3 entre os {parliamentarians.length} parlamentares
-            carregados nos 5 pilares objetivos e nos 8 eixos ideológicos.
+            Contraste até 3 entre os {catalogSummary.activeInLegislature}{' '}
+            parlamentares em exercício
+            {catalogSummary.incomingNextLeg > 0
+              ? ` (e ${catalogSummary.incomingNextLeg} eleitos para 2027)`
+              : ''}{' '}
+            nos 5 pilares objetivos e nos 8 eixos ideológicos.
           </p>
           <div className="pt-1">
             <LegislatureSelector />
@@ -246,19 +292,6 @@ export function CompareView() {
 
       {/* Compact Ideology Engine */}
       <IdeologyEnginePanel compact />
-
-      {ignoreConvictions && (
-        <div className="flex items-start gap-2.5 border border-[#B4761C]/40 border-l-4 border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
-          <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0"
-            aria-hidden="true"
-          />
-          <div>
-            <strong>Simulação ativa:</strong> exibindo nota base técnica sem
-            fator judicial. Os selos de integridade permanecem visíveis.
-          </div>
-        </div>
-      )}
 
       {/* 3 Compact Searchable Combobox Slots */}
       <section
@@ -317,6 +350,25 @@ export function CompareView() {
             </div>
           </section>
 
+          {/* Equivalence Warnings */}
+          {equivalenceWarnings.length > 0 && (
+            <div
+              role="status"
+              aria-label="Avisos de equivalência na comparação"
+              className="flex items-start gap-2.5 rounded-sm border border-[#B4761C]/35 border-l-4 border-l-[#B4761C] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E] dark:border-[#DF9F45]/35 dark:border-l-[#DF9F45] dark:bg-[#451A03]/50 dark:text-[#FDE68A]"
+            >
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <ul className="space-y-1 leading-relaxed">
+                {equivalenceWarnings.map((w, idx) => (
+                  <li key={idx}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Side-by-side Table with Sticky Parliamentarian Header */}
           <section className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] md:overflow-x-visible dark:border-[#273649] dark:bg-[#151F2B]">
             <table className="w-full min-w-[680px] border-collapse text-left md:min-w-0">
@@ -359,7 +411,7 @@ export function CompareView() {
               <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
                 <tr>
                   <td className="px-4 py-3 text-xs font-medium text-[#57606A] dark:text-[#94A3B8]">
-                    Integridade (F_integridade)
+                    Integridade pública
                   </td>
                   {selected.map((p) => (
                     <td key={p.id} className="px-4 py-3">
@@ -372,9 +424,32 @@ export function CompareView() {
                   ))}
                 </tr>
 
+                <tr>
+                  <td className="px-4 py-3 text-xs font-medium text-[#57606A] dark:text-[#94A3B8]">
+                    Cobertura dos dados
+                  </td>
+                  {selected.map((p) => {
+                    const count = p.availablePillarsCount ?? 5;
+                    const pct = p.pillarCoveragePct ?? Math.round((count / 5) * 100);
+                    return (
+                      <td key={p.id} className="px-4 py-3 font-mono text-xs">
+                        {count < 5 ? (
+                          <span className="inline-flex items-center rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1.5 py-0.5 text-[11px] font-medium text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+                            Parcial ({count}/5 pilares · {pct}%)
+                          </span>
+                        ) : (
+                          <span className="text-[#1F7A54] dark:text-[#3FB984]">
+                            5/5 pilares · 100%
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+
                 <tr className="bg-[#F4F1EA]/70 dark:bg-[#0E151D]">
                   <td className="px-4 py-3 text-xs font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-                    Nota objetiva final
+                    Nota de desempenho (0–10)
                   </td>
                   {selected.map((p) => {
                     const scoreColor = getObjectiveScoreColor(p.displayScore);
@@ -403,10 +478,8 @@ export function CompareView() {
                           )}
                         </div>
                         {p.integrityFactor < 1.0 && (
-                          <p className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-                            {ignoreConvictions
-                              ? `c/ condenação: ${formatScore(p.objectiveScore)}`
-                              : `base ${formatScore(p.baseObjectiveScore)} × ${p.integrityFactor.toString().replace('.', ',')}`}
+                          <p className="font-mono text-[10px] text-[#92400E] dark:text-[#FDE68A]">
+                            Selos bloqueados (integridade pública)
                           </p>
                         )}
                       </td>
@@ -416,11 +489,12 @@ export function CompareView() {
 
                 <tr>
                   <td className="px-4 py-3 text-xs font-semibold text-[#1A6B70] dark:text-[#3DA5AC]">
-                    Match ideológico (8 eixos)
+                    Match ideológico
                   </td>
                   {selected.map((p) => {
                     const isBest =
                       bestMatch !== null && p.matchPct === bestMatch;
+                    const mb = p.matchBreakdown;
                     return (
                       <td key={p.id} className="px-4 py-3">
                         <div className="flex items-baseline gap-2">
@@ -435,6 +509,11 @@ export function CompareView() {
                             </span>
                           )}
                         </div>
+                        <p className="mt-0.5 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                          {mb.totalVotesCast === 0
+                            ? '0 votos · base partidária'
+                            : `${mb.totalVotesCast} voto(s) avaliado(s)${mb.abstencoesCount > 0 ? ` · ${mb.abstencoesCount} abst.` : ''}${mb.obstrucoesCount > 0 ? ` · ${mb.obstrucoesCount} obstr.` : ''}`}
+                        </p>
                       </td>
                     );
                   })}
@@ -649,6 +728,118 @@ export function CompareView() {
                     </tr>
                   ))
                 )}
+
+                {hasYearlyHistory && (
+                  <>
+                    <tr className="bg-[#ECE7DC] dark:bg-[#1D2A3A]">
+                      <td
+                        colSpan={selected.length + 1}
+                        className="px-4 py-2 text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]"
+                      >
+                        Evolução anual (2023–2026)
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-xs text-[#1B2430] dark:text-[#E8EDF2]">
+                        Meses em exercício no período
+                      </td>
+                      {selected.map((p) => (
+                        <td
+                          key={p.id}
+                          className="px-4 py-3 font-mono text-xs text-[#1B2430] tabular-nums dark:text-[#E8EDF2]"
+                        >
+                          {p.activeMonths !== undefined
+                            ? `${Math.round(p.activeMonths)} mês(es)`
+                            : '—'}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-xs text-[#1B2430] dark:text-[#E8EDF2]">
+                        Gastos anuais (CEAP/CEAPS)
+                      </td>
+                      {selected.map((p) => (
+                        <td key={p.id} className="px-4 py-3 text-xs">
+                          {p.yearlyHistory && p.yearlyHistory.length > 0 ? (
+                            <ul className="space-y-1 font-mono text-[11px] tabular-nums">
+                              {p.yearlyHistory.map((yh) => (
+                                <li
+                                  key={yh.year}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <span className="text-[#57606A] dark:text-[#94A3B8]">
+                                    {yh.year}:
+                                  </span>
+                                  <span className="text-[#1B2430] dark:text-[#E8EDF2]">
+                                    {yh.emExercicio
+                                      ? formatCurrency(yh.gasto)
+                                      : 'Sem exercício'}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <span className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                              Sem histórico anual
+                            </span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  </>
+                )}
+
+                <tr className="bg-[#ECE7DC] dark:bg-[#1D2A3A]">
+                  <td
+                    colSpan={selected.length + 1}
+                    className="px-4 py-2 text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]"
+                  >
+                    Fontes oficiais
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 text-xs text-[#1B2430] dark:text-[#E8EDF2]">
+                    Verificação primária
+                  </td>
+                  {selected.map((p) => {
+                    const links = buildOfficialParliamentarianLinks(
+                      p.casa,
+                      p.officialId
+                    );
+                    return (
+                      <td key={p.id} className="px-4 py-3 text-xs">
+                        <div className="flex flex-col gap-1.5">
+                          <a
+                            href={links.profile.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${links.profile.label} de ${p.nome} (abre em nova aba)`}
+                            className="inline-flex items-center gap-1 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+                          >
+                            <span>Ficha oficial</span>
+                            <ExternalLink
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                          </a>
+                          <a
+                            href={links.eficienciaGastos.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${links.eficienciaGastos.label} de ${p.nome} (abre em nova aba)`}
+                            className="inline-flex items-center gap-1 text-[#57606A] underline underline-offset-2 hover:text-[#1B2430] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]"
+                          >
+                            <span>Despesas oficiais</span>
+                            <ExternalLink
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                          </a>
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
               </tbody>
             </table>
           </section>
