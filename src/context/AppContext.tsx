@@ -7,8 +7,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import {
   ADVANCED_IDEOLOGY_PROFILES,
   AXIS_MAX,
@@ -42,6 +44,7 @@ const IDEOLOGY_STORAGE_KEY = 'congresso_em_numeros_ideology_v2';
 const BILL_POSITIONS_STORAGE_KEY = 'congresso_em_numeros_bill_positions_v1';
 const COMPARE_STORAGE_KEY = 'congresso_em_numeros_compare_v1';
 const THEME_STORAGE_KEY = 'congresso_em_numeros_theme_v1';
+const ROUTES_WITHOUT_FULL_CATALOG = new Set(['/', '/metodologia', '/governanca']);
 export const MAX_COMPARE = 3;
 
 export type ThemeMode = 'light' | 'dark';
@@ -111,6 +114,8 @@ function AppProviderInner({
   initialMeta = null,
   initialUpdatedAt = null,
 }: AppProviderProps) {
+  const pathname = usePathname();
+  const hasLoadedCatalogRef = useRef(false);
   const { showToast } = useToastActions();
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [ignoreConvictions, setIgnoreConvictions] = useState(false);
@@ -132,7 +137,9 @@ function AppProviderInner({
   const [updatedAt, setUpdatedAt] = useState<string | null>(
     initialUpdatedAt ?? initialMeta?.syncedAt ?? null
   );
-  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogLoading, setCatalogLoading] = useState(
+    () => !ROUTES_WITHOUT_FULL_CATALOG.has(pathname)
+  );
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [selectedLegislature, setSelectedLegislature] = useState<57 | 58>(
     () =>
@@ -207,6 +214,7 @@ function AppProviderInner({
       const { items, meta, updatedAt: snapUpdatedAt } =
         await fetchCongressListClient(legislature);
       if (Array.isArray(items) && items.length > 0) {
+        hasLoadedCatalogRef.current = true;
         setParliamentarians(items);
         setCatalogMeta(meta);
         setUpdatedAt(snapUpdatedAt ?? meta.syncedAt ?? null);
@@ -241,8 +249,10 @@ function AppProviderInner({
   );
 
   useEffect(() => {
+    if (ROUTES_WITHOUT_FULL_CATALOG.has(pathname)) return;
+    if (hasLoadedCatalogRef.current) return;
     loadCatalog();
-  }, [loadCatalog]);
+  }, [pathname, loadCatalog]);
 
   useEffect(() => {
     if (!hydrated) return;

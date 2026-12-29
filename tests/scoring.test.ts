@@ -13,6 +13,7 @@ import {
   computeIndividualIdeologyFromVotes,
   computeUnifiedParliamentarianScores,
   evaluateVoteAlignment,
+  formatUpdatedAtPtBr,
   getAwardTier,
   getExclusionBadgeLabel,
   getMandateTransitionLabel,
@@ -1070,4 +1071,17 @@ test('buildStateRankings suporta filtro por partido e expõe gasto médio, atua�
   assert.equal(onlyAbc.length, 1);
   assert.equal(onlyAbc[0].elegiveis, 1);
   assert.equal(onlyAbc[0].selosPct, 100);
+});
+
+test('formatUpdatedAtPtBr formata de forma determinística no fuso de Brasília (sem erro de hidratação #418)', () => {
+  const formatted = formatUpdatedAtPtBr('2026-12-29T02:52:41.825Z');
+  assert.ok(
+    formatted.includes('28/12/2026'),
+    `Esperava data 28/12/2026 em BRT, obtido: ${formatted}`
+  );
+  assert.ok(
+    formatted.includes('23:52'),
+    `Esperava hora 23:52 em BRT, obtido: ${formatted}`
+  );
+  assert.equal(formatUpdatedAtPtBr(undefined), 'data indisponível');
 });

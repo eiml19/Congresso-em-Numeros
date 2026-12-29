@@ -713,28 +713,28 @@ export const SCORE_COLOR_LEGEND: ScoreColorBand[] = [
   {
     range: '7,00 a 7,99',
     label: 'Verde claro',
-    textClass: 'text-[#2D8A63] dark:text-[#66C79B]',
-    barClass: 'bg-[#2D8A63] dark:bg-[#66C79B]',
-    swatchClass: 'bg-[#2D8A63] dark:bg-[#66C79B]',
-    hexLight: '#2D8A63',
+    textClass: 'text-[#1B6B4A] dark:text-[#66C79B]',
+    barClass: 'bg-[#1B6B4A] dark:bg-[#66C79B]',
+    swatchClass: 'bg-[#1B6B4A] dark:bg-[#66C79B]',
+    hexLight: '#1B6B4A',
     hexDark: '#66C79B',
   },
   {
     range: '6,00 a 6,99',
     label: 'Amarelo',
-    textClass: 'text-[#B4761C] dark:text-[#DF9F45]',
-    barClass: 'bg-[#B4761C] dark:bg-[#DF9F45]',
-    swatchClass: 'bg-[#B4761C] dark:bg-[#DF9F45]',
-    hexLight: '#B4761C',
+    textClass: 'text-[#8A560B] dark:text-[#DF9F45]',
+    barClass: 'bg-[#8A560B] dark:bg-[#DF9F45]',
+    swatchClass: 'bg-[#8A560B] dark:bg-[#DF9F45]',
+    hexLight: '#8A560B',
     hexDark: '#DF9F45',
   },
   {
     range: '5,00 a 5,99',
     label: 'Laranja',
-    textClass: 'text-[#C46D29] dark:text-[#E39652]',
-    barClass: 'bg-[#C46D29] dark:bg-[#E39652]',
-    swatchClass: 'bg-[#C46D29] dark:bg-[#E39652]',
-    hexLight: '#C46D29',
+    textClass: 'text-[#9A4D10] dark:text-[#E39652]',
+    barClass: 'bg-[#9A4D10] dark:bg-[#E39652]',
+    swatchClass: 'bg-[#9A4D10] dark:bg-[#E39652]',
+    hexLight: '#9A4D10',
     hexDark: '#E39652',
   },
   {
@@ -2037,6 +2037,7 @@ export function formatUpdatedAtPtBr(isoString?: string): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
   });
 }
 

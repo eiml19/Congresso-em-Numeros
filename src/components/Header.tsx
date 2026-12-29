@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { Link } from 'next-view-transitions';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, Moon, Sun } from 'lucide-react';
@@ -110,14 +111,16 @@ export function Header() {
           aria-label="Congresso em Números — Página inicial"
           className="inline-flex min-w-0 shrink-0 items-center transition-opacity hover:opacity-90"
         >
-          <img
+          <Image
             src="/logo-dark.png"
-            alt="Congresso em Números"
-            width={160}
-            height={147}
+            alt=""
+            aria-hidden="true"
+            width={140}
+            height={128}
+            priority
+            sizes="(max-width: 640px) 61px, 70px"
             className="h-14 w-auto object-contain sm:h-16"
           />
-          <span className="sr-only">Congresso em Números</span>
         </Link>
 
         <nav

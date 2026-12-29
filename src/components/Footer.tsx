@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { Link } from 'next-view-transitions';
 import { useAppContext } from '@/context/AppContext';
 import { formatPeriodLabel } from '@/lib/legislature';
@@ -20,20 +21,22 @@ export function Footer() {
               aria-label="Congresso em Números"
               className="inline-block"
             >
-              <img
+              <Image
                 src="/logo.png"
                 alt=""
                 aria-hidden="true"
-                width={150}
-                height={138}
+                width={140}
+                height={128}
+                sizes="70px"
                 className="h-16 w-auto object-contain dark:hidden"
               />
-              <img
+              <Image
                 src="/logo-dark.png"
                 alt=""
                 aria-hidden="true"
-                width={150}
-                height={138}
+                width={140}
+                height={128}
+                sizes="70px"
                 className="hidden h-16 w-auto object-contain dark:block"
               />
             </span>

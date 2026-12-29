@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 
 interface ParliamentarianAvatarProps {
@@ -29,6 +30,12 @@ const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
   lg: 'h-16 w-16 text-lg',
 };
 
+const SIZE_PX: Record<'sm' | 'md' | 'lg', number> = {
+  sm: 32,
+  md: 36,
+  lg: 64,
+};
+
 export function ParliamentarianAvatar({
   nome,
   avatarUrl,
@@ -37,14 +44,17 @@ export function ParliamentarianAvatar({
 }: ParliamentarianAvatarProps) {
   const [imgError, setImgError] = useState(false);
   const sizeClass = SIZE_CLASSES[size];
+  const px = SIZE_PX[size];
 
   if (avatarUrl && !imgError) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
+      <Image
         src={avatarUrl}
         alt={`Foto oficial de ${nome}`}
-        referrerPolicy="no-referrer"
+        width={px}
+        height={px}
+        sizes={`${px}px`}
+        loading="lazy"
         onError={() => setImgError(true)}
         className={`${sizeClass} shrink-0 rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] object-cover object-top dark:border-[#273649] dark:bg-[#1D2A3A] ${
           muted ? 'opacity-65 grayscale' : ''
