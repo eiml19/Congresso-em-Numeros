@@ -4,6 +4,7 @@ import {
   ALL_INTEGRITY_RECORDS,
   getIntegrityRecordProfileHref,
 } from '@/data/integrityRecords';
+import { GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '@/lib/siteConfig';
 import {
   ADVANCED_IDEOLOGY_PROFILES,
   AXIS_METADATA,
@@ -175,11 +176,17 @@ export function MethodologyView() {
           </li>
           <li>
             <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-              Paridade Câmara × Senado:
+              Paridade e calibração estatística Câmara × Senado:
             </strong>{' '}
-            custos operacionais fixos do CEAPS não são marcados como alto risco
-            e aplicamos estabilização amostral (shrinkage) na mediana estadual
-            do Senado (<MathFormula tex="n = 3" /> por UF).
+            a régua é <strong className="text-[#1B2430] dark:text-[#E8EDF2]">absoluta e calibrada por Casa</strong>{' '}
+            (e não uma curva forçada de percentis intra-Casa), de modo que
+            deputados e senadores compartilhem o mesmo significado numérico de
+            0 a 10 sem distorções estruturais. Em Atuação e Produção, os pisos
+            anuais refletem a dinâmica real de cada Casa (eventos/votações na
+            Câmara; votações nominais e relatorias no Senado); em Eficiência de
+            Gastos, custos operacionais fixos do CEAPS não são marcados como
+            alto risco e aplicamos estabilização amostral (shrinkage) na mediana
+            estadual do Senado (<MathFormula tex="n = 3" /> por UF).
           </li>
         </ul>
 
@@ -316,6 +323,22 @@ export function MethodologyView() {
             tex="F_{\text{integridade}} = \begin{cases} 1{,}00 & \text{sem condenação colegiada por crime contra a Administração Pública} \\ 0{,}75 & \text{condenação em órgão colegiado (2.ª instância / Turma)} \\ 0{,}50 & \text{condenação definitiva (trânsito em julgado)} \end{cases}"
           />
         </div>
+
+        <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            Última auditoria judicial: dezembro de 2026.
+          </strong>{' '}
+          Os registros abaixo baseiam-se exclusivamente em{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            decisões colegiadas públicas oficiais
+          </strong>{' '}
+          (acórdãos e atas de julgamento do{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            STF, STJ, TRFs, TJs e TSE
+          </strong>
+          ). Inquéritos, denúncias recebidas, sentenças de 1.ª instância sem
+          confirmação colegiada e condenações anuladas não geram desconto.
+        </p>
 
         <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
           No Ranking, o leitor pode ativar a simulação{' '}
@@ -465,8 +488,39 @@ export function MethodologyView() {
       {/* Open APIs */}
       <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-          5. Fontes de dados abertos conectadas
+          6. Fontes de dados abertos e código aberto
         </h2>
+        <div className="rounded-sm border border-[#1A6B70]/25 border-l-[3px] border-l-[#1A6B70] bg-[#1A6B70]/[0.06] px-4 py-3.5 text-xs leading-relaxed text-[#57606A] dark:border-[#3DA5AC]/30 dark:border-l-[#3DA5AC] dark:bg-[#3DA5AC]/[0.08] dark:text-[#94A3B8]">
+          <p className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+            Projeto independente de código aberto, sem financiamento partidário
+            ou governamental.
+          </p>
+          <p className="mt-1">
+            Todo o motor de cálculo (<code className="font-mono">src/lib/scoring.ts</code>),
+            o pipeline de coleta e o registro de integridade são auditáveis
+            publicamente.
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-4">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-[#1A6B70] underline underline-offset-2 hover:text-[#145559] dark:text-[#3DA5AC]"
+            >
+              <span>Ver repositório no GitHub</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+            <a
+              href={GITHUB_ISSUES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-[#1B2430] underline underline-offset-2 hover:text-[#1A6B70] dark:text-[#E8EDF2] dark:hover:text-[#3DA5AC]"
+            >
+              <span>Reportar erro ou atualização de dado</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
         <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
           <table className="w-full min-w-[680px] border-collapse text-left text-xs">
             <thead>

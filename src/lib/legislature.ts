@@ -143,5 +143,8 @@ export function formatPeriodLabel(
     const last = meta.yearsIncluded[meta.yearsIncluded.length - 1];
     return `Mandato ${first}–${last} (${leg}.ª Legislatura)`;
   }
-  return `Base ${meta?.spendingYear ?? 2026} (${leg}.ª Legislatura)`;
+  if (!meta) {
+    return 'Mandato 2023–2026 (57.ª Legislatura)';
+  }
+  return `Base ${meta.spendingYear} (${leg}.ª Legislatura)`;
 }

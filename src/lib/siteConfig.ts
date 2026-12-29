@@ -1,6 +1,12 @@
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ||
-  'https://congressoemnumeros.com.br';
+  'https://congresso-em-numeros.vercel.app';
+
+export const GITHUB_REPO_URL =
+  'https://github.com/eiml19/Congresso-em-Numeros';
+
+export const GITHUB_ISSUES_URL =
+  'https://github.com/eiml19/Congresso-em-Numeros/issues/new';
 
 const VALID_PARLIAMENTARIAN_ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/i;
 

@@ -96,7 +96,17 @@ function clampAxis(val: number): number {
   return Math.max(AXIS_MIN, Math.min(AXIS_MAX, Math.round(val)));
 }
 
-function AppProviderInner({ children }: { children: ReactNode }) {
+interface AppProviderProps {
+  children: ReactNode;
+  initialMeta?: CongressCatalogMeta | null;
+  initialUpdatedAt?: string | null;
+}
+
+function AppProviderInner({
+  children,
+  initialMeta = null,
+  initialUpdatedAt = null,
+}: AppProviderProps) {
   const { showToast } = useToastActions();
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [ignoreConvictions, setIgnoreConvictions] = useState(false);
@@ -113,9 +123,11 @@ function AppProviderInner({ children }: { children: ReactNode }) {
     () => getParliamentarians()
   );
   const [catalogMeta, setCatalogMeta] = useState<CongressCatalogMeta | null>(
-    null
+    initialMeta
   );
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(
+    initialUpdatedAt ?? initialMeta?.syncedAt ?? null
+  );
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
@@ -418,10 +430,19 @@ function AppProviderInner({ children }: { children: ReactNode }) {
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
-export function AppProvider({ children }: { children: ReactNode }) {
+export function AppProvider({
+  children,
+  initialMeta = null,
+  initialUpdatedAt = null,
+}: AppProviderProps) {
   return (
     <ToastProvider>
-      <AppProviderInner>{children}</AppProviderInner>
+      <AppProviderInner
+        initialMeta={initialMeta}
+        initialUpdatedAt={initialUpdatedAt}
+      >
+        {children}
+      </AppProviderInner>
     </ToastProvider>
   );
 }

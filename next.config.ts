@@ -45,6 +45,9 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
   },
+  outputFileTracingIncludes: {
+    '/*': ['./public/data/parliamentarians-snapshot.json'],
+  },
   async headers() {
     return [
       {

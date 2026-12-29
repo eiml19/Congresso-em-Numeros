@@ -189,9 +189,9 @@ export interface SimplePresetOption {
 export const SIMPLE_IDEOLOGY_PRESETS: SimplePresetOption[] = [
   {
     key: 'esquerda-radical',
-    label: 'Esquerda Radical',
-    shortLabel: 'Esq. Radical',
-    description: 'Forte estatização, redistribuição ampla, progressismo e preservação.',
+    label: 'Esquerda',
+    shortLabel: 'Esquerda',
+    description: 'Forte papel estatal, redistribuição ampla, pautas progressistas e preservação ambiental.',
     profile: {
       economia: -3,
       tributacao: -3,
@@ -205,9 +205,9 @@ export const SIMPLE_IDEOLOGY_PRESETS: SimplePresetOption[] = [
   },
   {
     key: 'esquerda',
-    label: 'Esquerda',
-    shortLabel: 'Esquerda',
-    description: 'Estado indutor, proteção social e trabalhista, pautas progressistas.',
+    label: 'Centro-Esquerda',
+    shortLabel: 'Centro-Esq.',
+    description: 'Estado indutor, proteção social e trabalhista, pautas progressistas moderadas.',
     profile: {
       economia: -2,
       tributacao: -2,
@@ -237,9 +237,9 @@ export const SIMPLE_IDEOLOGY_PRESETS: SimplePresetOption[] = [
   },
   {
     key: 'direita',
-    label: 'Direita',
-    shortLabel: 'Direita',
-    description: 'Pró-mercado, valores conservadores e endurecimento penal.',
+    label: 'Centro-Direita',
+    shortLabel: 'Centro-Dir.',
+    description: 'Pró-mercado moderado, responsabilidade fiscal e valores conservadores.',
     profile: {
       economia: 2,
       tributacao: 2,
@@ -253,9 +253,9 @@ export const SIMPLE_IDEOLOGY_PRESETS: SimplePresetOption[] = [
   },
   {
     key: 'direita-radical',
-    label: 'Direita Radical',
-    shortLabel: 'Dir. Radical',
-    description: 'Conservadorismo estrito, autoridade forte, nacionalismo e rigor penal.',
+    label: 'Direita',
+    shortLabel: 'Direita',
+    description: 'Conservadorismo forte, autoridade institucional, nacionalismo e rigor penal.',
     profile: {
       economia: 2,
       tributacao: 2,
@@ -288,7 +288,7 @@ export interface AdvancedIdeologyProfileOption {
 export const ADVANCED_IDEOLOGY_PROFILES: AdvancedIdeologyProfileOption[] = [
   {
     key: 'esquerda-radical-socialista',
-    label: 'Esquerda Radical / Socialista',
+    label: 'Esquerda Socialista',
     group: 'Esquerda',
     shortDescription:
       'Economia fortemente estatizada, controle social de setores estratégicos e redistribuição ampla.',
@@ -475,7 +475,7 @@ export const ADVANCED_IDEOLOGY_PROFILES: AdvancedIdeologyProfileOption[] = [
   },
   {
     key: 'direita-populista',
-    label: 'Direita Populista / Nacionalista (Extrema-Direita)',
+    label: 'Direita Nacionalista / Populista',
     group: 'Direita',
     shortDescription:
       'Nacionalismo forte, autoridade elevada, rigor penal máximo e ceticismo a órgãos globais.',
@@ -754,13 +754,11 @@ export function getObjectiveScoreColor(score: number): ScoreColorBand {
 }
 
 export const SPECTRUM_OPTIONS: { key: PoliticalSpectrum; label: string }[] = [
-  { key: 'esquerda-radical', label: 'Esquerda Radical' },
   { key: 'esquerda', label: 'Esquerda' },
   { key: 'centro-esquerda', label: 'Centro-Esquerda' },
   { key: 'centro', label: 'Centro' },
   { key: 'centro-direita', label: 'Centro-Direita' },
   { key: 'direita', label: 'Direita' },
-  { key: 'direita-radical', label: 'Direita Radical' },
 ];
 
 export function classifyPoliticalSpectrum(
@@ -779,16 +777,16 @@ export function classifyPoliticalSpectrum(
   const avg =
     coreAxes.reduce((acc, axis) => acc + profile[axis], 0) / coreAxes.length;
 
-  if (avg <= -2.2) return 'esquerda-radical';
   if (avg <= -1.2) return 'esquerda';
   if (avg <= -0.35) return 'centro-esquerda';
   if (avg < 0.35) return 'centro';
   if (avg < 1.2) return 'centro-direita';
-  if (avg < 2.2) return 'direita';
-  return 'direita-radical';
+  return 'direita';
 }
 
 export function getSpectrumLabel(spectrum: PoliticalSpectrum): string {
+  if (spectrum === 'esquerda-radical') return 'Esquerda';
+  if (spectrum === 'direita-radical') return 'Direita';
   return (
     SPECTRUM_OPTIONS.find((item) => item.key === spectrum)?.label ?? 'Centro'
   );

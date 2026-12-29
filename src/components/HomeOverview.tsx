@@ -20,37 +20,53 @@ import {
 } from '@/lib/scoring';
 import { getKeyBills } from '@/services/parliamentApi';
 import { SimpleIdeologyPresetKey } from '@/types/parliament';
+import type { HomeInitialData } from '@/lib/snapshotServer';
 import { MathFormula } from '@/components/MathFormula';
 import { IntegrityBadge } from '@/components/IntegrityBadge';
 import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 
 const SAMPLE_IDS = ['erika-hilton', 'nikolas-ferreira', 'alessandro-vieira'];
 
-export function HomeOverview() {
+interface HomeOverviewProps {
+  initialData?: HomeInitialData | null;
+}
+
+export function HomeOverview({ initialData = null }: HomeOverviewProps) {
   const { parliamentarians, catalogMeta, updatedAt, openQuiz } = useAppContext();
   const [demoPreset, setDemoPreset] =
     useState<SimpleIdeologyPresetKey>('centro');
 
   const demoProfile = IDEOLOGY_PRESETS[demoPreset];
+  const hasLiveCatalog = parliamentarians.length > 50;
+  const effectiveMeta = catalogMeta ?? initialData?.meta ?? null;
+  const effectiveUpdatedAt =
+    updatedAt ?? catalogMeta?.syncedAt ?? initialData?.updatedAt ?? undefined;
 
   const sampleParliamentarians = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.sampleParliamentarians.length) {
+      return initialData.sampleParliamentarians;
+    }
     const found = SAMPLE_IDS.map((id) =>
       parliamentarians.find((p) => p.id === id)
     ).filter((p): p is NonNullable<typeof p> => Boolean(p));
     return found.length > 0 ? found : parliamentarians.slice(0, 3);
-  }, [parliamentarians]);
+  }, [parliamentarians, hasLiveCatalog, initialData]);
 
-  const distribution = useMemo(
-    () =>
-      calculateDistributionStats(
-        parliamentarians
-          .filter((p) => !p.excludedFromRanking)
-          .map((p) => p.objectiveScore)
-      ),
-    [parliamentarians]
-  );
+  const distribution = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.distribution) {
+      return initialData.distribution;
+    }
+    return calculateDistributionStats(
+      parliamentarians
+        .filter((p) => !p.excludedFromRanking)
+        .map((p) => p.objectiveScore)
+    );
+  }, [parliamentarians, hasLiveCatalog, initialData]);
 
   const storyStats = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.storyStats) {
+      return initialData.storyStats;
+    }
     const camaraScores = parliamentarians
       .filter((p) => p.casa === 'camara' && !p.excludedFromRanking)
       .map((p) => p.objectiveScore);
@@ -80,7 +96,12 @@ export function HomeOverview() {
       shortMandateCount,
       institutionalCount,
     };
-  }, [parliamentarians]);
+  }, [parliamentarians, hasLiveCatalog, initialData]);
+
+  const goldHeadline =
+    distribution.acimaDe8Pct < 15
+      ? `Apenas ${distribution.acimaDe8Count} parlamentares passam de 8,00`
+      : `${distribution.acimaDe8Count} parlamentares superam 8,00 (${distribution.acimaDe8Pct.toString().replace('.', ',')}% dos elegíveis)`;
 
   return (
     <div className="space-y-12">
@@ -88,13 +109,12 @@ export function HomeOverview() {
       <section className="border-b border-[#DDD6C7] pb-10 dark:border-[#273649]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[#1B2430]/20 py-2 font-mono text-[11px] tracking-wide text-[#57606A] uppercase dark:border-[#E8EDF2]/20 dark:text-[#94A3B8]">
           <span>
-            {formatPeriodLabel(catalogMeta)} · Câmara (
-            {catalogMeta?.camaraCount ?? 513}) · Senado (
-            {catalogMeta?.senadoCount ?? 81})
+            {formatPeriodLabel(effectiveMeta)} · Câmara (
+            {effectiveMeta?.camaraCount ?? 513}) · Senado (
+            {effectiveMeta?.senadoCount ?? 81})
           </span>
           <span>
-            Atualizado em{' '}
-            {formatUpdatedAtPtBr(updatedAt ?? catalogMeta?.syncedAt)}
+            Atualizado em {formatUpdatedAtPtBr(effectiveUpdatedAt)}
           </span>
         </div>
 
@@ -269,7 +289,7 @@ export function HomeOverview() {
                 02 · Régua sem inflação
               </p>
               <h3 className="mt-1.5 font-serif text-base font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-                Apenas {distribution.acimaDe8Count} parlamentares passam de 8,00
+                {goldHeadline}
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
                 Isso representa{' '}
@@ -307,6 +327,119 @@ export function HomeOverview() {
           </div>
         </section>
       )}
+
+      {/* Interactive Real Examples — promovido para logo após a Régua/Leitura rápida */}
+      <section className="space-y-4 border-b border-[#DDD6C7] pb-10 dark:border-[#273649]">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div>
+            <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Exemplo ao vivo: nota fixa vs. match dinâmico
+            </h2>
+            <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+              Alterne o espectro abaixo e observe que a{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Nota Objetiva nunca muda
+              </strong>
+              , enquanto o Match se adapta ao leitor.
+            </p>
+          </div>
+
+          <div className="inline-flex gap-1.5">
+            {(
+              [
+                { key: 'esquerda', label: 'Esquerda' },
+                { key: 'centro', label: 'Centro' },
+                { key: 'direita', label: 'Direita' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setDemoPreset(opt.key)}
+                className={`cursor-pointer rounded border px-3 py-1 text-xs font-medium transition-colors ${
+                  demoPreset === opt.key
+                    ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                    : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {sampleParliamentarians.map((p) => {
+            const match = calculateIdeologicalMatch(
+              demoProfile,
+              p.ideology,
+              p.votes,
+              getKeyBills()
+            );
+            const scoreColor = getObjectiveScoreColor(p.objectiveScore);
+            const spectrum = getSpectrumLabel(
+              classifyPoliticalSpectrum(p.ideology)
+            );
+            return (
+              <Link
+                key={p.id}
+                href={`/parlamentar/${p.id}`}
+                className="block rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 transition-colors hover:border-[#94A3B8] dark:border-[#273649] dark:bg-[#151F2B] dark:hover:border-[#57606A]"
+              >
+                <div className="flex items-center gap-3">
+                  <ParliamentarianAvatar
+                    nome={p.nome}
+                    avatarUrl={p.avatarUrl}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                      {p.nome}
+                    </p>
+                    <p className="text-xs text-[#57606A] dark:text-[#94A3B8]">
+                      {p.partido}-{p.uf} · {getHouseLabel(p.casa)} · {spectrum}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#DDD6C7] pt-3 dark:border-[#273649]">
+                  <div>
+                    <p className="text-[10px] tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                      Nota objetiva
+                    </p>
+                    <p
+                      className={`mt-0.5 font-mono text-2xl font-semibold tabular-nums ${scoreColor.textClass}`}
+                    >
+                      {formatScore(p.objectiveScore)}
+                    </p>
+                    <div className="mt-1 h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
+                      <div
+                        className={`h-full ${scoreColor.barClass}`}
+                        style={{ width: `${p.objectiveScore * 10}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                      Match ({demoPreset})
+                    </p>
+                    <p className="mt-0.5 font-mono text-2xl font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                      {match}%
+                    </p>
+                    <div className="mt-1 h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
+                      <div
+                        className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
+                        style={{ width: `${match}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Summary of each section / tab */}
       <section className="space-y-4 border-b border-[#DDD6C7] pb-10 dark:border-[#273649]">
@@ -457,119 +590,6 @@ export function HomeOverview() {
         </div>
       </section>
 
-      {/* Interactive Real Examples */}
-      <section className="space-y-4 border-b border-[#DDD6C7] pb-10 dark:border-[#273649]">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-              Exemplo ao vivo: nota fixa vs. match dinâmico
-            </h2>
-            <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
-              Alterne o espectro abaixo e observe que a{' '}
-              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-                Nota Objetiva nunca muda
-              </strong>
-              , enquanto o Match se adapta ao leitor.
-            </p>
-          </div>
-
-          <div className="inline-flex gap-1.5">
-            {(
-              [
-                { key: 'esquerda', label: 'Esquerda' },
-                { key: 'centro', label: 'Centro' },
-                { key: 'direita', label: 'Direita' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setDemoPreset(opt.key)}
-                className={`cursor-pointer rounded border px-3 py-1 text-xs font-medium transition-colors ${
-                  demoPreset === opt.key
-                    ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
-                    : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {sampleParliamentarians.map((p) => {
-            const match = calculateIdeologicalMatch(
-              demoProfile,
-              p.ideology,
-              p.votes,
-              getKeyBills()
-            );
-            const scoreColor = getObjectiveScoreColor(p.objectiveScore);
-            const spectrum = getSpectrumLabel(
-              classifyPoliticalSpectrum(p.ideology)
-            );
-            return (
-              <Link
-                key={p.id}
-                href={`/parlamentar/${p.id}`}
-                className="block border border-[#DDD6C7] bg-[#FAF8F3] p-4 rounded-sm transition-colors hover:border-[#94A3B8] dark:border-[#273649] dark:bg-[#151F2B] dark:hover:border-[#57606A]"
-              >
-                <div className="flex items-center gap-3">
-                  <ParliamentarianAvatar
-                    nome={p.nome}
-                    avatarUrl={p.avatarUrl}
-                    size="md"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-                      {p.nome}
-                    </p>
-                    <p className="text-xs text-[#57606A] dark:text-[#94A3B8]">
-                      {p.partido}-{p.uf} · {getHouseLabel(p.casa)} · {spectrum}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#DDD6C7] pt-3 dark:border-[#273649]">
-                  <div>
-                    <p className="text-[10px] tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                      Nota objetiva
-                    </p>
-                    <p
-                      className={`mt-0.5 font-mono text-2xl font-semibold tabular-nums ${scoreColor.textClass}`}
-                    >
-                      {formatScore(p.objectiveScore)}
-                    </p>
-                    <div className="mt-1 h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
-                      <div
-                        className={`h-full ${scoreColor.barClass}`}
-                        style={{ width: `${p.objectiveScore * 10}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="text-[10px] tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                      Match ({demoPreset})
-                    </p>
-                    <p className="mt-0.5 font-mono text-2xl font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
-                      {match}%
-                    </p>
-                    <div className="mt-1 h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
-                      <div
-                        className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
-                        style={{ width: `${match}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
       {/* Methodology Quick Summary */}
       <section className="space-y-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -587,6 +607,7 @@ export function HomeOverview() {
         <div className="border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-4 rounded-sm dark:border-[#273649] dark:bg-[#151F2B]">
           <MathFormula
             display
+            ariaLabel="Nota Objetiva igual a 0,25 vezes Atuação mais 0,25 vezes Produção mais 0,25 vezes Eficiência de Gastos mais 0,20 vezes Transparência mais 0,05 vezes Mordomias e Excessos, multiplicado pelo Fator de Integridade."
             tex="\text{Nota Objetiva} = \Big[(0{,}25 \cdot A) + (0{,}25 \cdot P) + (0{,}25 \cdot E) + (0{,}20 \cdot T) + (0{,}05 \cdot M)\Big] \times F_{\text{integridade}}"
           />
         </div>

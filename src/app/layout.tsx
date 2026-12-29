@@ -9,6 +9,7 @@ import { Footer } from '@/components/Footer';
 import { IdeologyQuizModal } from '@/components/IdeologyQuizModal';
 import { CompareFloatingBar } from '@/components/CompareFloatingBar';
 import { SITE_URL } from '@/lib/siteConfig';
+import { getServerSnapshot } from '@/lib/snapshotServer';
 import { ToastNotification } from '@/components/ToastNotification';
 
 const sourceSerif = Source_Serif_4({
@@ -57,18 +58,25 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'pt_BR',
-    url: '/',
+    url: SITE_URL,
     siteName: 'Congresso em Números',
     title: 'Congresso em Números — Transparência e Avaliação Isenta',
     description:
-      'Avaliação auditável de deputados federais e senadores com Nota Objetiva fixa (0–10) separada matematicamente do Match Ideológico (0–100%).',
-    images: [{ url: '/logo.png', alt: 'Congresso em Números' }],
+      'Avaliação auditável dos 513 deputados federais e 81 senadores com Nota Objetiva fixa (0–10) separada matematicamente do Match Ideológico (0–100%).',
+    images: [
+      {
+        url: '/logo.png',
+        width: 512,
+        height: 470,
+        alt: 'Congresso em Números — Portal independente de jornalismo de dados',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Congresso em Números — Transparência e Avaliação Isenta',
     description:
-      'Avalie deputados e senadores separando mérito técnico (0–10) de alinhamento ideológico (0–100%).',
+      'Avalie os 513 deputados federais e 81 senadores separando mérito técnico (0–10) de alinhamento ideológico (0–100%).',
     images: ['/logo.png'],
   },
   robots: {
@@ -95,6 +103,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const snapshot = getServerSnapshot();
   return (
     <ViewTransitions>
       <html
@@ -112,7 +121,10 @@ export default function RootLayout({
           >
             Pular para o conteúdo principal
           </a>
-          <AppProvider>
+          <AppProvider
+            initialMeta={snapshot?.meta ?? null}
+            initialUpdatedAt={snapshot?.updatedAt ?? null}
+          >
             <Header />
             <main
               id="conteudo-principal"

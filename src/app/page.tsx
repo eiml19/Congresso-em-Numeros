@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { HomeOverview } from '@/components/HomeOverview';
 import { SITE_URL, serializeJsonLd } from '@/lib/siteConfig';
+import { getHomeInitialData } from '@/lib/snapshotServer';
 
 export const metadata: Metadata = {
   title: 'Congresso em Números — Transparência e Avaliação Isenta',
@@ -39,13 +40,14 @@ const structuredData = {
 };
 
 export default function HomePage() {
+  const initialData = getHomeInitialData();
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
-      <HomeOverview />
+      <HomeOverview initialData={initialData} />
     </>
   );
 }
