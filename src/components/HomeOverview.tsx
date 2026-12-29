@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'next-view-transitions';
 import { ArrowRight, ExternalLink } from 'lucide-react';
+import { formatPeriodLabel } from '@/lib/legislature';
 import { useAppContext } from '@/context/AppContext';
 import {
   IDEOLOGY_PRESETS,
@@ -87,7 +88,7 @@ export function HomeOverview() {
       <section className="border-b border-[#DDD6C7] pb-10 dark:border-[#273649]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[#1B2430]/20 py-2 font-mono text-[11px] tracking-wide text-[#57606A] uppercase dark:border-[#E8EDF2]/20 dark:text-[#94A3B8]">
           <span>
-            Edição {catalogMeta?.spendingYear ?? 2025} · Câmara (
+            {formatPeriodLabel(catalogMeta)} · Câmara (
             {catalogMeta?.camaraCount ?? 513}) · Senado (
             {catalogMeta?.senadoCount ?? 81})
           </span>

@@ -157,6 +157,9 @@ export interface PillarDetails {
   };
   eficienciaGastos: {
     gastoAnual: number;
+    gastoTotalMandato?: number;
+    mesesAtivos?: number;
+    anosReferencia?: number[];
     medianaEstado: number;
     tetoEstado: number;
     percentualAltoRisco: number;
@@ -282,6 +285,7 @@ export interface ParliamentarianRaw {
   exclusionReason?: ExclusionReason;
   situacao?: string;
   activeDays?: number;
+  activeMonths?: number;
   legislatura?: number;
   mandateStatus2027?: MandateTransitionStatus;
   isHistorical?: boolean;
@@ -310,6 +314,8 @@ export interface CongressCatalogMeta {
   liveConnected: boolean;
   syncedAt: string;
   spendingYear: number;
+  yearsIncluded?: number[];
+  periodLabel?: string;
   legislaturaAtual?: number;
   archivedCount?: number;
 }

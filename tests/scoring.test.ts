@@ -15,6 +15,9 @@ import {
   getMandateTransitionLabel,
 } from '../src/lib/scoring';
 import { KEY_BILLS, getPartyBaselineIdeology } from '../src/data/mockData';
+import { findIntegrityRecord } from '../src/data/integrityRecords';
+import { resolveActiveLegislatureState } from '../src/lib/legislature';
+import { stripCguLdoSuffix } from '../src/lib/normalizeName';
 import {
   isValidParliamentarianId,
   serializeJsonLd,
@@ -286,5 +289,147 @@ test('Match híbrido diferencia parlamentares do mesmo partido conforme votos re
     matchCentroConcordando > matchCentroSemPosicao &&
       matchCentroSemPosicao > matchCentroDiscordando,
     `Esperado concordando (${matchCentroConcordando}%) > neutro (${matchCentroSemPosicao}%) > discordando (${matchCentroDiscordando}%)`
+  );
+});
+
+test('Regra de transição de 90 dias resolve legislatura ativa e banner corretamente', () => {
+  const before = resolveActiveLegislatureState('2026-12-28');
+  assert.equal(before.activeLegislature, 57);
+  assert.equal(before.backgroundSyncLegislature, 57);
+  assert.equal(before.isInGracePeriod, false);
+  assert.equal(before.shouldPromoteNewLegislature, false);
+  assert.equal(before.bannerMessage, null);
+
+  for (const d of ['2027-02-01', '2027-03-15', '2027-05-01']) {
+    const during = resolveActiveLegislatureState(d);
+    assert.equal(during.activeLegislature, 57, `Falha em ${d}`);
+    assert.equal(during.backgroundSyncLegislature, 58, `Falha em ${d}`);
+    assert.equal(during.isInGracePeriod, true, `Falha em ${d}`);
+    assert.equal(during.shouldPromoteNewLegislature, false, `Falha em ${d}`);
+    assert.equal(during.gracePeriodEndPtBr, '02/05/2027');
+    assert.ok(
+      during.bannerMessage?.includes('58ª Legislatura') &&
+        during.bannerMessage?.includes('90 dias') &&
+        during.bannerMessage?.includes('57ª Legislatura') &&
+        during.bannerMessage?.includes('02/05/2027'),
+      `Banner inesperado em ${d}: ${during.bannerMessage}`
+    );
+  }
+
+  for (const d of ['2027-05-02', '2027-05-05']) {
+    const after = resolveActiveLegislatureState(d);
+    assert.equal(after.activeLegislature, 58, `Falha em ${d}`);
+    assert.equal(after.backgroundSyncLegislature, 58, `Falha em ${d}`);
+    assert.equal(after.isInGracePeriod, false, `Falha em ${d}`);
+    assert.equal(after.shouldPromoteNewLegislature, true, `Falha em ${d}`);
+    assert.equal(after.bannerMessage, null);
+  }
+});
+
+test('findIntegrityRecord localiza novos eleitos 2027 por nome civil e UF', () => {
+  const jpc = findIntegrityRecord(
+    'camara',
+    undefined,
+    'JOAO PAULO CUNHA',
+    'Joao Paulo Cunha',
+    'SP'
+  );
+  assert.ok(jpc, 'João Paulo Cunha deveria ter registro de integridade');
+  assert.equal(jpc.factor, 0.5);
+
+  const agnelo = findIntegrityRecord(
+    'camara',
+    undefined,
+    'AGNELO SANTOS QUEIROZ FILHO',
+    'Agnelo Queiroz',
+    'DF'
+  );
+  assert.ok(agnelo, 'Agnelo Queiroz deveria ter registro de integridade');
+  assert.equal(agnelo.factor, 0.5);
+
+  // Mesmo quando receber officialId em 2027, o multiplicador permanece
+  const jpc2027 = findIntegrityRecord(
+    'camara',
+    999999,
+    'JOAO PAULO CUNHA',
+    'João Paulo Cunha',
+    'SP'
+  );
+  assert.equal(jpc2027?.factor, 0.5);
+});
+
+test('Normalização multi-ano (2023–2026) evita viés contra suplentes e exclui < 3 meses', () => {
+  const full = computeUnifiedParliamentarianScores({
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 1460,
+    activeMonths: 48,
+    periodYears: 4,
+    periodLabel: '2023–2026',
+    eventos2025: 880, // 220/ano
+    votacoes2025: 1200, // 300/ano
+    proposicoes2025: 160, // 40/ano
+    gastoAnual: 400000,
+    medianaEstado: 420000,
+    percentualAltoRisco: 12,
+    divulgacaoPct: 10,
+    camaraGlosasAvailable: true,
+    camaraHousingAvailable: true,
+    camaraGabineteAberto: true,
+    docComprovacaoPct: 98,
+    topSupplierPct: 15,
+  });
+
+  const alternate = computeUnifiedParliamentarianScores({
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 548,
+    activeMonths: 18, // 1.5 ano com mesma taxa anual
+    periodYears: 4,
+    periodLabel: '2023–2026',
+    eventos2025: 330, // 220/ano
+    votacoes2025: 450, // 300/ano
+    proposicoes2025: 60, // 40/ano
+    gastoAnual: 400000,
+    medianaEstado: 420000,
+    percentualAltoRisco: 12,
+    divulgacaoPct: 10,
+    camaraGlosasAvailable: true,
+    camaraHousingAvailable: true,
+    camaraGabineteAberto: true,
+    docComprovacaoPct: 98,
+    topSupplierPct: 15,
+  });
+
+  assert.equal(full.excludedFromRanking, false);
+  assert.equal(alternate.excludedFromRanking, false);
+  assert.ok(
+    Math.abs(full.objectiveScore - alternate.objectiveScore) < 0.05,
+    `Esperada nota equivalente entre titular (${full.objectiveScore}) e suplente (${alternate.objectiveScore})`
+  );
+
+  const tooShort = computeUnifiedParliamentarianScores({
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 60,
+    activeMonths: 2,
+    periodYears: 4,
+    periodLabel: '2023–2026',
+    gastoAnual: 0,
+    medianaEstado: 420000,
+    percentualAltoRisco: 0,
+    divulgacaoPct: 0,
+  });
+  assert.equal(tooShort.excludedFromRanking, true);
+  assert.equal(tooShort.exclusionReason, 'PERIODO_INSUFICIENTE');
+
+  assert.equal(
+    stripCguLdoSuffix(
+      'RAFAEL BENTO - EX-PARLAMENTAR LEBRAO NOS TERMOS ART 78 LDO 2024'
+    ),
+    'rafael bento'
   );
 });

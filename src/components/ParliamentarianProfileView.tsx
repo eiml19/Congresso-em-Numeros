@@ -14,6 +14,7 @@ import {
   MinusCircle,
   XCircle,
 } from 'lucide-react';
+import { formatPeriodYearsShort } from '@/lib/legislature';
 import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
 
 const ProfileRadarChart = dynamic(
@@ -92,7 +93,9 @@ export function ParliamentarianProfileView({
     compareIds,
     toggleCompare,
     isInCompare,
+    catalogMeta,
   } = useAppContext();
+  const periodYearsShort = formatPeriodYearsShort(catalogMeta);
 
   const isPillarUnavailable = (key: PillarKey) =>
     p.pillarStatuses?.[key] === 'unavailable' || p.pillars[key] === null;
@@ -671,7 +674,7 @@ export function ParliamentarianProfileView({
 
             <div className="space-y-2 border-t border-[#DDD6C7] pt-3 text-xs dark:border-[#273649]">
               <p className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                Atividade registrada (2025)
+                Atividade registrada ({periodYearsShort})
               </p>
               <dl className="grid grid-cols-2 gap-3 pt-1">
                 {official.totalEventos2025 !== undefined && (
@@ -744,7 +747,7 @@ export function ParliamentarianProfileView({
             official.proposicoesRecentes.length > 0 && (
               <div className="pt-2">
                 <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                  Proposições e autorias recentes (2025)
+                  Proposições e autorias recentes ({periodYearsShort})
                 </p>
                 <div className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-[#DDD6C7] pt-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-[#273649]">
                   {official.proposicoesRecentes.map((pr, idx) => (
@@ -942,7 +945,7 @@ export function ParliamentarianProfileView({
                         <span className="font-mono">
                           {admin.glosasDisponivel ? (
                             <>
-                              Glosas 2025: {admin.glosasQtd} (
+                              Glosas {periodYearsShort}: {admin.glosasQtd} (
                               {formatCurrency(admin.glosasValor)}
                               {admin.glosasPct !== undefined
                                 ? ` · ${admin.glosasPct.toFixed(2).replace('.', ',')}%`
@@ -974,7 +977,7 @@ export function ParliamentarianProfileView({
                       {admin.emendasTotal !== undefined &&
                         admin.emendasTotal > 0 && (
                           <p className="mt-1 font-mono text-[11px] text-[#1B2430] dark:text-[#E8EDF2]">
-                            Emendas 2025:{' '}
+                            Emendas {periodYearsShort}:{' '}
                             {formatCurrency(admin.emendasTotal)}
                             {admin.emendasPixPct !== undefined
                               ? ` (${admin.emendasPixPct.toFixed(1).replace('.', ',')}% em Transferência Especial / Emendas Pix)`
@@ -1142,7 +1145,7 @@ export function ParliamentarianProfileView({
                             {formatCurrency(auxVal)}
                           </p>
                           <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-                            Auxílio-moradia registrado na CEAP 2025
+                            Auxílio-moradia registrado na CEAP {periodYearsShort}
                           </p>
                         </>
                       ) : priv.auxilioMoradia ? (
@@ -1162,7 +1165,7 @@ export function ParliamentarianProfileView({
                                 <ExternalLink className="h-2.5 w-2.5" />
                               </a>
                             ) : (
-                              'Registro identificado na CEAP 2025'
+                              `Registro identificado na CEAP ${periodYearsShort}`
                             )}
                           </p>
                         </>
@@ -1191,7 +1194,7 @@ export function ParliamentarianProfileView({
                     {/* Segurança privada */}
                     <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3 dark:border-[#273649] dark:bg-[#151F2B]">
                       <p className="text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                        Segurança privada (Cota 2025)
+                        Segurança privada (Cota {periodYearsShort})
                       </p>
                       {hasSegValue ? (
                         <>
@@ -1208,8 +1211,8 @@ export function ParliamentarianProfileView({
                             Sem gasto registrado
                           </p>
                           <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-                            Nenhuma despesa com segurança privada na cota em
-                            2025
+                            Nenhuma despesa com segurança privada na cota em{' '}
+                            {periodYearsShort}
                           </p>
                         </>
                       )}
@@ -1275,7 +1278,7 @@ export function ParliamentarianProfileView({
       {hasRealVotes && (
         <section className="space-y-3 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
           <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-            Votações nominais recentes em plenário (2025)
+            Votações nominais recentes em plenário ({periodYearsShort})
           </h2>
           <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
             <table className="w-full min-w-[640px] border-collapse text-left text-xs">
@@ -1444,9 +1447,23 @@ export function ParliamentarianProfileView({
             <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
               Despesas por rubrica
             </h2>
-            <span className="font-mono text-sm font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
-              {formatCurrency(p.pillarDetails.eficienciaGastos.gastoAnual)}
-            </span>
+            <div className="text-right">
+              <span className="font-mono text-sm font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                {formatCurrency(
+                  p.pillarDetails.eficienciaGastos.gastoTotalMandato ??
+                    p.pillarDetails.eficienciaGastos.gastoAnual
+                )}
+              </span>
+              {p.pillarDetails.eficienciaGastos.gastoTotalMandato !== undefined &&
+                p.pillarDetails.eficienciaGastos.mesesAtivos !== undefined && (
+                  <p className="font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                    acumulado em {p.pillarDetails.eficienciaGastos.mesesAtivos}{' '}
+                    meses · média{' '}
+                    {formatCurrency(p.pillarDetails.eficienciaGastos.gastoAnual)}
+                    /ano
+                  </p>
+                )}
+            </div>
           </div>
           <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
             Rubricas de maior risco:{' '}
@@ -1479,7 +1496,8 @@ export function ParliamentarianProfileView({
             {p.pillarDetails.eficienciaGastos.categorias.map((cat) => {
               const total = Math.max(
                 1,
-                p.pillarDetails.eficienciaGastos.gastoAnual
+                p.pillarDetails.eficienciaGastos.gastoTotalMandato ??
+                  p.pillarDetails.eficienciaGastos.gastoAnual
               );
               const pct = Math.min(100, Math.round((cat.valor / total) * 100));
               return (

@@ -10,6 +10,7 @@ import {
   StateRankingRow,
   buildStateRankings,
 } from '@/lib/stateRankings';
+import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
 import { formatScore, getObjectiveScoreColor } from '@/lib/scoring';
 import { HouseType } from '@/types/parliament';
 
@@ -82,6 +83,7 @@ export function StateRankingView() {
 
   return (
     <div className="space-y-8">
+      <LegislatureGraceBanner />
       {/* Header */}
       <section className="border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">

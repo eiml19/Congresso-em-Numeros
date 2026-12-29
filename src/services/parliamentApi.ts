@@ -45,9 +45,9 @@ export const OFFICIAL_API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     casa: 'Câmara dos Deputados',
-    recurso: 'Despesas CEAP 2025',
-    endpoint: `${CAMARA_BASE_DOC()}/deputados/{id}/despesas?ano=2025`,
-    usoNaFormula: 'Pilar Eficiência de Gastos (25%) vs. mediana estadual',
+    recurso: 'Despesas CEAP (2023–2026)',
+    endpoint: `${CAMARA_BASE_DOC()}/arquivos/ceap/Ano-{2023..2026}.json.zip`,
+    usoNaFormula: 'Pilar Eficiência de Gastos (25%) anualizado vs. mediana estadual',
   },
   {
     casa: 'Câmara dos Deputados',
@@ -57,9 +57,9 @@ export const OFFICIAL_API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     casa: 'Câmara dos Deputados',
-    recurso: 'Proposições e requerimentos 2025',
-    endpoint: `${CAMARA_BASE_DOC()}/proposicoes?idDeputadoAutor={id}&ano=2025`,
-    usoNaFormula: 'Pilar Produção e Fiscalização Técnica (25%)',
+    recurso: 'Proposições e requerimentos (2023–2026)',
+    endpoint: `${CAMARA_BASE_DOC()}/arquivos/proposicoesAutores/json/proposicoesAutores-{2023..2026}.json`,
+    usoNaFormula: 'Pilar Produção e Fiscalização Técnica (25%) anualizado',
   },
   {
     casa: 'Câmara dos Deputados',
@@ -75,9 +75,9 @@ export const OFFICIAL_API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     casa: 'Senado Federal',
-    recurso: 'Votações nominais 2025',
-    endpoint: `${SENADO_API_BASE}/senador/{codigo}/votacoes.json?ano=2025`,
-    usoNaFormula: 'Presença real, abstenções e histórico nominal',
+    recurso: 'Votações nominais (2023–2026)',
+    endpoint: `${SENADO_API_BASE}/senador/{codigo}/votacoes.json?ano={2023..2026}`,
+    usoNaFormula: 'Presença real, abstenções e histórico nominal anualizado',
   },
   {
     casa: 'Senado Federal',
@@ -87,9 +87,9 @@ export const OFFICIAL_API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     casa: 'Senado Federal',
-    recurso: 'Despesas reais CEAPS 2025',
-    endpoint: `${SENADO_CEAPS_API_BASE}/2025`,
-    usoNaFormula: 'Pilar Eficiência de Gastos (25%) e mediana real por UF',
+    recurso: 'Despesas reais CEAPS (2023–2026)',
+    endpoint: `${SENADO_CEAPS_API_BASE}/{2023..2026}`,
+    usoNaFormula: 'Pilar Eficiência de Gastos (25%) e mediana real anualizada por UF',
   },
 ];
 

@@ -3,7 +3,7 @@
   "legislaturaDestino": 58,
   "possePrevista": "2027-02-01",
   "fonte": "TSE Dados Abertos (consulta_cand_2026_BRASIL.csv) + API Dados Abertos do Senado (senador/lista/atual)",
-  "atualizadoEm": "2026-12-28T23:33:18.451Z",
+  "atualizadoEm": "2026-12-29T00:33:16.412Z",
   "observacao": "Classificação gerada automaticamente por scripts/populateTransition2027.ts a partir dos resultados oficiais consolidados do TSE (Eleições Gerais 2026) cruzados com os mandatos vigentes 2023–2031 do Senado. Novos eleitos sem mandato vigente são adicionados ao snapshot com excludedFromRanking=true (cláusula de 90 dias).",
   "resumo": {
     "total": 594,

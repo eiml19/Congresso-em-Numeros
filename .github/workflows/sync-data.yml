@@ -6,10 +6,14 @@ on:
     - cron: '0 6 * * 0'
   workflow_dispatch:
     inputs:
-      year:
-        description: 'Ano de referência da sincronização (ex.: 2025 ou 2027 na 58.ª Legislatura)'
+      legislature:
+        description: 'Forçar legislatura (57 ou 58). Deixe vazio para aplicar a regra automática de carência de 90 dias.'
         required: false
-        default: '2025'
+        default: ''
+      force_full:
+        description: 'Reprocessar também anos já encerrados em data/cache/ (true/false)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: write
@@ -21,7 +25,7 @@ concurrency:
 jobs:
   sync-and-commit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -36,23 +40,42 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Sync official Congress data (Câmara, Senado, CGU)
+      - name: Sync official Congress data (incremental multi-year cache + 90-day transition rule)
         env:
-          SYNC_YEAR: ${{ github.event.inputs.year || '2025' }}
+          SYNC_LEGISLATURE: ${{ github.event.inputs.legislature || '' }}
+          SYNC_FORCE_FULL: ${{ github.event.inputs.force_full || 'false' }}
           TRANSPARENCIA_API_KEY: ${{ secrets.TRANSPARENCIA_API_KEY }}
-        run: npm run sync
+        run: |
+          ARGS=""
+          if [ -n "$SYNC_LEGISLATURE" ]; then
+            ARGS="$ARGS --legislatura=$SYNC_LEGISLATURE"
+          fi
+          if [ "$SYNC_FORCE_FULL" = "true" ]; then
+            ARGS="$ARGS --force-full"
+          fi
+          npm run sync -- $ARGS
 
-      - name: Sync key bill nominal votes and calibrate 8 axes
-        run: npm run sync:votes
-
-      - name: Apply 2027 transition status and newly elected members
-        run: npm run sync:transition2027
+      - name: Sync key bill votes and 2027 transition when active snapshot is 57th Legislature
+        run: |
+          ACTIVE_LEG=$(node -e "
+            const fs = require('fs');
+            const snap = JSON.parse(fs.readFileSync('public/data/parliamentarians-snapshot.json', 'utf8'));
+            console.log(snap.meta?.legislaturaAtual ?? 57);
+          ")
+          echo "Legislatura ativa promovida no snapshot principal: $ACTIVE_LEG"
+          if [ "$ACTIVE_LEG" = "57" ]; then
+            npm run sync:votes
+            npm run sync:transition2027
+          else
+            echo "58.ª Legislatura já está ativa; pulando sync:transition2027."
+          fi
 
       - name: Verify snapshot integrity and unit tests
         run: |
           node -e "
             const fs = require('fs');
             const snapPath = 'public/data/parliamentarians-snapshot.json';
+            const snap57Path = 'public/data/snapshot-57.json';
             const aliasesPath = 'data/nameAliases.json';
             const stat = fs.statSync(snapPath);
             if (stat.size < 500 * 1024) {
@@ -70,17 +93,28 @@ jobs:
             if (cam < 500 || sen < 75) {
               throw new Error('Cobertura insuficiente: Câmara=' + cam + ', Senado=' + sen);
             }
+            if (!fs.existsSync(snap57Path)) {
+              throw new Error('Arquivo histórico snapshot-57.json ausente!');
+            }
             JSON.parse(fs.readFileSync(aliasesPath, 'utf8'));
-            console.log('Integridade OK:', { bytes: stat.size, total: snap.items.length, camara: cam, senado: sen, updatedAt: snap.updatedAt });
+            console.log('Integridade OK:', {
+              bytes: stat.size,
+              legislatura: snap.meta?.legislaturaAtual,
+              years: snap.meta?.yearsIncluded,
+              total: snap.items.length,
+              camara: cam,
+              senado: sen,
+              updatedAt: snap.updatedAt,
+            });
           "
           npm test
 
       - name: Commit and push updated snapshot if changed
         run: |
-          if [ -n "$(git status --porcelain public/data/ data/nameAliases.json data/transition2027.json)" ]; then
+          if [ -n "$(git status --porcelain public/data/ data/cache/ data/nameAliases.json data/transition2027.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add public/data/ data/nameAliases.json data/transition2027.json
+            git add public/data/ data/cache/ data/nameAliases.json data/transition2027.json
             git commit -m "chore(data): atualização semanal do snapshot legislativo"
             git push origin HEAD:main
           else

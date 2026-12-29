@@ -1,6 +1,9 @@
 import { Link } from 'next-view-transitions';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
-import { ALL_INTEGRITY_RECORDS } from '@/data/integrityRecords';
+import {
+  ALL_INTEGRITY_RECORDS,
+  getIntegrityRecordProfileHref,
+} from '@/data/integrityRecords';
 import {
   ADVANCED_IDEOLOGY_PROFILES,
   AXIS_METADATA,
@@ -266,27 +269,36 @@ export function MethodologyView() {
 
           <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] md:col-span-2 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
             <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-              Transição de Legislatura (2027 — 58.ª Legislatura)
+              Mandato completo (2023–2026) e regra automática de transição de 90 dias (58.ª Legislatura)
             </h3>
             <p className="mt-1.5">
-              A arquitetura de sincronização já está preparada para a posse da{' '}
+              A base consolidada da{' '}
               <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-                58.ª Legislatura em fevereiro de 2027
+                57.ª Legislatura reúne os 4 exercícios completos (2023, 2024, 2025 e 2026)
               </strong>{' '}
-              (via <code className="font-mono">npm run sync -- --year=2027</code>{' '}
-              e tabela opcional <code className="font-mono">data/transition2027.json</code>).
-              Ao virar o ciclo, o snapshot da 57.ª Legislatura é preservado em
-              arquivo histórico (<code className="font-mono">public/data/archive/legislatura-57.json</code>):
-              parlamentares <strong className="text-[#1B2430] dark:text-[#E8EDF2]">reeleitos</strong>{' '}
-              e senadores em meio de mandato de 8 anos recebem identificação
-              editorial e seguem auditados normalmente;{' '}
-              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">novos empossados</strong>{' '}
-              entram no ranking após cumprir a cláusula de barreira de 90 dias
-              efetivos; e parlamentares que{' '}
-              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">não continuam</strong>{' '}
-              permanecem pesquisáveis com selo{' '}
-              <em>“Fora do Ranking — Mandato encerrado (57.ª Leg.)”</em> para
-              consulta pública permanente.
+              com cache incremental por ano em <code className="font-mono">data/cache/</code>{' '}
+              e normalização proporcional ao tempo efetivo de mandato (
+              <code className="font-mono">activeMonths</code>): gastos da cota,
+              presenças, votações, produção legislativa e emendas são
+              anualizados pela média de exercício efetivo para evitar punir
+              suplentes ou licenciados.
+            </p>
+            <p className="mt-2">
+              Na virada para a{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                58.ª Legislatura (posse em 01/02/2027)
+              </strong>
+              , vigora uma{' '}
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                carência automática de 90 dias (até 02/05/2027)
+              </strong>
+              : enquanto a nova legislatura matura seus primeiros dados em
+              segundo plano (<code className="font-mono">public/data/snapshot-58.json</code>),
+              o Ranking Geral, o Ranking Partidário, o Ranking dos Estados e o
+              Comparador seguem exibindo automaticamente a base consolidada da
+              57.ª Legislatura (<code className="font-mono">public/data/snapshot-57.json</code>),
+              sem sobrescrever o histórico. A partir de 02/05/2027, a plataforma
+              vira automaticamente para a 58.ª Legislatura.
             </p>
           </div>
         </div>
@@ -327,16 +339,19 @@ export function MethodologyView() {
             </thead>
             <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
               {ALL_INTEGRITY_RECORDS.map((rec) => (
-                <tr key={`${rec.casa}-${rec.officialId}`}>
+                <tr
+                  key={`${rec.casa}-${rec.officialId ?? rec.snapshotId ?? rec.nomeReferencia}`}
+                >
                   <td className="py-3 pr-3 pl-3 font-medium whitespace-nowrap text-[#1B2430] dark:text-[#E8EDF2]">
                     <Link
-                      href={`/parlamentar/${rec.casa}-${rec.officialId}`}
+                      href={getIntegrityRecordProfileHref(rec)}
                       className="underline decoration-[#DDD6C7] underline-offset-2 hover:decoration-[#1B2430] dark:decoration-[#57606A]"
                     >
                       {rec.nomeReferencia}
                     </Link>
                     <div className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
                       {rec.partidoUf}
+                      {rec.officialId === undefined && ' · Eleito 2026 (posse em 2027)'}
                     </div>
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap text-[#57606A] dark:text-[#94A3B8]">

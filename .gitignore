@@ -44,6 +44,8 @@ data/unmatched-*.json
 
 # Official data assets REQUIRED for Vercel builds (always tracked)
 !public/data/parliamentarians-snapshot.json
+!public/data/snapshot-*.json
 !public/data/archive/
+!data/cache/
 !data/nameAliases.json
 !data/transition2027.json

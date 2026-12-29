@@ -248,6 +248,13 @@ async function main() {
   }
 
   fs.writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot), 'utf8');
+  const snapshot57Path = path.resolve(
+    process.cwd(),
+    'public/data/snapshot-57.json'
+  );
+  if (Number(snapshot.meta.legislaturaAtual ?? 57) === 57) {
+    fs.writeFileSync(snapshot57Path, JSON.stringify(snapshot), 'utf8');
+  }
 
   console.log('\n================ RESUMO MATCH HÍBRIDO ================');
   console.log(

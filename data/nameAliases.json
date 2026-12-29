@@ -12,8 +12,14 @@
     ]
   },
   "unmatched": {
-    "generatedAt": "2026-12-28T23:32:45.956Z",
-    "observacao": "Somente casos que continuaram sem match após normalização (nome parlamentar + nome civil + aliases). Revise e, se for a mesma pessoa, adicione em \"aliases\".",
+    "generatedAt": "2026-12-29T00:30:00.072Z",
+    "anosReferencia": [
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "observacao": "Somente casos que continuaram sem match após normalização (nome parlamentar + nome civil + sufixos LDO 2023–2026 + aliases).",
     "housing": {
       "metodos": {
         "exact": 154,
@@ -463,50 +469,14 @@
     },
     "emendas": {
       "metodos": {
-        "exact": 550,
-        "subset": 13,
-        "alias": 3
+        "exact": 582,
+        "alias": 1
       },
       "parlamentaresSemMatch": [
         {
           "casa": "camara",
-          "nome": "André Fernandes",
-          "nomeCivil": "ANDRÉ FERNANDES DE MOURA"
-        },
-        {
-          "casa": "camara",
-          "nome": "Charles Fernandes",
-          "nomeCivil": "CHARLES FERNANDES SILVEIRA SANTANA"
-        },
-        {
-          "casa": "camara",
-          "nome": "Dr Flávio",
-          "nomeCivil": "FLAVIO CAMPOS FERREIRA"
-        },
-        {
-          "casa": "camara",
-          "nome": "Geraldo Mendes",
-          "nomeCivil": "GERALDO GABRIEL MENDES"
-        },
-        {
-          "casa": "camara",
           "nome": "Gilmar Machado",
           "nomeCivil": "GILMAR ALVES MACHADO"
-        },
-        {
-          "casa": "camara",
-          "nome": "Guilherme Derrite",
-          "nomeCivil": "GUILHERME MURARO DERRITE"
-        },
-        {
-          "casa": "camara",
-          "nome": "Gustavo Gayer",
-          "nomeCivil": "GUSTAVO GAYER MACHADO DE ARAUJO"
-        },
-        {
-          "casa": "camara",
-          "nome": "Hildo Rocha",
-          "nomeCivil": "HILDO AUGUSTO DA ROCHA NETO"
         },
         {
           "casa": "camara",
@@ -515,33 +485,8 @@
         },
         {
           "casa": "camara",
-          "nome": "Júnior Mano",
-          "nomeCivil": "ANTÔNIO LUIZ RODRIGUES MANO JÚNIOR"
-        },
-        {
-          "casa": "camara",
-          "nome": "Juscelino Filho",
-          "nomeCivil": "JOSE JUSCELINO DOS SANTOS REZENDE FILHO"
-        },
-        {
-          "casa": "camara",
-          "nome": "Marcelo Nilo",
-          "nomeCivil": "JOSÉ MARCELO DO NASCIMENTO NILO"
-        },
-        {
-          "casa": "camara",
           "nome": "Marina Silva",
           "nomeCivil": "MARIA OSMARINA MARINA DA SILVA VAZ DE LIMA"
-        },
-        {
-          "casa": "camara",
-          "nome": "Milton Vieira",
-          "nomeCivil": "MILTON VIEIRA PINTO"
-        },
-        {
-          "casa": "camara",
-          "nome": "Missionário José Olimpio",
-          "nomeCivil": "JOSÉ OLIMPIO SILVEIRA MORAES"
         },
         {
           "casa": "camara",
@@ -550,28 +495,8 @@
         },
         {
           "casa": "camara",
-          "nome": "Paulo Pimenta",
-          "nomeCivil": "PAULO ROBERTO SEVERO PIMENTA"
-        },
-        {
-          "casa": "camara",
-          "nome": "Paulo Teixeira",
-          "nomeCivil": "LUIZ PAULO TEIXEIRA FERREIRA"
-        },
-        {
-          "casa": "camara",
           "nome": "Priscila Costa",
           "nomeCivil": "PRISCILA BEZERRA DA COSTA"
-        },
-        {
-          "casa": "camara",
-          "nome": "Ricardo Abrão",
-          "nomeCivil": "RICARDO MARTINS DAVID"
-        },
-        {
-          "casa": "camara",
-          "nome": "Silvio Costa Filho",
-          "nomeCivil": "SILVIO SERAFIM COSTA FILHO"
         },
         {
           "casa": "camara",
@@ -582,11 +507,6 @@
           "casa": "senado",
           "nome": "Camilo Santana",
           "nomeCivil": "Camilo Sobreira de Santana"
-        },
-        {
-          "casa": "senado",
-          "nome": "Dra. Eudócia",
-          "nomeCivil": "Eudocia Maria Holanda de Araujo Caldas"
         },
         {
           "casa": "senado",
@@ -611,35 +531,287 @@
       ],
       "autoresDaFonteSemDono": [
         {
-          "autor": "augusta brito",
-          "totalEmpenhadoPago": 68539714
-        },
-        {
-          "autor": "fernando farias",
-          "totalEmpenhadoPago": 68539714
-        },
-        {
-          "autor": "rodrigo cunha",
-          "totalEmpenhadoPago": 68539709
-        },
-        {
           "autor": "rodrigo pacheco",
-          "totalEmpenhadoPago": 68494375
+          "totalEmpenhadoPago": 270254636
         },
         {
           "autor": "mecias jesus",
-          "totalEmpenhadoPago": 68371464
+          "totalEmpenhadoPago": 269962321
         },
         {
           "autor": "leila barros",
-          "totalEmpenhadoPago": 68193010
+          "totalEmpenhadoPago": 247393428
         },
         {
-          "autor": "dayany bittencourt",
-          "totalEmpenhadoPago": 37275985
+          "autor": "fernando farias",
+          "totalEmpenhadoPago": 208941790
+        },
+        {
+          "autor": "rodrigo cunha",
+          "totalEmpenhadoPago": 197203045
+        },
+        {
+          "autor": "augusta brito",
+          "totalEmpenhadoPago": 179718818
+        },
+        {
+          "autor": "alex santana",
+          "totalEmpenhadoPago": 146251020
+        },
+        {
+          "autor": "ossesio silva",
+          "totalEmpenhadoPago": 145267739
+        },
+        {
+          "autor": "jose guimaraes",
+          "totalEmpenhadoPago": 144212124
         },
         {
           "autor": "otto alencar filho",
+          "totalEmpenhadoPago": 143254404
+        },
+        {
+          "autor": "odair cunha",
+          "totalEmpenhadoPago": 141025280
+        },
+        {
+          "autor": "vicentinho",
+          "totalEmpenhadoPago": 138612155
+        },
+        {
+          "autor": "ivan valente",
+          "totalEmpenhadoPago": 128929342
+        },
+        {
+          "autor": "dayany bittencourt",
+          "totalEmpenhadoPago": 115297491
+        },
+        {
+          "autor": "eunicio oliveira",
+          "totalEmpenhadoPago": 115222558
+        },
+        {
+          "autor": "ely santos",
+          "totalEmpenhadoPago": 115183704
+        },
+        {
+          "autor": "guilherme boulos",
+          "totalEmpenhadoPago": 105064408
+        },
+        {
+          "autor": "eduardo bolsonaro",
+          "totalEmpenhadoPago": 99797122
+        },
+        {
+          "autor": "carla zambelli",
+          "totalEmpenhadoPago": 96601179
+        },
+        {
+          "autor": "delegado ramagem",
+          "totalEmpenhadoPago": 79141503
+        },
+        {
+          "autor": "dr benjamim",
+          "totalEmpenhadoPago": 75147568
+        },
+        {
+          "autor": "fausto santos jr",
+          "totalEmpenhadoPago": 73405068
+        },
+        {
+          "autor": "reginete bispo",
+          "totalEmpenhadoPago": 73300577
+        },
+        {
+          "autor": "leonidas cristino",
+          "totalEmpenhadoPago": 71551646
+        },
+        {
+          "autor": "ricardo silva",
+          "totalEmpenhadoPago": 69974982
+        },
+        {
+          "autor": "carmen zanotto",
+          "totalEmpenhadoPago": 69741666
+        },
+        {
+          "autor": "eliane nogueira",
+          "totalEmpenhadoPago": 59028835
+        },
+        {
+          "autor": "roberto rocha",
+          "totalEmpenhadoPago": 59028829
+        },
+        {
+          "autor": "julio ventura",
+          "totalEmpenhadoPago": 59028744
+        },
+        {
+          "autor": "jose serra",
+          "totalEmpenhadoPago": 59028688
+        },
+        {
+          "autor": "maria carmo alves",
+          "totalEmpenhadoPago": 59028389
+        },
+        {
+          "autor": "jean paul prates",
+          "totalEmpenhadoPago": 59028074
+        },
+        {
+          "autor": "guaracy silveira",
+          "totalEmpenhadoPago": 59027977
+        },
+        {
+          "autor": "tasso jereissati",
+          "totalEmpenhadoPago": 59027744
+        },
+        {
+          "autor": "telmario mota",
+          "totalEmpenhadoPago": 59027243
+        },
+        {
+          "autor": "reguffe",
+          "totalEmpenhadoPago": 59023188
+        },
+        {
+          "autor": "fernando bezerra coelho",
+          "totalEmpenhadoPago": 59018937
+        },
+        {
+          "autor": "nilda gondim",
+          "totalEmpenhadoPago": 59011927
+        },
+        {
+          "autor": "acir gurgacz",
+          "totalEmpenhadoPago": 59001041
+        },
+        {
+          "autor": "lasier martins",
+          "totalEmpenhadoPago": 58997511
+        },
+        {
+          "autor": "luiz carlos carmo",
+          "totalEmpenhadoPago": 58930913
+        },
+        {
+          "autor": "dario berger",
+          "totalEmpenhadoPago": 58882376
+        },
+        {
+          "autor": "paulo rocha",
+          "totalEmpenhadoPago": 58707059
+        },
+        {
+          "autor": "elmano ferrer",
+          "totalEmpenhadoPago": 58684384
+        },
+        {
+          "autor": "alvaro dias",
+          "totalEmpenhadoPago": 58675105
+        },
+        {
+          "autor": "mailza gomes",
+          "totalEmpenhadoPago": 58515055
+        },
+        {
+          "autor": "jarbas vasconcelos",
+          "totalEmpenhadoPago": 58382908
+        },
+        {
+          "autor": "fernando collor",
+          "totalEmpenhadoPago": 56226097
+        },
+        {
+          "autor": "simone tebet",
+          "totalEmpenhadoPago": 55694781
+        },
+        {
+          "autor": "chiquinho brazao",
+          "totalEmpenhadoPago": 55374723
+        },
+        {
+          "autor": "rose freitas",
+          "totalEmpenhadoPago": 53222063
+        },
+        {
+          "autor": "alexandre silveira",
+          "totalEmpenhadoPago": 51189617
+        },
+        {
+          "autor": "lenir assis",
+          "totalEmpenhadoPago": 37921396
+        },
+        {
+          "autor": "alberto mourao",
+          "totalEmpenhadoPago": 37871585
+        },
+        {
+          "autor": "dep roseana sarney",
+          "totalEmpenhadoPago": 37871585
+        },
+        {
+          "autor": "lazaro botelho",
+          "totalEmpenhadoPago": 37871585
+        },
+        {
+          "autor": "lebrao",
+          "totalEmpenhadoPago": 37871585
+        },
+        {
+          "autor": "dep josivaldo jp",
+          "totalEmpenhadoPago": 37871580
+        },
+        {
+          "autor": "silvio antonio",
+          "totalEmpenhadoPago": 37871560
+        },
+        {
+          "autor": "paulo marinho jr",
+          "totalEmpenhadoPago": 37870915
+        },
+        {
+          "autor": "dr allan garces",
+          "totalEmpenhadoPago": 37870914
+        },
+        {
+          "autor": "coronel telhada",
+          "totalEmpenhadoPago": 37870886
+        },
+        {
+          "autor": "paulinho freire",
+          "totalEmpenhadoPago": 37851283
+        },
+        {
+          "autor": "professora goreth",
+          "totalEmpenhadoPago": 37849784
+        },
+        {
+          "autor": "ismael alexandrino",
+          "totalEmpenhadoPago": 37826210
+        },
+        {
+          "autor": "marcio correa",
+          "totalEmpenhadoPago": 37803954
+        },
+        {
+          "autor": "amalia barros",
+          "totalEmpenhadoPago": 37563175
+        },
+        {
+          "autor": "sonize barbosa",
+          "totalEmpenhadoPago": 37549649
+        },
+        {
+          "autor": "silvia waiapi",
+          "totalEmpenhadoPago": 37340886
+        },
+        {
+          "autor": "abilio brunini",
+          "totalEmpenhadoPago": 37284928
+        },
+        {
+          "autor": "ribamar antonio silva",
           "totalEmpenhadoPago": 37275985
         },
         {
@@ -647,72 +819,196 @@
           "totalEmpenhadoPago": 37275984
         },
         {
-          "autor": "dr benjamim",
-          "totalEmpenhadoPago": 37275983
+          "autor": "joao cury neto",
+          "totalEmpenhadoPago": 37275984
         },
         {
           "autor": "roseana sarney",
           "totalEmpenhadoPago": 37275983
         },
         {
-          "autor": "ossesio silva",
-          "totalEmpenhadoPago": 37275980
-        },
-        {
-          "autor": "ely santos",
-          "totalEmpenhadoPago": 37270490
+          "autor": "rafael bento",
+          "totalEmpenhadoPago": 37249949
         },
         {
           "autor": "newton bonin",
           "totalEmpenhadoPago": 37247956
         },
         {
-          "autor": "eunicio oliveira",
-          "totalEmpenhadoPago": 37198966
+          "autor": "samuel santos",
+          "totalEmpenhadoPago": 37208609
         },
         {
           "autor": "tadeu oliveira",
           "totalEmpenhadoPago": 37175984
         },
         {
-          "autor": "odair cunha",
-          "totalEmpenhadoPago": 37018009
+          "autor": "prof paulo fernando",
+          "totalEmpenhadoPago": 36770722
         },
         {
-          "autor": "vicentinho",
-          "totalEmpenhadoPago": 36872896
+          "autor": "marcivania flexa",
+          "totalEmpenhadoPago": 35549643
         },
         {
-          "autor": "jose guimaraes",
-          "totalEmpenhadoPago": 36721086
+          "autor": "gilvan maximo",
+          "totalEmpenhadoPago": 34471310
         },
         {
-          "autor": "reginete bispo",
-          "totalEmpenhadoPago": 36368082
+          "autor": "augusto puppio",
+          "totalEmpenhadoPago": 34016069
         },
         {
-          "autor": "alex santana",
-          "totalEmpenhadoPago": 36119661
+          "autor": "bozzella",
+          "totalEmpenhadoPago": 32103401
         },
         {
-          "autor": "ivan valente",
-          "totalEmpenhadoPago": 34674675
+          "autor": "celina leao",
+          "totalEmpenhadoPago": 32103401
         },
         {
-          "autor": "delegado ramagem",
-          "totalEmpenhadoPago": 33110526
+          "autor": "joao marcelo souza",
+          "totalEmpenhadoPago": 32103401
         },
         {
-          "autor": "eduardo bolsonaro",
-          "totalEmpenhadoPago": 32644805
+          "autor": "joao roma",
+          "totalEmpenhadoPago": 32103401
         },
         {
-          "autor": "guilherme boulos",
-          "totalEmpenhadoPago": 29863841
+          "autor": "margarete coelho",
+          "totalEmpenhadoPago": 32103401
         },
         {
-          "autor": "carla zambelli",
-          "totalEmpenhadoPago": 27100000
+          "autor": "mauricio dziedricki",
+          "totalEmpenhadoPago": 32103401
+        },
+        {
+          "autor": "vinicius poit",
+          "totalEmpenhadoPago": 32103401
+        },
+        {
+          "autor": "alexandre frota",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "alexis fonteyne",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "bira pindare",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "cristiano vale",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "edilazio junior",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "eduardo barbosa",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "franco cartafina",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "helio leite",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "iracema portella",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "joice hasselmann",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "marcio labre",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "marina santos",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "sebastiao oliveira",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "sergio toledo",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "sheridan",
+          "totalEmpenhadoPago": 32103400
+        },
+        {
+          "autor": "geninho zuliani",
+          "totalEmpenhadoPago": 32103399
+        },
+        {
+          "autor": "helio costa",
+          "totalEmpenhadoPago": 32103399
+        },
+        {
+          "autor": "nilson pinto",
+          "totalEmpenhadoPago": 32103399
+        },
+        {
+          "autor": "christino aureo",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "genecias noronha",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "haroldo cathedral",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "marcelo ramos",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "marlon santos",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "rodrigo coelho",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "ronaldo carletto",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "severino pessoa",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "wolney queiroz",
+          "totalEmpenhadoPago": 32103398
+        },
+        {
+          "autor": "gurgel",
+          "totalEmpenhadoPago": 32103397
+        },
+        {
+          "autor": "ricardo teobaldo",
+          "totalEmpenhadoPago": 32103397
+        },
+        {
+          "autor": "gil cutrim",
+          "totalEmpenhadoPago": 32103396
+        },
+        {
+          "autor": "jhonatan jesus",
+          "totalEmpenhadoPago": 32103396
         }
       ]
     }

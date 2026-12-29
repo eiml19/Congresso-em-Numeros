@@ -35,7 +35,7 @@ export function Footer() {
               </span>{' '}
               e{' '}
               <span className="font-mono text-[#1B2430] dark:text-[#DDD6C7]">
-                adm.senado.gov.br (CEAPS 2025)
+                adm.senado.gov.br (Mandato 2023–2026 · 57.ª Legislatura)
               </span>
               .
             </p>

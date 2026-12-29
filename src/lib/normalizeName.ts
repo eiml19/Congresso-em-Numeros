@@ -24,6 +24,20 @@ export function normalizeName(name?: string | null): string {
   return nameTokens(name).join(' ');
 }
 
+/**
+ * Remove sufixos legais de substituição da LDO usados pelo Portal da Transparência / CGU
+ * em qualquer ano da legislatura (ex.: "EX-PARLAMENTAR ... NOS TERMOS ART. 78 LDO 2023/2024/2025/2026").
+ */
+export function stripCguLdoSuffix(name?: string | null): string {
+  const norm = normalizeName(name);
+  if (!norm) return '';
+  return norm
+    .replace(/\bex\s+parlamentar\b.*$/i, '')
+    .replace(/\bnos\s+termos\b.*$/i, '')
+    .replace(/\bart\s+\d+\s+ldo\s+20\d{2}\b.*$/i, '')
+    .trim();
+}
+
 /** Chave independente da ordem dos tokens ("Silva João" == "João Silva"). */
 export function tokenSortKey(name?: string | null): string {
   return [...nameTokens(name)].sort().join(' ');
@@ -35,7 +49,12 @@ export function tokenSortKey(name?: string | null): string {
  */
 export type NameAliasMap = Record<string, string[]>;
 
-export type NameMatchMethod = 'exact' | 'alias' | 'token-set' | 'subset';
+export type NameMatchMethod =
+  | 'exact'
+  | 'alias'
+  | 'ldo-stripped'
+  | 'token-set'
+  | 'subset';
 
 export interface NameMatch<T> {
   value: T;
@@ -45,6 +64,7 @@ export interface NameMatch<T> {
 
 interface MapIndex {
   sorted: Map<string, string>;
+  ldoStripped: Map<string, string>;
   entries: { key: string; tokens: string[] }[];
 }
 
@@ -54,13 +74,18 @@ function getIndex(map: Map<string, unknown>): MapIndex {
   const cached = indexCache.get(map);
   if (cached && cached.entries.length === map.size) return cached;
   const sorted = new Map<string, string>();
+  const ldoStripped = new Map<string, string>();
   const entries: { key: string; tokens: string[] }[] = [];
   for (const key of map.keys()) {
     const tokens = key.split(' ').filter(Boolean);
     sorted.set([...tokens].sort().join(' '), key);
+    const stripped = stripCguLdoSuffix(key);
+    if (stripped && stripped !== key && !ldoStripped.has(stripped)) {
+      ldoStripped.set(stripped, key);
+    }
     entries.push({ key, tokens });
   }
-  const idx = { sorted, entries };
+  const idx = { sorted, ldoStripped, entries };
   indexCache.set(map, idx);
   return idx;
 }
@@ -101,6 +126,24 @@ export function lookupInNameMap<T>(
   }
 
   const index = getIndex(map as Map<string, unknown>);
+
+  for (const key of keys) {
+    const strippedKey = stripCguLdoSuffix(key);
+    if (strippedKey) {
+      const exactStripped = map.get(strippedKey);
+      if (exactStripped !== undefined && strippedKey !== key) {
+        return { value: exactStripped, key: strippedKey, method: 'ldo-stripped' };
+      }
+      const srcKey = index.ldoStripped.get(strippedKey);
+      if (srcKey !== undefined) {
+        return {
+          value: map.get(srcKey) as T,
+          key: srcKey,
+          method: 'ldo-stripped',
+        };
+      }
+    }
+  }
 
   for (const key of keys) {
     const sortedKey = key.split(' ').sort().join(' ');

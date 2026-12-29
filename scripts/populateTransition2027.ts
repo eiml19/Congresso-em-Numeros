@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { findIntegrityRecord } from '@/data/integrityRecords';
 import { getPartyBaselineIdeology } from '@/data/mockData';
 import { calculateAge } from '@/lib/scoring';
 import {
@@ -479,6 +480,14 @@ function buildIncoming2027Parliamentarian(
     row.nomeSocial || row.nomeUrna || row.nomeCivil
   );
   const idade = row.dob ? calculateAge(row.dob) : undefined;
+  const integrity = findIntegrityRecord(
+    casa,
+    undefined,
+    row.nomeCivil,
+    displayName,
+    row.uf
+  );
+  const integrityFactor = integrity?.factor ?? 1.0;
   const waitingBreakdown: PillarBreakdownItem[] = [
     {
       label: 'Aguardando posse e período mínimo de 90 dias',
@@ -510,9 +519,13 @@ function buildIncoming2027Parliamentarian(
     legislatura: 58,
     mandateStatus2027: 'NOVO_MANDATO',
     isHistorical: false,
-    integrityFactor: 1.0,
+    integrityFactor,
     integritySummary:
+      integrity?.resumo ??
       'Sem registro de condenação colegiada por crime contra a Administração Pública na base pública monitorada.',
+    integrityTribunal: integrity?.tribunal,
+    integrityProcess: integrity?.processo,
+    integritySource: integrity?.fonte,
     institutionalRole: null,
     excludedFromRanking: true,
     exclusionReason: 'PERIODO_INSUFICIENTE',
@@ -851,9 +864,19 @@ async function main() {
     }
   }
   snapshot.items = [...currentItems, ...incoming2027Items];
+  snapshot.meta.penalizedCount = snapshot.items.filter(
+    (p) => p.integrityFactor < 1.0
+  ).length;
   fs.writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot), 'utf8');
+  const snapshot57Path = path.resolve(
+    process.cwd(),
+    'public/data/snapshot-57.json'
+  );
+  if (Number(snapshot.meta.legislaturaAtual ?? 57) === 57) {
+    fs.writeFileSync(snapshot57Path, JSON.stringify(snapshot), 'utf8');
+  }
   console.log(
-    `[OK] Snapshot atualizado: ${appliedCount} vigentes + ${incoming2027Items.length} novos eleitos 2027 (Câmara: ${incomingCamara}, Senado: ${incomingSenado}) = ${snapshot.items.length} registros totais (updatedAt preservado: ${snapshot.updatedAt})`
+    `[OK] Snapshot atualizado: ${appliedCount} vigentes + ${incoming2027Items.length} novos eleitos 2027 (Câmara: ${incomingCamara}, Senado: ${incomingSenado}) = ${snapshot.items.length} registros totais (penalizados: ${snapshot.meta.penalizedCount}, updatedAt preservado: ${snapshot.updatedAt})`
   );
 
   // Relatório detalhado

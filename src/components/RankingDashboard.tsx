@@ -42,6 +42,8 @@ import {
   PoliticalSpectrum,
   SortOption,
 } from '@/types/parliament';
+import { formatPeriodLabel } from '@/lib/legislature';
+import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
 import { IdeologyEnginePanel } from '@/components/IdeologyEnginePanel';
 import { IntegrityBadge } from '@/components/IntegrityBadge';
 import { AwardBadge } from '@/components/AwardBadge';
@@ -253,6 +255,7 @@ export function RankingDashboard() {
 
   return (
     <div className="space-y-8">
+      <LegislatureGraceBanner />
       {/* Editorial Hero */}
       <section className="border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
@@ -261,7 +264,7 @@ export function RankingDashboard() {
               {catalogLoading
                 ? 'Carregando base pré-processada do Congresso...'
                 : catalogMeta?.liveConnected
-                  ? `Câmara (${catalogMeta.camaraCount}) · Senado (${catalogMeta.senadoCount}) · Base CEAP/CEAPS ${catalogMeta.spendingYear} · Atualizado em ${formatUpdatedAtPtBr(updatedAt ?? catalogMeta.syncedAt)}`
+                  ? `Câmara (${catalogMeta.camaraCount}) · Senado (${catalogMeta.senadoCount}) · ${formatPeriodLabel(catalogMeta)} · Atualizado em ${formatUpdatedAtPtBr(updatedAt ?? catalogMeta.syncedAt)}`
                   : 'Base local de contingência'}
             </p>
 

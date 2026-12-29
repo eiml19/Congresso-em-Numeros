@@ -27,7 +27,7 @@ const CGU_ZIP_URL =
   'https://dadosabertos-download.cgu.gov.br/PortalDaTransparencia/saida/emendas-parlamentares/EmendasParlamentares.zip';
 const CGU_CACHE_DIR = path.join(os.tmpdir(), 'congresso-em-numeros-cache');
 const CGU_CACHE_ZIP = path.join(CGU_CACHE_DIR, 'EmendasParlamentares.zip');
-const YEAR = 2025;
+let YEAR = 2026;
 
 type FieldKey =
   | 'atuacao'
@@ -356,8 +356,12 @@ async function main() {
 
   const snap = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, 'utf8')) as {
     updatedAt: string;
+    meta?: { spendingYear?: number; yearsIncluded?: number[]; periodLabel?: string };
     items: Parliamentarian[];
   };
+  if (snap.meta?.spendingYear) {
+    YEAR = snap.meta.spendingYear;
+  }
   console.log(
     `Auditoria de cobertura [${phase.toUpperCase()}] — snapshot ${snap.updatedAt} (${snap.items.length} parlamentares) | normalizador: ${mode}`
   );

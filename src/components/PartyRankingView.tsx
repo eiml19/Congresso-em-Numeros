@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'next-view-transitions';
 import { Award, Scale } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
+import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
 import {
   buildCoalitionRankings,
   buildPartyRankings,
@@ -97,6 +98,7 @@ export function PartyRankingView() {
 
   return (
     <div className="space-y-8">
+      <LegislatureGraceBanner />
       {/* Header */}
       <section className="border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">

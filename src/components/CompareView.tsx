@@ -25,6 +25,7 @@ import { VotePosition } from '@/types/parliament';
 import { IdeologyEnginePanel } from '@/components/IdeologyEnginePanel';
 import { IntegrityBadge } from '@/components/IntegrityBadge';
 import { AwardBadge } from '@/components/AwardBadge';
+import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
 import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 import { ParliamentarianCombobox } from '@/components/ParliamentarianCombobox';
 
@@ -199,6 +200,7 @@ export function CompareView() {
 
   return (
     <div className="min-w-0 space-y-6">
+      <LegislatureGraceBanner />
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 border-b border-[#DDD6C7] pb-5 sm:flex-row sm:items-end dark:border-[#273649]">
         <div className="space-y-1">

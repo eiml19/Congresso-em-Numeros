@@ -1082,8 +1082,14 @@ export interface UnifiedScoringInput {
   situacao?: string;
   /** Cargo institucional ou liderança oficial no período. */
   institutionalRole?: InstitutionalRole;
-  /** Dias efetivos de exercício no período (2025), descontadas licenças. */
+  /** Dias efetivos de exercício no período avaliado, descontadas licenças. */
   activeDays: number;
+  /** Meses efetivos de exercício (ex.: 1–48 para a 57.ª Legislatura 2023–2026). */
+  activeMonths?: number;
+  /** Duração do período em anos (default 1; 4 para 2023–2026). */
+  periodYears?: number;
+  /** Rótulo legível do período (ex.: '2023–2026' ou '2025'). */
+  periodLabel?: string;
   /** Orientações de bancada registradas em plenário (válido como atividade para Líderes). */
   orientacoesBancada2025?: number;
   /** Pilares obrigatórios que falharam na coleta mesmo após retentativas. */
@@ -1212,13 +1218,29 @@ export function computeUnifiedParliamentarianScores(
   input: UnifiedScoringInput
 ): UnifiedScoringResult {
   const missingSet = new Set<PillarKey>(input.missingMandatoryPillars ?? []);
-  const activeDays = Math.max(0, Math.min(365, Math.round(input.activeDays)));
+  const periodYears = Math.max(1, Math.round(input.periodYears ?? 1));
+  const isMultiYear = periodYears > 1;
+  const maxPeriodDays = periodYears * 365;
+  const maxPeriodMonths = periodYears * 12;
+  const periodTag = input.periodLabel ?? (isMultiYear ? '2023–2026' : '2025');
+  const activeDays = Math.max(
+    0,
+    Math.min(maxPeriodDays, Math.round(input.activeDays))
+  );
+  const effectiveMonths =
+    input.activeMonths !== undefined
+      ? Math.max(0, Math.min(maxPeriodMonths, input.activeMonths))
+      : isMultiYear
+        ? Math.min(maxPeriodMonths, activeDays / 30.4375)
+        : Math.min(12, activeDays / 30.4375);
   const isPresident = isHousePresident(input.institutionalRole);
   const isLicensed =
     Boolean(input.situacao) &&
     input.situacao!.trim().toLowerCase() !== 'exercício' &&
     input.situacao!.trim().toLowerCase() !== 'exercicio';
-  const shortMandate = activeDays < MIN_MANDATE_DAYS_COMPLETE;
+  const shortMandate =
+    activeDays < MIN_MANDATE_DAYS_COMPLETE ||
+    (input.activeMonths !== undefined && effectiveMonths < 3);
 
   let excludedFromRanking = false;
   let exclusionReason: ExclusionReason = null;
@@ -1241,7 +1263,9 @@ export function computeUnifiedParliamentarianScores(
     );
   } else if (shortMandate && !isPresident) {
     partialReasons.push(
-      `Menos de ${MIN_MANDATE_DAYS_COMPLETE} dias de exercício efetivo no período (${activeDays} dias ativos)`
+      isMultiYear
+        ? `Menos de 3 meses de exercício efetivo no período (${Math.round(effectiveMonths)} mês(es) ativo(s))`
+        : `Menos de ${MIN_MANDATE_DAYS_COMPLETE} dias de exercício efetivo no período (${activeDays} dias ativos)`
     );
   }
   if (missingSet.size > 0) {
@@ -1254,14 +1278,32 @@ export function computeUnifiedParliamentarianScores(
     !isPresident && (shortMandate || isLicensed || missingSet.size > 0);
   const partialPillars: PillarKey[] = Array.from(missingSet);
 
-  // Fator proporcional para parlamentares elegíveis com mandato parcial (90 a 330 dias)
-  const useProportional = !shortMandate && activeDays < 330;
-  const activeFraction = useProportional
-    ? Math.min(1, Math.max(MIN_MANDATE_DAYS_COMPLETE, activeDays) / 365)
+  // Normalização temporal justa:
+  // - Em modo anual (periodYears === 1): mantém activeFraction (90–330 dias) sobre 1 ano.
+  // - Em modo multi-ano (periodYears > 1): annualiza métricas acumuladas por activeYears = meses/12
+  //   (gastoAnual e medianaEstado já chegam anualizados em R$/ano).
+  const activeYears = isMultiYear
+    ? Math.max(effectiveMonths / 12, 0.25)
     : 1;
-  const activeMonths = useProportional
-    ? Math.min(12, Math.max(3, activeDays / 30.4375))
-    : 12;
+  const useProportional = isMultiYear
+    ? !shortMandate && effectiveMonths < maxPeriodMonths * 0.85
+    : !shortMandate && activeDays < 330;
+  const activeFraction = isMultiYear
+    ? 1
+    : useProportional
+      ? Math.min(1, Math.max(MIN_MANDATE_DAYS_COMPLETE, activeDays) / 365)
+      : 1;
+  const activeMonths = isMultiYear
+    ? Math.max(3, effectiveMonths)
+    : useProportional
+      ? Math.min(12, Math.max(3, activeDays / 30.4375))
+      : 12;
+  const activeMonthsRounded = Math.round(effectiveMonths);
+  const monthsNote = isMultiYear
+    ? `em ${activeMonthsRounded} ${activeMonthsRounded === 1 ? 'mês ativo' : 'meses ativos'} (${periodTag})`
+    : useProportional
+      ? `proporcional a ${activeDays} dias`
+      : '';
 
   const proportionalMedian = Math.max(
     1,
@@ -1287,9 +1329,11 @@ export function computeUnifiedParliamentarianScores(
   } else {
     gastosBreakdown.push({
       label: 'Nota base de eficiência',
-      detail: `Gasto anual de ${formatBrlInline(input.gastoAnual)} comparado à mediana ${
-        useProportional ? `proporcional (${activeDays} dias)` : 'estadual'
-      } de ${formatBrlInline(proportionalMedian)}.`,
+      detail: isMultiYear
+        ? `Gasto médio anual de ${formatBrlInline(input.gastoAnual)}/ano (${activeMonthsRounded} meses ativos em ${periodTag}) comparado à mediana estadual anualizada de ${formatBrlInline(proportionalMedian)}/ano.`
+        : `Gasto anual de ${formatBrlInline(input.gastoAnual)} comparado à mediana ${
+            useProportional ? `proporcional (${activeDays} dias)` : 'estadual'
+          } de ${formatBrlInline(proportionalMedian)}.`,
       impact: 10.0,
       status: 'neutral',
     });
@@ -1403,12 +1447,15 @@ export function computeUnifiedParliamentarianScores(
       const rawVotes = Math.max(0, input.votacoes2025 ?? 0);
       const rawAbst = Math.max(0, input.abstencoes2025 ?? 0);
       const leaderCredit = isLeader
-        ? Math.min(90, Math.round(orientacoes * 0.18))
+        ? Math.min(90 * activeYears, Math.round(orientacoes * 0.18))
         : 0;
       const effectiveEvents = Math.round(
-        (rawEvents + leaderCredit) / activeFraction
+        (rawEvents + leaderCredit) / (isMultiYear ? activeYears : activeFraction)
       );
-      const effectiveVotes = Math.round(rawVotes / activeFraction);
+      const effectiveVotes = Math.round(
+        rawVotes / (isMultiYear ? activeYears : activeFraction)
+      );
+      const effectiveAbst = isMultiYear ? rawAbst / activeYears : rawAbst;
       ausenciasReiteradas = Math.max(
         0,
         Math.round((180 - effectiveEvents) / 15)
@@ -1417,7 +1464,7 @@ export function computeUnifiedParliamentarianScores(
       const baseAtu = 1.6;
       const eventsPoints = round2(Math.min(effectiveEvents, 340) * 0.019, 0, 6.46);
       const votesPoints = round2(Math.min(1.2, effectiveVotes * 0.003), 0, 1.2);
-      const abstPen = round2(Math.min(1.2, rawAbst * 0.08), 0, 1.2);
+      const abstPen = round2(Math.min(1.2, effectiveAbst * 0.08), 0, 1.2);
       const absPen = round2(Math.min(2.2, ausenciasReiteradas * 0.25), 0, 2.2);
 
       atuacaoBreakdown.push({
@@ -1427,25 +1474,35 @@ export function computeUnifiedParliamentarianScores(
         status: 'neutral',
       });
       atuacaoBreakdown.push({
-        label: 'Presenças efetivas em eventos e sessões (2025)',
+        label: `Presenças efetivas em eventos e sessões (${periodTag})`,
         detail: `${rawEvents} eventos registrados${
           leaderCredit > 0
             ? ` + ${leaderCredit} eq. de liderança (${orientacoes} orientações de bancada em plenário)`
             : ''
-        }${useProportional ? ` — proporcional a ${activeDays} dias` : ''}.`,
+        }${
+          isMultiYear
+            ? ` · média de ${effectiveEvents}/ano ${monthsNote}`
+            : useProportional
+              ? ` — proporcional a ${activeDays} dias`
+              : ''
+        }.`,
         impact: eventsPoints,
         status: eventsPoints >= 3 ? 'positive' : 'neutral',
       });
       atuacaoBreakdown.push({
-        label: 'Participação em votações nominais (2025)',
-        detail: `${rawVotes} votos nominais registrados em plenário.`,
+        label: `Participação em votações nominais (${periodTag})`,
+        detail: isMultiYear
+          ? `${rawVotes} votos nominais registrados em plenário (média de ${effectiveVotes}/ano).`
+          : `${rawVotes} votos nominais registrados em plenário.`,
         impact: votesPoints,
         status: votesPoints > 0 ? 'positive' : 'neutral',
       });
       if (abstPen > 0) {
         atuacaoBreakdown.push({
           label: 'Desconto por abstenções em plenário',
-          detail: `${rawAbst} abstenção(ões) registrada(s) em 2025.`,
+          detail: isMultiYear
+            ? `${rawAbst} abstenção(ões) em ${periodTag} (média de ${effectiveAbst.toFixed(1).replace('.', ',')}/ano).`
+            : `${rawAbst} abstenção(ões) registrada(s) em ${periodTag}.`,
           impact: -abstPen,
           status: 'penalty',
         });
@@ -1480,7 +1537,9 @@ export function computeUnifiedParliamentarianScores(
       });
     } else {
       const rawProps = Math.max(0, input.proposicoes2025 ?? 0);
-      const normProps = (rawProps / activeMonths) * 12;
+      const normProps = isMultiYear
+        ? rawProps / activeYears
+        : (rawProps / activeMonths) * 12;
       const baseProd = 2.0;
       const prodPoints = round2(Math.min(Math.sqrt(normProps) * 0.34, 7.6), 0, 7.6);
 
@@ -1491,11 +1550,13 @@ export function computeUnifiedParliamentarianScores(
         status: 'neutral',
       });
       producaoBreakdown.push({
-        label: 'Proposições, autorias e fiscalização (2025)',
-        detail: `${rawProps} proposições/autorias registradas em 2025${
-          useProportional
-            ? ` (${(rawProps / activeMonths).toFixed(1)}/mês em ${activeDays} dias ativos)`
-            : ''
+        label: `Proposições, autorias e fiscalização (${periodTag})`,
+        detail: `${rawProps} proposições/autorias registradas em ${periodTag}${
+          isMultiYear
+            ? ` (média de ${normProps.toFixed(1).replace('.', ',')}/ano ${monthsNote})`
+            : useProportional
+              ? ` (${(rawProps / activeMonths).toFixed(1)}/mês em ${activeDays} dias ativos)`
+              : ''
         }, com curva de retornos decrescentes.`,
         impact: prodPoints,
         status: prodPoints >= 3 ? 'positive' : 'neutral',
@@ -1526,16 +1587,18 @@ export function computeUnifiedParliamentarianScores(
       const rawRel = Math.max(0, input.relatorias2025 ?? 0);
       const rawAbst = Math.max(0, input.abstencoes2025 ?? 0);
       const leaderRelEquiv = isLeader
-        ? Math.min(12, Math.round(orientacoes * 0.04))
+        ? Math.min(12 * activeYears, Math.round(orientacoes * 0.04))
         : 0;
-      const effVotes = Math.round(rawVotes / activeFraction);
-      const effRel = (rawRel + leaderRelEquiv) / activeFraction;
+      const denom = isMultiYear ? activeYears : activeFraction;
+      const effVotes = Math.round(rawVotes / denom);
+      const effRel = (rawRel + leaderRelEquiv) / denom;
+      const effAbst = isMultiYear ? rawAbst / activeYears : rawAbst;
       ausenciasReiteradas = Math.max(0, Math.round((95 - effVotes) / 8));
 
       const baseAtu = 1.6;
       const votesPts = round2(Math.min(effVotes, 110) * 0.022, 0, 2.42);
       const relPts = round2(Math.min(Math.sqrt(effRel) * 0.6, 3.6), 0, 3.6);
-      const abstPen = round2(Math.min(1.5, rawAbst * 0.35), 0, 1.5);
+      const abstPen = round2(Math.min(1.5, effAbst * 0.35), 0, 1.5);
       const absPen = round2(Math.min(2.0, ausenciasReiteradas * 0.25), 0, 2.0);
 
       atuacaoBreakdown.push({
@@ -1545,14 +1608,18 @@ export function computeUnifiedParliamentarianScores(
         status: 'neutral',
       });
       atuacaoBreakdown.push({
-        label: 'Votações nominais em plenário (2025)',
-        detail: `${rawVotes} votações nominais registradas no Senado.`,
+        label: `Votações nominais em plenário (${periodTag})`,
+        detail: isMultiYear
+          ? `${rawVotes} votações nominais em ${periodTag} (média de ${effVotes}/ano ${monthsNote}).`
+          : `${rawVotes} votações nominais registradas no Senado.`,
         impact: votesPts,
         status: votesPts >= 1.5 ? 'positive' : 'neutral',
       });
       atuacaoBreakdown.push({
-        label: 'Relatorias efetivas em comissões e plenário (2025)',
+        label: `Relatorias efetivas em comissões e plenário (${periodTag})`,
         detail: `${rawRel} relatorias conduzidas${
+          isMultiYear ? ` (média de ${effRel.toFixed(1).replace('.', ',')}/ano)` : ''
+        }${
           leaderRelEquiv > 0
             ? ` + crédito equivalente de liderança (${orientacoes} orientações)`
             : ''
@@ -1599,8 +1666,12 @@ export function computeUnifiedParliamentarianScores(
     } else {
       const rawRel = Math.max(0, input.relatorias2025 ?? 0);
       const rawAut = Math.max(0, input.autorias2025 ?? 0);
-      const normRel = (rawRel / activeMonths) * 12;
-      const normAut = (rawAut / activeMonths) * 12;
+      const normRel = isMultiYear
+        ? rawRel / activeYears
+        : (rawRel / activeMonths) * 12;
+      const normAut = isMultiYear
+        ? rawAut / activeYears
+        : (rawAut / activeMonths) * 12;
 
       const baseProd = 1.6;
       const relPts = round2(Math.min(Math.sqrt(normRel) * 0.58, 3.6), 0, 3.6);
@@ -1613,14 +1684,18 @@ export function computeUnifiedParliamentarianScores(
         status: 'neutral',
       });
       producaoBreakdown.push({
-        label: 'Relatorias legislativas (2025)',
-        detail: `${rawRel} relatorias registradas em 2025.`,
+        label: `Relatorias legislativas (${periodTag})`,
+        detail: isMultiYear
+          ? `${rawRel} relatorias registradas em ${periodTag} (média de ${normRel.toFixed(1).replace('.', ',')}/ano).`
+          : `${rawRel} relatorias registradas em ${periodTag}.`,
         impact: relPts,
         status: relPts >= 1.5 ? 'positive' : 'neutral',
       });
       producaoBreakdown.push({
-        label: 'Autorias e proposições (2025)',
-        detail: `${rawAut} matérias de autoria registradas em 2025.`,
+        label: `Autorias e proposições (${periodTag})`,
+        detail: isMultiYear
+          ? `${rawAut} matérias de autoria registradas em ${periodTag} (média de ${normAut.toFixed(1).replace('.', ',')}/ano).`
+          : `${rawAut} matérias de autoria registradas em ${periodTag}.`,
         impact: autPts,
         status: autPts >= 1.5 ? 'positive' : 'neutral',
       });
@@ -1647,9 +1722,12 @@ export function computeUnifiedParliamentarianScores(
   let transparenciaScore: number | null = null;
   const glosaTotal = Math.max(0, input.glosaTotal ?? 0);
   const glosaQtd = Math.max(0, input.glosaQtd ?? 0);
+  const spendBasisForGlosa = isMultiYear
+    ? input.gastoAnual * activeYears
+    : input.gastoAnual;
   const { glosaPct, penalty: glosaPenalty } = calculateGlosaPenalty(
     glosaTotal,
-    input.gastoAnual
+    spendBasisForGlosa
   );
   const emendasData =
     input.emendasCgu && input.emendasCgu.total > 0 ? input.emendasCgu : null;
@@ -1669,8 +1747,8 @@ export function computeUnifiedParliamentarianScores(
 
     if (input.casa === 'camara' && input.camaraGlosasAvailable) {
       trEvaluative.push({
-        label: 'Glosas administrativas na CEAP 2025 (% sobre o gasto)',
-        detail: `Total gasto: ${formatBrlInline(input.gastoAnual)} | Valor glosado: ${formatBrlInline(glosaTotal)} (${glosaQtd} ocorrência(s) = ${glosaPct.toFixed(2).replace('.', ',')}% do total). ${
+        label: `Glosas administrativas na CEAP ${periodTag} (% sobre o gasto)`,
+        detail: `Total gasto: ${formatBrlInline(Math.round(spendBasisForGlosa))} | Valor glosado: ${formatBrlInline(glosaTotal)} (${glosaQtd} ocorrência(s) = ${glosaPct.toFixed(2).replace('.', ',')}% do total). ${
           glosaPenalty === 0
             ? 'Dentro da faixa de tolerância para micro-glosas (≤ 0,5% do gasto) — sem desconto.'
             : 'Penalidade proporcional ao percentual glosado acima de 0,5%.'
@@ -1695,8 +1773,8 @@ export function computeUnifiedParliamentarianScores(
       trEvaluative.push({
         label:
           input.casa === 'senado'
-            ? 'Qualidade documental na CEAPS 2025 (CPF/CNPJ e comprovantes)'
-            : 'Qualidade documental na CEAP 2025 (CNPJ e NF-e publicada)',
+            ? `Qualidade documental na CEAPS ${periodTag} (CPF/CNPJ e comprovantes)`
+            : `Qualidade documental na CEAP ${periodTag} (CNPJ e NF-e publicada)`,
         detail:
           input.gastoAnual <= 0
             ? 'Sem despesas registradas na cota no período — neutro.'
@@ -1741,9 +1819,14 @@ export function computeUnifiedParliamentarianScores(
     if (emendasData && emendasEval) {
       const pixFmt = emendasData.pixPct.toFixed(1).replace('.', ',');
       const rastFmt = emendasEval.rastreaveisPct.toFixed(1).replace('.', ',');
+      const emendasTotalAvg = isMultiYear
+        ? Math.round(emendasData.total / activeYears)
+        : emendasData.total;
       trEvaluative.push({
-        label: 'Emendas Parlamentares 2025 (Portal da Transparência / CGU)',
-        detail: `Total empenhado/pago: ${formatBrlInline(emendasData.total)} | Transferência Especial (Emendas Pix): ${formatBrlInline(emendasData.pixValor)} (${pixFmt}%) · Finalidade definida/rastreáveis: ${rastFmt}%. ${
+        label: `Emendas Parlamentares ${periodTag} (Portal da Transparência / CGU)`,
+        detail: `Total empenhado/pago: ${formatBrlInline(emendasData.total)}${
+          isMultiYear ? ` (média ${formatBrlInline(emendasTotalAvg)}/ano)` : ''
+        } | Transferência Especial (Emendas Pix): ${formatBrlInline(emendasData.pixValor)} (${pixFmt}%) · Finalidade definida/rastreáveis: ${rastFmt}%. ${
           emendasData.pixPct > 50
             ? 'Desconto gradual por concentração acima de 50% em Emendas Pix (menor rastreabilidade final).'
             : emendasData.pixPct < 50
@@ -1757,9 +1840,8 @@ export function computeUnifiedParliamentarianScores(
       });
     } else {
       trEvaluative.push({
-        label: 'Emendas Parlamentares 2025 (Portal da Transparência / CGU)',
-        detail:
-          'Sem emendas individuais empenhadas em 2025 na base pública da CGU — neutro.',
+        label: `Emendas Parlamentares ${periodTag} (Portal da Transparência / CGU)`,
+        detail: `Sem emendas individuais empenhadas em ${periodTag} na base pública da CGU — neutro.`,
         impact: 0,
         status: 'neutral',
         sourceUrl: CGU_EMENDAS_SOURCE_URL,
@@ -1824,7 +1906,8 @@ export function computeUnifiedParliamentarianScores(
     const privEvaluative: PillarBreakdownItem[] = [];
 
     // a) Fretamento de aeronaves e embarcações (jatinhos / táxi aéreo): penalidade severa (-4,00 a -6,00)
-    const aeroVal = Math.max(0, input.aeronavesEmbarcacoesValor ?? 0);
+    const rawAeroVal = Math.max(0, input.aeronavesEmbarcacoesValor ?? 0);
+    const aeroVal = isMultiYear ? rawAeroVal / activeYears : rawAeroVal;
     if (aeroVal > 0) {
       const aeroPen = round2(
         Math.min(6.0, 4.0 + (aeroVal / 60000) * 2.0),
@@ -1833,22 +1916,24 @@ export function computeUnifiedParliamentarianScores(
       );
       privEvaluative.push({
         label: 'Fretamento de aeronaves e embarcações (táxi aéreo)',
-        detail: `${formatBrlInline(aeroVal)} pagos pela cota parlamentar em fretamento aéreo/náutico. Penalidade severa proporcional ao uso/valor.`,
+        detail: isMultiYear
+          ? `${formatBrlInline(Math.round(rawAeroVal))} acumulados em ${periodTag} (média ${formatBrlInline(Math.round(aeroVal))}/ano) pagos pela cota parlamentar em fretamento aéreo/náutico. Penalidade severa proporcional ao uso/valor.`
+          : `${formatBrlInline(aeroVal)} pagos pela cota parlamentar em fretamento aéreo/náutico. Penalidade severa proporcional ao uso/valor.`,
         impact: -aeroPen,
         status: 'penalty',
       });
     } else {
       privEvaluative.push({
         label: 'Fretamento de aeronaves e embarcações (táxi aéreo)',
-        detail:
-          'Nenhum gasto com fretamento de aeronaves ou embarcações registrado na cota em 2025.',
+        detail: `Nenhum gasto com fretamento de aeronaves ou embarcações registrado na cota em ${periodTag}.`,
         impact: 0,
         status: 'positive',
       });
     }
 
     // b) Locação de veículos de alto valor / concentração excessiva sobre a cota: até -2,50
-    const locVal = Math.max(0, input.locacaoVeiculosValor ?? 0);
+    const rawLocVal = Math.max(0, input.locacaoVeiculosValor ?? 0);
+    const locVal = isMultiYear ? rawLocVal / activeYears : rawLocVal;
     const locPct = input.gastoAnual > 0 ? (locVal / input.gastoAnual) * 100 : 0;
     const locRefCeiling = Math.max(1, Math.round(120000 * activeFraction));
     if (locPct > 25 || locVal > locRefCeiling) {
@@ -1865,17 +1950,19 @@ export function computeUnifiedParliamentarianScores(
       );
       privEvaluative.push({
         label: 'Locação de veículos acima do teto de anomalia',
-        detail: `${formatBrlInline(locVal)} (${locPct.toFixed(1).replace('.', ',')}% da cota anual) — acima do limite de referência (25% da cota ou ${formatBrlInline(locRefCeiling)}/ano).`,
+        detail: `${formatBrlInline(Math.round(locVal))}/ano (${locPct.toFixed(1).replace('.', ',')}% da cota anual${
+          isMultiYear ? `; ${formatBrlInline(Math.round(rawLocVal))} em ${periodTag}` : ''
+        }) — acima do limite de referência (25% da cota ou ${formatBrlInline(locRefCeiling)}/ano).`,
         impact: -locPen,
         status: 'penalty',
       });
     } else {
       privEvaluative.push({
-        label: 'Locação de veículos (Cota 2025)',
+        label: `Locação de veículos (Cota ${periodTag})`,
         detail:
           locVal > 0
-            ? `${formatBrlInline(locVal)} (${locPct.toFixed(1).replace('.', ',')}% da cota) — dentro da faixa regular (≤ 25% e ≤ ${formatBrlInline(locRefCeiling)}/ano).`
-            : 'Nenhum gasto registrado com locação de veículos na cota em 2025.',
+            ? `${formatBrlInline(Math.round(locVal))}/ano (${locPct.toFixed(1).replace('.', ',')}% da cota) — dentro da faixa regular (≤ 25% e ≤ ${formatBrlInline(locRefCeiling)}/ano).`
+            : `Nenhum gasto registrado com locação de veículos na cota em ${periodTag}.`,
         impact: 0,
         status: locVal === 0 ? 'positive' : 'neutral',
       });
