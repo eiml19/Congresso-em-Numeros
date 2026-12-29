@@ -480,4 +480,64 @@ test('Processos em andamento são apenas informativos e têm impacto estritament
     'PR'
   );
   assert.equal(integrityRicardo, undefined);
+
+  // Casos STF verificados de parlamentares ativos (57.ª Legislatura)
+  const activeJudicialCases: Array<{
+    casa: 'camara' | 'senado';
+    officialId: number;
+    nomeCivil?: string;
+    nome: string;
+    uf: string;
+    expectedCase: string;
+  }> = [
+    {
+      casa: 'senado',
+      officialId: 6331,
+      nomeCivil: 'SERGIO FERNANDO MORO',
+      nome: 'Sergio Moro',
+      uf: 'PR',
+      expectedCase: 'AP 2842',
+    },
+    {
+      casa: 'camara',
+      officialId: 220526,
+      nome: 'Gilvan da Federal',
+      uf: 'ES',
+      expectedCase: 'Inq 4999',
+    },
+    {
+      casa: 'camara',
+      officialId: 220568,
+      nome: 'Gustavo Gayer',
+      uf: 'GO',
+      expectedCase: 'Pet 11567',
+    },
+    {
+      casa: 'camara',
+      officialId: 204515,
+      nome: 'André Janones',
+      uf: 'MG',
+      expectedCase: 'Pet 11204',
+    },
+  ];
+
+  for (const c of activeJudicialCases) {
+    const procs = findOngoingProceedings(
+      c.casa,
+      c.officialId,
+      c.nomeCivil,
+      c.nome,
+      c.uf
+    );
+    assert.ok(procs.length >= 1, `${c.nome} deveria ter processo judicial`);
+    assert.ok(
+      procs.some((p) => p.caseNumber.includes(c.expectedCase)),
+      `${c.nome} deveria conter ${c.expectedCase}`
+    );
+    assert.equal(
+      findIntegrityRecord(c.casa, c.officialId, c.nomeCivil, c.nome, c.uf),
+      undefined,
+      `${c.nome} não deve ter condenação em integrityRecords`
+    );
+  }
 });

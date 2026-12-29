@@ -55,6 +55,67 @@ export const ALL_ONGOING_PROCEEDINGS: OngoingProceedingRecord[] = [
       verifiedAt: '2026-12-28',
     },
   },
+  {
+    casa: 'senado',
+    officialId: 6331,
+    nomeReferencia: 'Sergio Moro',
+    nomeCivil: 'SERGIO FERNANDO MORO',
+    uf: 'PR',
+    proceeding: {
+      title:
+        'Ação penal por calúnia contra o ministro Gilmar Mendes (denúncia recebida)',
+      courtOrBody: '1.ª Turma do Supremo Tribunal Federal (STF)',
+      caseNumber: 'AP 2842',
+      status: 'Réu — ação penal em trâmite no STF (sem condenação)',
+      sourceUrl: 'https://portal.stf.jus.br/processos/listarProcessos.asp?classe=AP&numeroProcesso=2842',
+      verifiedAt: '2026-12-29',
+    },
+  },
+  {
+    casa: 'camara',
+    officialId: 220526,
+    nomeReferencia: 'Gilvan da Federal',
+    uf: 'ES',
+    proceeding: {
+      title:
+        'Ação penal por injúria (denúncia recebida pela 1.ª Turma do STF em agosto de 2026)',
+      courtOrBody: '1.ª Turma do Supremo Tribunal Federal (STF)',
+      caseNumber: 'Inq 4999 / Ação Penal STF',
+      status: 'Réu — ação penal em trâmite no STF (sem condenação)',
+      sourceUrl: 'https://portal.stf.jus.br/processos/listarProcessos.asp?classe=Inq&numeroProcesso=4999',
+      verifiedAt: '2026-12-29',
+    },
+  },
+  {
+    casa: 'camara',
+    officialId: 220568,
+    nomeReferencia: 'Gustavo Gayer',
+    uf: 'GO',
+    proceeding: {
+      title:
+        'Ação penal por crimes contra a honra (denúncia/queixa-crime recebida pela 1.ª Turma do STF)',
+      courtOrBody: '1.ª Turma do Supremo Tribunal Federal (STF)',
+      caseNumber: 'Pet 11567 / Ação Penal STF',
+      status: 'Réu — ação penal em trâmite no STF (sem condenação)',
+      sourceUrl: 'https://portal.stf.jus.br/processos/listarProcessos.asp?classe=Pet&numeroProcesso=11567',
+      verifiedAt: '2026-12-29',
+    },
+  },
+  {
+    casa: 'camara',
+    officialId: 204515,
+    nomeReferencia: 'André Janones',
+    uf: 'MG',
+    proceeding: {
+      title:
+        'Ação penal privada por injúria (queixa-crime recebida pelo Plenário do STF em junho de 2024)',
+      courtOrBody: 'Plenário do Supremo Tribunal Federal (STF)',
+      caseNumber: 'Pet 11204 / Ação Penal STF',
+      status: 'Réu — ação penal em trâmite no STF (sem condenação)',
+      sourceUrl: 'https://portal.stf.jus.br/processos/listarProcessos.asp?classe=Pet&numeroProcesso=11204',
+      verifiedAt: '2026-12-29',
+    },
+  },
 ];
 
 export function findOngoingProceedings(

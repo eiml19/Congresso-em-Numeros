@@ -91,6 +91,18 @@ export const OFFICIAL_API_ENDPOINTS: ApiEndpointDoc[] = [
     endpoint: `${SENADO_CEAPS_API_BASE}/{2023..2026}`,
     usoNaFormula: 'Pilar Eficiência de Gastos (25%) e mediana real anualizada por UF',
   },
+  {
+    casa: 'Câmara dos Deputados',
+    recurso: 'Conselho de Ética — Representações (REP)',
+    endpoint: `${CAMARA_BASE_DOC()}/proposicoes?siglaTipo=REP&dataApresentacaoInicio=2023-02-01`,
+    usoNaFormula: 'Informativo: processos em andamento (impacto 0,00 na Nota Objetiva)',
+  },
+  {
+    casa: 'Senado Federal',
+    recurso: 'Conselho de Ética — Denúncias e Representações (DEN/REP)',
+    endpoint: `${SENADO_API_BASE}/processo?tramitando=S&sigla=DEN | sigla=REP`,
+    usoNaFormula: 'Informativo: processos em andamento (impacto 0,00; exclui PCE preliminar)',
+  },
 ];
 
 function CAMARA_BASE_DOC() {

@@ -368,8 +368,20 @@ export function MethodologyView() {
               <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
                 representações formalmente admitidas no Conselho de Ética
               </strong>{' '}
-              — excluindo inquéritos iniciais, boletins de ocorrência ou
-              acusações sem recebimento formal.
+              — excluindo inquéritos iniciais, petições preliminares não
+              admitidas (<code className="font-mono">PCE</code> no Senado),
+              boletins de ocorrência ou acusações sem recebimento formal.
+            </p>
+            <p className="mt-2">
+              As representações e denúncias do Conselho de Ética são
+              sincronizadas automaticamente pelas APIs oficiais da Câmara (
+              <code className="font-mono">REP</code>, excluindo arquivadas e
+              finalizadas) e do Senado (
+              <code className="font-mono">DEN</code>/<code className="font-mono">REP</code>{' '}
+              em tramitação). Já as ações penais judiciais vêm de registro
+              público verificável mantido no repositório, pois a API pública do
+              DataJud/CNJ anonimiza nomes de partes por força da LGPD e o portal
+              do STF não disponibiliza API aberta por nome de réu.
             </p>
           </div>
         </div>
