@@ -105,6 +105,18 @@ export function Footer() {
               Ranking dos Estados
             </Link>
             <Link
+              href="/votacoes"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Votações
+            </Link>
+            <Link
+              href="/gastos"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Painel Financeiro
+            </Link>
+            <Link
               href="/comparar"
               className="hover:text-[#1B2430] dark:hover:text-white"
             >
@@ -115,6 +127,12 @@ export function Footer() {
               className="hover:text-[#1B2430] dark:hover:text-white"
             >
               Metodologia Aberta
+            </Link>
+            <Link
+              href="/governanca"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Governança
             </Link>
             <a
               href={TWELVE_AXES_URL}

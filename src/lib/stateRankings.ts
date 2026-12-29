@@ -68,6 +68,9 @@ export interface StateRankingRow {
   prataCount: number;
   bronzeCount: number;
   condenadosCount: number;
+  gastoMedioAnual: number;
+  atuacaoMedia: number;
+  selosPct: number;
   melhorParlamentar: {
     id: string;
     nome: string;
@@ -88,13 +91,15 @@ export function buildStateRankings(
   parliamentarians: Parliamentarian[],
   casa: HouseType | 'todas' = 'todas',
   regiao: BrazilRegion | 'todas' = 'todas',
-  ignoreConvictions = false
+  ignoreConvictions = false,
+  partido = 'TODOS'
 ): StateRankingRow[] {
   const activePool = parliamentarians.filter(isCurrentLegislatureMember);
-  const scoped =
-    casa === 'todas'
-      ? activePool
-      : activePool.filter((p) => p.casa === casa);
+  const scoped = activePool.filter((p) => {
+    if (casa !== 'todas' && p.casa !== casa) return false;
+    if (partido !== 'TODOS' && p.partido !== partido) return false;
+    return true;
+  });
 
   const byUf = new Map<string, Parliamentarian[]>();
   for (const p of scoped) {
@@ -146,6 +151,34 @@ export function buildStateRankings(
         }
       }
 
+      const spendingValues = members
+        .map((p) => p.pillarDetails.eficienciaGastos.gastoAnual)
+        .filter((v) => v > 0);
+      const gastoMedioAnual =
+        spendingValues.length > 0
+          ? Math.round(
+              spendingValues.reduce((acc, v) => acc + v, 0) /
+                spendingValues.length
+            )
+          : 0;
+      const atuacaoValues = eligible
+        .map((p) => p.pillars.atuacao)
+        .filter((v): v is number => v !== null);
+      const atuacaoMedia =
+        atuacaoValues.length > 0
+          ? Math.round(
+              (atuacaoValues.reduce((acc, v) => acc + v, 0) /
+                atuacaoValues.length) *
+                100
+            ) / 100
+          : 0;
+      const selosPct =
+        eligible.length > 0
+          ? Math.round(
+              ((ouroCount + prataCount + bronzeCount) / eligible.length) * 1000
+            ) / 10
+          : 0;
+
       return {
         uf,
         nome: meta.nome,
@@ -162,6 +195,9 @@ export function buildStateRankings(
         prataCount,
         bronzeCount,
         condenadosCount,
+        gastoMedioAnual,
+        atuacaoMedia,
+        selosPct,
         melhorParlamentar: best,
       };
     })

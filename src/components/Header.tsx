@@ -80,6 +80,16 @@ export function Header() {
       isActive: pathname.startsWith('/estados'),
     },
     {
+      href: '/votacoes',
+      label: 'Votações',
+      isActive: pathname.startsWith('/votacoes'),
+    },
+    {
+      href: '/gastos',
+      label: 'Gastos',
+      isActive: pathname.startsWith('/gastos'),
+    },
+    {
       href: '/comparar',
       label:
         compareIds.length > 0 ? `Comparar (${compareIds.length})` : 'Comparar',
@@ -198,6 +208,30 @@ export function Header() {
               </div>
             )}
           </div>
+
+          <Link
+            href="/votacoes"
+            aria-current={pathname.startsWith('/votacoes') ? 'page' : undefined}
+            className={`inline-flex h-full items-center border-b-2 text-sm transition-colors ${
+              pathname.startsWith('/votacoes')
+                ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
+                : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
+            }`}
+          >
+            Votações
+          </Link>
+
+          <Link
+            href="/gastos"
+            aria-current={pathname.startsWith('/gastos') ? 'page' : undefined}
+            className={`inline-flex h-full items-center border-b-2 text-sm transition-colors ${
+              pathname.startsWith('/gastos')
+                ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
+                : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
+            }`}
+          >
+            Gastos
+          </Link>
 
           <Link
             href="/comparar"

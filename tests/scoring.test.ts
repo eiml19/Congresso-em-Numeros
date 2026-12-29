@@ -36,6 +36,13 @@ import {
   getPillarSourceLink,
 } from '../src/lib/officialLinks';
 import { filterParliamentarians } from '../src/services/parliamentApi';
+import {
+  buildBillOfficialUrls,
+  buildBillRollCallSummaries,
+} from '../src/lib/votesAnalytics';
+import { buildSpendingOverview } from '../src/lib/spendingAnalytics';
+import { validateSnapshotPayload } from '../src/lib/snapshotValidator';
+import { buildStateRankings } from '../src/lib/stateRankings';
 import { stripCguLdoSuffix } from '../src/lib/normalizeName';
 import {
   buildReportIssueUrl,
@@ -841,4 +848,226 @@ test('Histórico metodológico e exportação JSON incluem versão v2.0 e dicion
     minPillarScore: 7,
   });
   assert.equal(filteredOut.length, 0);
+});
+
+test('votesAnalytics consolida placar real, tendências de bancada e URLs oficiais', () => {
+  const bill = KEY_BILLS.find((b) => b.camaraVotacaoId && b.senadoVotacaoCodigo)!;
+  const urls = buildBillOfficialUrls(bill);
+  assert.ok(urls.camaraUrl?.includes(bill.camaraVotacaoId!));
+  assert.ok(urls.senadoUrl?.includes(String(bill.senadoVotacaoCodigo!)));
+
+  const mockMembers = [
+    {
+      id: 'd1',
+      nome: 'Ana',
+      casa: 'camara',
+      partido: 'AAA',
+      uf: 'SP',
+      votes: [{ billId: bill.id, voto: 'SIM' }],
+    },
+    {
+      id: 'd2',
+      nome: 'Bruno',
+      casa: 'camara',
+      partido: 'AAA',
+      uf: 'RJ',
+      votes: [{ billId: bill.id, voto: 'SIM' }],
+    },
+    {
+      id: 's1',
+      nome: 'Carla',
+      casa: 'senado',
+      partido: 'BBB',
+      uf: 'MG',
+      votes: [{ billId: bill.id, voto: 'OBSTRUCAO' }],
+    },
+    {
+      id: 'tse2026-new',
+      nome: 'Novo 2027',
+      casa: 'camara',
+      partido: 'AAA',
+      uf: 'SP',
+      votes: [{ billId: bill.id, voto: 'NAO' }],
+    },
+  ] as unknown as Parameters<typeof buildBillRollCallSummaries>[1];
+
+  const [summary] = buildBillRollCallSummaries([bill], mockMembers);
+  assert.equal(summary.tally.sim, 2);
+  assert.equal(summary.tally.nao, 0);
+  assert.equal(summary.tally.obstrucao, 1);
+  assert.equal(summary.tally.totalRegistrados, 3);
+  const partyA = summary.partyTrends.find((t) => t.partido === 'AAA');
+  assert.equal(partyA?.tendencia, 'SIM');
+  const partyB = summary.partyTrends.find((t) => t.partido === 'BBB');
+  assert.equal(partyB?.tendencia, 'SEM_POSICAO');
+});
+
+test('spendingAnalytics agrega totais, rubricas e aciona sinais estatísticos objetivos', () => {
+  const mockMembers = [
+    {
+      id: 'p1',
+      nome: 'Deputado Outlier',
+      casa: 'camara',
+      partido: 'XXX',
+      uf: 'SP',
+      yearlyHistory: [
+        { year: 2024, gasto: 500000, mesesAtivos: 12, emExercicio: true, presencaPct: 80, participacoes: 100 },
+        { year: 2025, gasto: 600000, mesesAtivos: 12, emExercicio: true, presencaPct: 80, participacoes: 100 },
+      ],
+      pillarDetails: {
+        eficienciaGastos: {
+          gastoAnual: 550000,
+          gastoTotalMandato: 1100000,
+          medianaEstado: 400000,
+          percentualAltoRisco: 40,
+          categorias: [
+            { categoria: 'Divulgação', valor: 440000, altoRisco: true },
+            { categoria: 'Passagens', valor: 660000, altoRisco: false },
+          ],
+        },
+        transparencia: {
+          conformidadeAdministrativa: {
+            glosasValor: 15000,
+            glosasPct: 2.7,
+            glosasDisponivel: true,
+            topSupplierName: 'Fornecedor Alpha LTDA',
+            topSupplierPct: 45,
+            emendasTotal: 1000000,
+            emendasPixValor: 250000,
+          },
+        },
+      },
+    },
+    {
+      id: 'p2',
+      nome: 'Senadora Normal',
+      casa: 'senado',
+      partido: 'YYY',
+      uf: 'RJ',
+      yearlyHistory: [
+        { year: 2025, gasto: 300000, mesesAtivos: 12, emExercicio: true, presencaPct: 90, participacoes: 90 },
+      ],
+      pillarDetails: {
+        eficienciaGastos: {
+          gastoAnual: 300000,
+          gastoTotalMandato: 300000,
+          medianaEstado: 380000,
+          percentualAltoRisco: 10,
+          categorias: [{ categoria: 'Passagens', valor: 300000, altoRisco: false }],
+        },
+        transparencia: {
+          conformidadeAdministrativa: {
+            glosasValor: 0,
+            glosasPct: 0,
+            glosasDisponivel: false,
+            emendasTotal: 0,
+            emendasPixValor: 0,
+          },
+        },
+      },
+    },
+  ] as unknown as Parameters<typeof buildSpendingOverview>[0];
+
+  const ov = buildSpendingOverview(mockMembers);
+  assert.equal(ov.totalParlamentares, 2);
+  assert.equal(ov.totalGastoMandato, 1400000);
+  assert.equal(ov.emendasPixPct, 25);
+  assert.equal(ov.yearlyEvolution.length, 2);
+  assert.equal(ov.topCategories[0].categoria, 'Passagens');
+  assert.equal(ov.statisticalSignals.length, 1);
+  assert.equal(ov.statisticalSignals[0].id, 'p1');
+  assert.equal(ov.statisticalSignals[0].reasons.length, 4);
+});
+
+test('validateSnapshotPayload detecta duplicados, notas inválidas, vazamento v2.0 e staleness', () => {
+  const makeItem = (i: number, casa: 'camara' | 'senado') => ({
+    id: `${casa}-${i}`,
+    nome: `Nome ${i}`,
+    casa,
+    partido: 'AAA',
+    uf: 'SP',
+    objectiveScore: 6.5,
+    baseObjectiveScore: 6.5,
+    pillars: {
+      atuacao: 6.5,
+      producao: 6.5,
+      eficienciaGastos: 6.5,
+      transparencia: 6.5,
+      privilegios: 6.5,
+    },
+  });
+
+  const validItems = [
+    ...Array.from({ length: 505 }, (_, i) => makeItem(i, 'camara')),
+    ...Array.from({ length: 78 }, (_, i) => makeItem(i, 'senado')),
+  ] as unknown as NonNullable<Parameters<typeof validateSnapshotPayload>[0]['items']>;
+
+  const okRes = validateSnapshotPayload(
+    {
+      updatedAt: '2026-12-28T00:00:00Z',
+      items: validItems,
+      meta: { camaraCount: 505, senadoCount: 78 } as never,
+    },
+    { maxAgeDays: 14, now: new Date('2026-12-29T00:00:00Z') }
+  );
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.errors.length, 0);
+  assert.equal(okRes.warnings.length, 0);
+
+  // Duplicado + vazamento de multiplicador + snapshot velho
+  const badItems = [...validItems];
+  badItems[0] = { ...badItems[0], baseObjectiveScore: 8.0 };
+  badItems.push({ ...badItems[1] });
+  const badRes = validateSnapshotPayload(
+    {
+      updatedAt: '2026-11-01T00:00:00Z',
+      items: badItems,
+    },
+    { maxAgeDays: 14, now: new Date('2026-12-29T00:00:00Z') }
+  );
+  assert.equal(badRes.ok, false);
+  assert.ok(badRes.errors.some((e) => e.includes('duplicados')));
+  assert.ok(badRes.errors.some((e) => e.includes('Metodologia v2.0')));
+  assert.ok(badRes.warnings.some((w) => w.includes('desatualizado')));
+});
+
+test('buildStateRankings suporta filtro por partido e expõe gasto médio, atuação e % de selos', () => {
+  const mockMembers = [
+    {
+      id: 'm1',
+      nome: 'Parlamentar SP 1',
+      casa: 'camara',
+      partido: 'ABC',
+      uf: 'SP',
+      objectiveScore: 8.2,
+      baseObjectiveScore: 8.2,
+      integrityFactor: 1.0,
+      excludedFromRanking: false,
+      pillars: { atuacao: 8.5, producao: 8, eficienciaGastos: 8, transparencia: 8, privilegios: 10 },
+      pillarDetails: { eficienciaGastos: { gastoAnual: 350000 } },
+    },
+    {
+      id: 'm2',
+      nome: 'Parlamentar SP 2',
+      casa: 'camara',
+      partido: 'XYZ',
+      uf: 'SP',
+      objectiveScore: 6.0,
+      baseObjectiveScore: 6.0,
+      integrityFactor: 1.0,
+      excludedFromRanking: false,
+      pillars: { atuacao: 6.0, producao: 6, eficienciaGastos: 6, transparencia: 6, privilegios: 10 },
+      pillarDetails: { eficienciaGastos: { gastoAnual: 450000 } },
+    },
+  ] as unknown as Parameters<typeof buildStateRankings>[0];
+
+  const allSp = buildStateRankings(mockMembers, 'todas', 'todas', false, 'TODOS');
+  assert.equal(allSp[0].gastoMedioAnual, 400000);
+  assert.equal(allSp[0].atuacaoMedia, 7.25);
+  assert.equal(allSp[0].selosPct, 50);
+
+  const onlyAbc = buildStateRankings(mockMembers, 'todas', 'todas', false, 'ABC');
+  assert.equal(onlyAbc.length, 1);
+  assert.equal(onlyAbc[0].elegiveis, 1);
+  assert.equal(onlyAbc[0].selosPct, 100);
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Link, useTransitionRouter } from 'next-view-transitions';
 import {
@@ -52,6 +52,10 @@ import {
   downloadParliamentariansCsv,
   downloadParliamentariansJson,
 } from '@/lib/exportData';
+import {
+  consumeRankingStateIfRestoring,
+  saveRankingState,
+} from '@/lib/rankingState';
 import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
 import { LegislatureSelector } from '@/components/LegislatureSelector';
 import { IdeologyEnginePanel } from '@/components/IdeologyEnginePanel';
@@ -114,6 +118,48 @@ export function RankingDashboard() {
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('objective-desc');
   const [page, setPage] = useState(1);
+  const pendingScrollYRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const paramUf = (searchParams.get('uf') ?? '').toUpperCase().trim();
+    if (VALID_UFS.has(paramUf)) return;
+    const saved = consumeRankingStateIfRestoring();
+    if (!saved) return;
+    setSearch(saved.search ?? '');
+    setCasa(saved.casa ?? 'todas');
+    setUf(saved.uf ?? 'TODOS');
+    setPartido(saved.partido ?? 'TODOS');
+    setSexo(saved.sexo ?? 'todos');
+    setEspectro(saved.espectro ?? 'todos');
+    setIntegridade(saved.integridade ?? 'todos');
+    setMinPillar(saved.minPillar ?? 'todos');
+    setShowExcluded(Boolean(saved.showExcluded));
+    setShowMoreFilters(Boolean(saved.showMoreFilters));
+    setSortBy(saved.sortBy ?? 'objective-desc');
+    setPage(saved.page ?? 1);
+    if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
+      pendingScrollYRef.current = saved.scrollY;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const persistRankingPosition = () => {
+    saveRankingState({
+      search,
+      casa,
+      uf,
+      partido,
+      sexo,
+      espectro,
+      integridade,
+      minPillar,
+      showExcluded,
+      showMoreFilters,
+      sortBy,
+      page,
+      scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
+    });
+  };
 
   const secondaryFilterCount =
     (sexo !== 'todos' ? 1 : 0) +
@@ -285,6 +331,17 @@ export function RankingDashboard() {
     () => rows.slice(pageStart, pageStart + PAGE_SIZE),
     [rows, pageStart]
   );
+
+  useEffect(() => {
+    if (catalogLoading || pageRows.length === 0) return;
+    const targetY = pendingScrollYRef.current;
+    if (targetY === null) return;
+    pendingScrollYRef.current = null;
+    const raf = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetY, behavior: 'instant' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [catalogLoading, pageRows]);
 
   const hasActiveFilters =
     search.trim() !== '' ||
@@ -768,6 +825,42 @@ export function RankingDashboard() {
         </div>
       ) : (
         <>
+          {/* Top Pagination */}
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#57606A] dark:text-[#94A3B8]">
+              <span>
+                Página{' '}
+                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                  {safePage}
+                </strong>{' '}
+                de{' '}
+                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                  {totalPages}
+                </strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#1B2430] hover:bg-[#E8EDF2] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Anterior</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#1B2430] hover:bg-[#E8EDF2] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+                >
+                  <span>Próxima</span>
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Desktop Editorial Table */}
           <div className="hidden rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] shadow-xs md:block dark:border-[#273649] dark:bg-[#151F2B]">
             <table className="w-full border-collapse text-left">
@@ -805,7 +898,10 @@ export function RankingDashboard() {
                   return (
                     <tr
                       key={p.id}
-                      onClick={() => router.push(`/parlamentar/${p.id}`)}
+                      onClick={() => {
+                        persistRankingPosition();
+                        router.push(`/parlamentar/${p.id}`);
+                      }}
                       className="group cursor-pointer transition-colors even:bg-[#F7F4EC] hover:bg-[#F2EDE2] dark:even:bg-[#182330]/50 dark:hover:bg-[#1D2A3A]"
                     >
                       <td className="py-3 pr-2 pl-4 text-right font-mono text-xs text-[#57606A] tabular-nums dark:text-[#94A3B8]">
@@ -822,7 +918,10 @@ export function RankingDashboard() {
                             <div className="flex flex-wrap items-center gap-2">
                               <Link
                                 href={`/parlamentar/${p.id}`}
-                                onClick={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  persistRankingPosition();
+                                }}
                                 className="truncate text-sm font-semibold text-[#1B2430] group-hover:underline dark:text-[#E8EDF2]"
                               >
                                 {p.nome}
@@ -1023,7 +1122,10 @@ export function RankingDashboard() {
               return (
                 <article
                   key={p.id}
-                  onClick={() => router.push(`/parlamentar/${p.id}`)}
+                  onClick={() => {
+                    persistRankingPosition();
+                    router.push(`/parlamentar/${p.id}`);
+                  }}
                   className="cursor-pointer px-4 py-3.5"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -1040,7 +1142,10 @@ export function RankingDashboard() {
                           </span>
                           <Link
                             href={`/parlamentar/${p.id}`}
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              persistRankingPosition();
+                            }}
                             className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]"
                           >
                             {p.nome}

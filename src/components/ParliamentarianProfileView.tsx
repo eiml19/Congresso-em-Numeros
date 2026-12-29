@@ -12,14 +12,17 @@ import {
   ChevronUp,
   ExternalLink,
   MinusCircle,
+  Printer,
   XCircle,
 } from 'lucide-react';
+import { METHODOLOGY_VERSION } from '@/data/methodologyChangelog';
 import { formatPeriodYearsShort } from '@/lib/legislature';
 import {
   buildOfficialParliamentarianLinks,
   getPillarSourceLink,
 } from '@/lib/officialLinks';
 import { buildReportIssueUrl } from '@/lib/siteConfig';
+import { markRankingRestore } from '@/lib/rankingState';
 import { MAX_COMPARE, useAppContext } from '@/context/AppContext';
 
 const ProfileRadarChart = dynamic(
@@ -281,24 +284,82 @@ export function ParliamentarianProfileView({
         p.pillarStatuses?.[meta.key] === 'unavailable' ||
         score === null ||
         (isPresident && (meta.key === 'atuacao' || meta.key === 'producao'));
-      return { meta, score, unavailable };
-    }).filter((item): item is { meta: (typeof PILLAR_METADATA)[number]; score: number; unavailable: false } => !item.unavailable && item.score !== null);
+      const weight = effectiveWeights[meta.key] ?? meta.weight;
+      const contribution = score !== null ? score * weight : 0;
+      return { meta, score, weight, contribution, unavailable };
+    }).filter(
+      (
+        item
+      ): item is {
+        meta: (typeof PILLAR_METADATA)[number];
+        score: number;
+        weight: number;
+        contribution: number;
+        unavailable: false;
+      } => !item.unavailable && item.score !== null
+    );
 
-    const sorted = [...activePillars].sort((a, b) => b.score - a.score);
-    const strongest = sorted[0] ?? null;
-    const weakest = sorted.length > 1 ? sorted[sorted.length - 1] : null;
+    const byContribution = [...activePillars].sort(
+      (a, b) => b.contribution - a.contribution || b.score - a.score
+    );
+    const byRawScore = [...activePillars].sort(
+      (a, b) => a.score - b.score || a.contribution - b.contribution
+    );
+    const strongest = byContribution[0] ?? null;
+    const weakest = byRawScore.length > 1 ? byRawScore[0] : null;
 
-    const spendingPhrase =
-      p.pillarDetails.eficienciaGastos.gastoAnual <= 0
-        ? 'Sem despesa registrada na cota parlamentar no período.'
-        : spendingDiffPct <= 0
-          ? `Gastou ${Math.abs(spendingDiffPct).toFixed(1).replace('.', ',')}% abaixo da mediana de ${p.uf} (${formatCurrency(p.pillarDetails.eficienciaGastos.gastoAnual)}).`
-          : `Gastou ${spendingDiffPct.toFixed(1).replace('.', ',')}% acima da mediana de ${p.uf} (${formatCurrency(p.pillarDetails.eficienciaGastos.gastoAnual)}).`;
+    const isIncomingWithoutMandate =
+      p.mandateStatus2027 === 'NOVO_MANDATO' && (p.activeDays ?? 0) === 0;
 
-    return { strongest, weakest, spendingPhrase };
-  }, [p, isPresident, spendingDiffPct]);
+    // Presença média real dos anos em exercício (yearlyHistory)
+    const activeYearsWithPresence = (p.yearlyHistory ?? []).filter(
+      (yh) => yh.emExercicio && yh.presencaPct !== null
+    );
+    let presencePct: number | null = null;
+    if (activeYearsWithPresence.length > 0) {
+      const totalMonths = activeYearsWithPresence.reduce(
+        (acc, yh) => acc + Math.max(1, yh.mesesAtivos),
+        0
+      );
+      const weighted = activeYearsWithPresence.reduce(
+        (acc, yh) => acc + (yh.presencaPct ?? 0) * Math.max(1, yh.mesesAtivos),
+        0
+      );
+      presencePct = Math.round(weighted / totalMonths);
+    } else if (p.pillarDetails.atuacao.presencaPlenarioPct > 0) {
+      presencePct = Math.round(p.pillarDetails.atuacao.presencaPlenarioPct);
+    }
 
-  const factorStr = p.integrityFactor.toString().replace('.', '{,}');
+    const relatoriasCount = isIncomingWithoutMandate
+      ? null
+      : (p.pillarDetails.producao.camaraBreakdown?.relatoriasOficiais ??
+        p.pillarDetails.producao.relatorias);
+
+    const gastoAnual = p.pillarDetails.eficienciaGastos.gastoAnual;
+    let gastoAnualCompact = '—';
+    if (!isIncomingWithoutMandate && gastoAnual > 0) {
+      if (gastoAnual >= 1_000_000) {
+        gastoAnualCompact = `R$ ${(gastoAnual / 1_000_000).toFixed(1).replace('.', ',')} mi`;
+      } else if (gastoAnual >= 1_000) {
+        gastoAnualCompact = `R$ ${Math.round(gastoAnual / 1_000).toLocaleString('pt-BR')} mil`;
+      } else {
+        gastoAnualCompact = formatCurrency(gastoAnual);
+      }
+    } else if (!isIncomingWithoutMandate && gastoAnual === 0) {
+      gastoAnualCompact = 'R$ 0';
+    }
+
+    return {
+      strongest,
+      weakest,
+      presencePct,
+      relatoriasCount,
+      gastoAnual,
+      gastoAnualCompact,
+      isIncomingWithoutMandate,
+    };
+  }, [p, isPresident, effectiveWeights]);
+
   const activeFormulaTerms = PILLAR_METADATA.filter(
     (meta) =>
       p.pillarStatuses?.[meta.key] !== 'unavailable' &&
@@ -309,10 +370,7 @@ export function ParliamentarianProfileView({
     const sStr = (p.pillars[meta.key] ?? 0).toFixed(2).replace('.', '{,}');
     return `${wStr} \\cdot ${sStr}`;
   });
-  const formulaTex =
-    p.integrityFactor < 1.0
-      ? `\\text{Nota} = \\left(${activeFormulaTerms.join(' + ')}\\right) \\times ${factorStr} = ${p.objectiveScore.toFixed(2).replace('.', '{,}')}`
-      : `\\text{Nota} = ${activeFormulaTerms.join(' + ')} = ${p.objectiveScore.toFixed(2).replace('.', '{,}')}`;
+  const formulaTex = `\\text{Nota de Desempenho} = ${activeFormulaTerms.join(' + ')} = ${p.objectiveScore.toFixed(2).replace('.', '{,}')}`;
 
   const official = p.officialDetails;
   const hasRealVotes =
@@ -321,10 +379,23 @@ export function ParliamentarianProfileView({
 
   return (
     <div className="space-y-8">
+      {/* Cabeçalho exclusivo para impressão / PDF */}
+      <div className="hidden border-b border-gray-300 pb-3 text-xs text-gray-700 print:block">
+        <p className="font-serif text-base font-bold text-gray-900">
+          Congresso em Números — Relatório de Perfil Parlamentar
+        </p>
+        <p className="mt-0.5 font-mono text-[11px]">
+          Metodologia {METHODOLOGY_VERSION} · Período: {periodYearsShort} ·
+          Coleta: {formatUpdatedAtPtBr(p.lastSyncedAt)} · Fonte oficial:{' '}
+          {officialLinks.profile.url}
+        </p>
+      </div>
+
       {/* Top bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/ranking"
+          onClick={() => markRankingRestore()}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[#57606A] hover:text-[#1B2430] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -332,6 +403,15 @@ export function ParliamentarianProfileView({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            aria-label="Imprimir ou salvar relatório do perfil em PDF"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-1.5 text-xs font-medium text-[#57606A] transition-colors hover:border-[#1B2430] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:border-[#E8EDF2] dark:hover:text-[#E8EDF2]"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Imprimir / PDF</span>
+          </button>
           <a
             href={officialLinks.profile.url}
             target="_blank"
@@ -641,53 +721,140 @@ export function ParliamentarianProfileView({
           )}
         </div>
 
-        {/* Síntese Executiva em 15 segundos (Data Storytelling) */}
-        <div className="mt-6 rounded-sm border border-[#DDD6C7] border-l-4 border-l-[#1A6B70] bg-[#FAF8F3] px-4 py-3.5 dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B]">
-          <p className="font-mono text-[10px] font-semibold tracking-widest text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
-            Leitura em 15 segundos
-          </p>
-          <div className="mt-2 grid grid-cols-1 gap-3 text-xs text-[#57606A] md:grid-cols-3 dark:text-[#94A3B8]">
-            {executiveSummary.strongest && (
-              <div>
-                <span className="block text-[10px] font-semibold tracking-wider text-[#1B2430] uppercase dark:text-[#E8EDF2]">
-                  Ponto mais forte
-                </span>
-                <p className="mt-0.5">
-                  <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+        {/* Resumo do mandato (6 cards: 4 métricas principais + Ponto mais forte e Ponto mais fraco) */}
+        <div
+          aria-label="Resumo do mandato"
+          className="mt-6 space-y-3"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-serif text-lg font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Resumo do mandato
+            </h2>
+            <span className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+              {periodYearsShort}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* 1. Presença */}
+            <div className="rounded-md border border-[#DDD6C7] bg-[#FAF8F3] px-5 py-4 dark:border-[#273649] dark:bg-[#151F2B]">
+              <p className="font-serif text-3xl font-semibold tracking-tight text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                {executiveSummary.presencePct !== null
+                  ? `${executiveSummary.presencePct}%`
+                  : '—'}
+              </p>
+              <p className="mt-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Presença
+              </p>
+            </div>
+
+            {/* 2. Relatorias */}
+            <div className="rounded-md border border-[#DDD6C7] bg-[#FAF8F3] px-5 py-4 dark:border-[#273649] dark:bg-[#151F2B]">
+              <p className="font-serif text-3xl font-semibold tracking-tight text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                {executiveSummary.relatoriasCount !== null
+                  ? executiveSummary.relatoriasCount.toLocaleString('pt-BR')
+                  : '—'}
+              </p>
+              <p className="mt-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Relatorias
+              </p>
+            </div>
+
+            {/* 3. Despesas anuais */}
+            <div
+              title={
+                executiveSummary.gastoAnual > 0
+                  ? `${formatCurrency(executiveSummary.gastoAnual)}/ano (${spendingDiffPct > 0 ? `+${spendingDiffPct}` : spendingDiffPct}% vs. mediana de ${p.uf})`
+                  : undefined
+              }
+              className="rounded-md border border-[#DDD6C7] bg-[#FAF8F3] px-5 py-4 dark:border-[#273649] dark:bg-[#151F2B]"
+            >
+              <p className="font-serif text-3xl font-semibold tracking-tight text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                {executiveSummary.gastoAnualCompact}
+              </p>
+              <p className="mt-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Despesas anuais
+                {executiveSummary.gastoAnual > 0 && (
+                  <span
+                    className={`ml-1.5 font-mono text-[11px] ${
+                      spendingDiffPct <= 0
+                        ? 'text-[#1F7A54] dark:text-[#3FB984]'
+                        : 'text-[#B4761C] dark:text-[#DF9F45]'
+                    }`}
+                  >
+                    ({spendingDiffPct > 0 ? `+${spendingDiffPct}` : spendingDiffPct}
+                    % vs. {p.uf})
+                  </span>
+                )}
+              </p>
+            </div>
+
+            {/* 4. Cobertura dos dados */}
+            <div className="rounded-md border border-[#DDD6C7] bg-[#FAF8F3] px-5 py-4 dark:border-[#273649] dark:bg-[#151F2B]">
+              <p className="font-serif text-3xl font-semibold tracking-tight text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                {executiveSummary.isIncomingWithoutMandate
+                  ? '0%'
+                  : `${pillarCoveragePct}%`}
+              </p>
+              <p className="mt-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Cobertura dos dados
+                {!executiveSummary.isIncomingWithoutMandate && (
+                  <span className="ml-1.5 font-mono text-[11px]">
+                    ({availablePillarsCount}/5 pilares)
+                  </span>
+                )}
+              </p>
+            </div>
+
+            {/* 5. Ponto mais forte */}
+            <div className="rounded-md border border-[#DDD6C7] bg-[#FAF8F3] px-5 py-4 dark:border-[#273649] dark:bg-[#151F2B]">
+              {executiveSummary.strongest ? (
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-serif text-2xl font-semibold tracking-tight text-[#1B2430] dark:text-[#E8EDF2]">
                     {executiveSummary.strongest.meta.shortLabel}
-                  </strong>{' '}
-                  com nota{' '}
-                  <strong className="font-mono text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                  </p>
+                  <span
+                    className={`font-serif text-2xl font-semibold tabular-nums ${getObjectiveScoreColor(executiveSummary.strongest.score).textClass}`}
+                  >
                     {formatScore(executiveSummary.strongest.score)}
-                  </strong>
-                  .
+                  </span>
+                </div>
+              ) : (
+                <p className="font-serif text-3xl font-semibold text-[#57606A] dark:text-[#94A3B8]">
+                  —
                 </p>
-              </div>
-            )}
+              )}
+              <p className="mt-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Ponto mais forte
+                {executiveSummary.strongest && (
+                  <span className="ml-1.5 font-mono text-[11px] text-[#1A6B70] dark:text-[#3DA5AC]">
+                    (contribui +{formatScore(executiveSummary.strongest.contribution)} na nota)
+                  </span>
+                )}
+              </p>
+            </div>
 
-            {executiveSummary.weakest && (
-              <div>
-                <span className="block text-[10px] font-semibold tracking-wider text-[#1B2430] uppercase dark:text-[#E8EDF2]">
-                  Principal ponto de atenção
-                </span>
-                <p className="mt-0.5">
-                  <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+            {/* 6. Ponto mais fraco */}
+            <div className="rounded-md border border-[#DDD6C7] bg-[#FAF8F3] px-5 py-4 dark:border-[#273649] dark:bg-[#151F2B]">
+              {executiveSummary.weakest ? (
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-serif text-2xl font-semibold tracking-tight text-[#1B2430] dark:text-[#E8EDF2]">
                     {executiveSummary.weakest.meta.shortLabel}
-                  </strong>{' '}
-                  com nota{' '}
-                  <strong className="font-mono text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                  </p>
+                  <span
+                    className={`font-serif text-2xl font-semibold tabular-nums ${getObjectiveScoreColor(executiveSummary.weakest.score).textClass}`}
+                  >
                     {formatScore(executiveSummary.weakest.score)}
-                  </strong>
-                  .
+                  </span>
+                </div>
+              ) : (
+                <p className="font-serif text-3xl font-semibold text-[#57606A] dark:text-[#94A3B8]">
+                  —
                 </p>
-              </div>
-            )}
-
-            <div>
-              <span className="block text-[10px] font-semibold tracking-wider text-[#1B2430] uppercase dark:text-[#E8EDF2]">
-                Uso da cota parlamentar
-              </span>
-              <p className="mt-0.5">{executiveSummary.spendingPhrase}</p>
+              )}
+              <p className="mt-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Ponto mais fraco
+              </p>
             </div>
           </div>
         </div>

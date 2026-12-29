@@ -11,6 +11,7 @@ import {
   buildStateRankings,
 } from '@/lib/stateRankings';
 import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
+import { BrazilPoliticalMap } from '@/components/BrazilPoliticalMap';
 import { formatScore, getObjectiveScoreColor } from '@/lib/scoring';
 import { HouseType } from '@/types/parliament';
 
@@ -67,17 +68,26 @@ export function StateRankingView() {
 
   const [casa, setCasa] = useState<HouseType | 'todas'>('todas');
   const [regiao, setRegiao] = useState<BrazilRegion | 'todas'>('todas');
+  const [partido, setPartido] = useState('TODOS');
   const [sortBy, setSortBy] = useState<StateSortKey>('media');
+
+  const partidosDisponiveis = useMemo(() => {
+    const active = parliamentarians.filter(
+      (p) => !p.id.startsWith('tse2026-') && !p.isHistorical
+    );
+    return Array.from(new Set(active.map((p) => p.partido))).sort();
+  }, [parliamentarians]);
 
   const rows = useMemo(() => {
     const raw = buildStateRankings(
       parliamentarians,
       casa,
       regiao,
-      ignoreConvictions
+      ignoreConvictions,
+      partido
     );
     return sortRows(raw, sortBy);
-  }, [parliamentarians, casa, regiao, ignoreConvictions, sortBy]);
+  }, [parliamentarians, casa, regiao, ignoreConvictions, partido, sortBy]);
 
   const leaderRow = rows[0] ?? null;
 
@@ -218,6 +228,20 @@ export function StateRankingView() {
           </select>
 
           <select
+            aria-label="Filtrar por Partido"
+            value={partido}
+            onChange={(e) => setPartido(e.target.value)}
+            className="min-h-9 rounded border border-[#DDD6C7] bg-[#FAF8F3] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+          >
+            <option value="TODOS">Todos os Partidos</option>
+            {partidosDisponiveis.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+
+          <select
             aria-label="Ordenar estados"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as StateSortKey)}
@@ -232,6 +256,9 @@ export function StateRankingView() {
           </select>
         </div>
       </section>
+
+      {/* Mapa Político Interativo (Cartograma das 27 UFs) */}
+      {rows.length > 0 && <BrazilPoliticalMap rows={rows} />}
 
       {/* Main Table */}
       {catalogLoading && rows.length === 0 ? (

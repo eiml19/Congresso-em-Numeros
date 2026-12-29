@@ -234,3 +234,32 @@ html.dark input[type="range"].ideology-slider::-moz-range-thumb {
   border-color: #151f2b;
   box-shadow: 0 0 0 1px #3da5ac;
 }
+
+@media print {
+  header,
+  footer,
+  .vt-comparator-bar,
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  html.dark,
+  html.dark body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  section,
+  article,
+  table,
+  tr {
+    break-inside: avoid;
+  }
+}

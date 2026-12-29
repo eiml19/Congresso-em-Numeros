@@ -13,7 +13,8 @@
     "sync:transition2027": "tsx scripts/populateTransition2027.ts",
     "sync:votes": "tsx scripts/syncKeyBillVotes.ts",
     "sync:proceedings": "tsx scripts/syncOngoingProceedings.ts",
-    "audit": "tsx scripts/auditCoverage.ts"
+    "audit": "tsx scripts/auditCoverage.ts",
+    "validate:snapshot": "tsx scripts/validateSnapshot.ts"
   },
   "dependencies": {
     "@types/katex": "^0.16.8",

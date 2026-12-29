@@ -74,41 +74,7 @@ jobs:
 
       - name: Verify snapshot integrity and unit tests
         run: |
-          node -e "
-            const fs = require('fs');
-            const snapPath = 'public/data/parliamentarians-snapshot.json';
-            const snap57Path = 'public/data/snapshot-57.json';
-            const aliasesPath = 'data/nameAliases.json';
-            const stat = fs.statSync(snapPath);
-            if (stat.size < 500 * 1024) {
-              throw new Error('Snapshot muito pequeno: ' + stat.size + ' bytes');
-            }
-            const snap = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
-            if (typeof snap.updatedAt !== 'string' || !snap.updatedAt) {
-              throw new Error('Campo updatedAt ausente no snapshot');
-            }
-            if (!Array.isArray(snap.items) || snap.items.length < 500) {
-              throw new Error('Quantidade de parlamentares inválida: ' + (snap.items?.length ?? 0));
-            }
-            const cam = snap.items.filter((p) => !p.id.startsWith('tse2026-') && p.casa === 'camara').length;
-            const sen = snap.items.filter((p) => !p.id.startsWith('tse2026-') && p.casa === 'senado').length;
-            if (cam < 500 || sen < 75) {
-              throw new Error('Cobertura insuficiente: Câmara=' + cam + ', Senado=' + sen);
-            }
-            if (!fs.existsSync(snap57Path)) {
-              throw new Error('Arquivo histórico snapshot-57.json ausente!');
-            }
-            JSON.parse(fs.readFileSync(aliasesPath, 'utf8'));
-            console.log('Integridade OK:', {
-              bytes: stat.size,
-              legislatura: snap.meta?.legislaturaAtual,
-              years: snap.meta?.yearsIncluded,
-              total: snap.items.length,
-              camara: cam,
-              senado: sen,
-              updatedAt: snap.updatedAt,
-            });
-          "
+          npm run validate:snapshot
           npm test
 
       - name: Commit and push updated snapshot if changed
