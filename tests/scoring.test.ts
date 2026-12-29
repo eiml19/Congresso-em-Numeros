@@ -1122,15 +1122,26 @@ test('voteAlignment calcula fidelidade/alinhamento, exclui Liberado e separa OBS
   assert.equal(evaluateVoteAgainstOrientation('OBSTRUCAO', 'NAO'), 'divergent');
   assert.equal(evaluateVoteAgainstOrientation('NAO', 'OBSTRUCAO'), 'divergent');
 
-  // Resolução partidária aceita federação oficial, mas nunca adivinha bloco truncado
+  // Resolução partidária aceita federação e blocos oficiais verificados da 57.ª Leg.,
+  // mantendo megablocos transitórios de Mesa Diretora excluídos
   const map = new Map<string, ReturnType<typeof normalizeOrientation> extends infer T ? Exclude<T, null> : never>([
     [normalizeBancadaKey('Fdr PT-PCdoB-PV'), 'SIM'],
     [normalizeBancadaKey('Republican'), 'NAO'],
   ]);
-  assert.equal(normalizeBancadaKey('Bl UniPpPsd...'), '');
+  assert.equal(normalizeBancadaKey('Bl UniPpPsd...'), 'BL UNIPPPSD...');
+  assert.equal(normalizeBancadaKey('Bl PlFdrPtUniPp...'), '');
   assert.equal(resolvePartyFormalOrientation('PT', map), 'SIM');
   assert.equal(resolvePartyFormalOrientation('REPUBLICANOS', map), 'NAO');
   assert.equal(resolvePartyFormalOrientation('MDB', map), null);
+
+  // Bloco oficial resolve partido ausente individualmente, mas orientação direta prevalece
+  const mapComBloco = new Map<string, ReturnType<typeof normalizeOrientation> extends infer T ? Exclude<T, null> : never>([
+    [normalizeBancadaKey('Bl UniPpPsd...'), 'SIM'],
+    [normalizeBancadaKey('Bl UniPpFdrPsdbCid...'), 'SIM'],
+    [normalizeBancadaKey('PSB'), 'NAO'],
+  ]);
+  assert.equal(resolvePartyFormalOrientation('MDB', mapComBloco), 'SIM');
+  assert.equal(resolvePartyFormalOrientation('PSB', mapComBloco), 'NAO');
 
   // Amostra < 5 marca lowCoverage; amostra 0 retorna alignmentPct null
   const emptyMetric = finalizeAlignmentMetric(createEmptyAlignmentCounts());
