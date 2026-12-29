@@ -43,6 +43,14 @@ import {
 } from '../src/lib/votesAnalytics';
 import { buildSpendingOverview } from '../src/lib/spendingAnalytics';
 import { validateSnapshotPayload } from '../src/lib/snapshotValidator';
+import {
+  createEmptyAlignmentCounts,
+  evaluateVoteAgainstOrientation,
+  finalizeAlignmentMetric,
+  normalizeBancadaKey,
+  normalizeOrientation,
+  resolvePartyFormalOrientation,
+} from '../src/lib/voteAlignment';
 import brazilMap from '@svg-maps/brazil';
 import { BRAZIL_STATES, buildStateRankings } from '../src/lib/stateRankings';
 import { stripCguLdoSuffix } from '../src/lib/normalizeName';
@@ -615,10 +623,10 @@ test('Exportação CSV gera UTF-8 BOM e todas as colunas obrigatórias', () => {
   const lines = csv.slice(1).split('\r\n');
   assert.equal(
     lines[0],
-    'nome,casa,partido,uf,nota_objetiva,selo,integridade,presenca,producao,gastos,transparencia,mordomias,legislatura'
+    'nome,casa,partido,uf,nota_objetiva,selo,integridade,presenca,producao,gastos,transparencia,mordomias,legislatura,fidelidade_partido_pct,fidelidade_partido_votacoes,alinhamento_governo_pct,alinhamento_governo_votacoes'
   );
   assert.ok(lines[1].startsWith('"Fulano, Jr.",Câmara dos Deputados,PT,SP,8.25,Selo Ouro,'));
-  assert.ok(lines[1].endsWith(',57'));
+  assert.ok(lines[1].endsWith(',57,,,,'));
 });
 
 test('Regra híbrida (B + A) exclui < 4/5 pilares e marca 4/5 como parcial', () => {
@@ -1092,4 +1100,153 @@ test('Mapa SVG @svg-maps/brazil contém exatamente todas as 27 UFs brasileiras',
   const mapUfs = brazilMap.locations.map((l) => l.id.toUpperCase()).sort();
   assert.equal(mapUfs.length, 27);
   assert.deepEqual(mapUfs, expectedUfs);
+});
+
+test('voteAlignment calcula fidelidade/alinhamento, exclui Liberado e separa OBSTRUCAO de NAO', () => {
+  assert.equal(normalizeOrientation('Sim'), 'SIM');
+  assert.equal(normalizeOrientation('Não'), 'NAO');
+  assert.equal(normalizeOrientation('Obstrução'), 'OBSTRUCAO');
+  assert.equal(normalizeOrientation('Liberado'), 'LIBERADO');
+  assert.equal(normalizeOrientation(''), null);
+
+  // Exclui Liberado e sem orientação
+  assert.equal(evaluateVoteAgainstOrientation('SIM', 'LIBERADO'), 'excluded');
+  assert.equal(evaluateVoteAgainstOrientation('NAO', null), 'excluded');
+
+  // Abstenção e ausência separadas do denominador
+  assert.equal(evaluateVoteAgainstOrientation('ABSTENCAO', 'SIM'), 'abstencao');
+  assert.equal(evaluateVoteAgainstOrientation('AUSENTE', 'NAO'), 'ausente');
+
+  // OBSTRUCAO só alinha com OBSTRUCAO (nunca com NAO)
+  assert.equal(evaluateVoteAgainstOrientation('OBSTRUCAO', 'OBSTRUCAO'), 'aligned');
+  assert.equal(evaluateVoteAgainstOrientation('OBSTRUCAO', 'NAO'), 'divergent');
+  assert.equal(evaluateVoteAgainstOrientation('NAO', 'OBSTRUCAO'), 'divergent');
+
+  // Resolução partidária aceita federação oficial, mas nunca adivinha bloco truncado
+  const map = new Map<string, ReturnType<typeof normalizeOrientation> extends infer T ? Exclude<T, null> : never>([
+    [normalizeBancadaKey('Fdr PT-PCdoB-PV'), 'SIM'],
+    [normalizeBancadaKey('Republican'), 'NAO'],
+  ]);
+  assert.equal(normalizeBancadaKey('Bl UniPpPsd...'), '');
+  assert.equal(resolvePartyFormalOrientation('PT', map), 'SIM');
+  assert.equal(resolvePartyFormalOrientation('REPUBLICANOS', map), 'NAO');
+  assert.equal(resolvePartyFormalOrientation('MDB', map), null);
+
+  // Amostra < 5 marca lowCoverage; amostra 0 retorna alignmentPct null
+  const emptyMetric = finalizeAlignmentMetric(createEmptyAlignmentCounts());
+  assert.equal(emptyMetric.alignmentPct, null);
+  assert.equal(emptyMetric.lowCoverage, true);
+
+  const lowMetric = finalizeAlignmentMetric({
+    alignedVotes: 3,
+    divergentVotes: 1,
+    abstencoes: 1,
+    obstrucoes: 0,
+    ausencias: 0,
+  });
+  assert.equal(lowMetric.totalEvaluatedVotes, 4);
+  assert.equal(lowMetric.alignmentPct, 75);
+  assert.equal(lowMetric.lowCoverage, true);
+
+  const solidMetric = finalizeAlignmentMetric({
+    alignedVotes: 8,
+    divergentVotes: 2,
+    abstencoes: 1,
+    obstrucoes: 1,
+    ausencias: 0,
+  });
+  assert.equal(solidMetric.totalEvaluatedVotes, 10);
+  assert.equal(solidMetric.alignmentPct, 80);
+  assert.equal(solidMetric.lowCoverage, false);
+});
+
+test('validateSnapshotPayload aceita null no Senado e rejeita voteAlignment inválido', () => {
+  const makeItem = (i: number, casa: 'camara' | 'senado') => ({
+    id: `${casa}-${i}`,
+    nome: `Nome ${i}`,
+    casa,
+    partido: 'AAA',
+    uf: 'SP',
+    objectiveScore: 6.5,
+    baseObjectiveScore: 6.5,
+    pillars: {
+      atuacao: 6.5,
+      producao: 6.5,
+      eficienciaGastos: 6.5,
+      transparencia: 6.5,
+      privilegios: 6.5,
+    },
+    voteAlignment:
+      casa === 'senado'
+        ? {
+            partyAlignment: null,
+            govAlignment: null,
+            yearsIncluded: [],
+            source: 'Indisponível',
+            availableInHouse: false,
+          }
+        : {
+            partyAlignment: {
+              alignmentPct: 80,
+              totalEvaluatedVotes: 10,
+              alignedVotes: 8,
+              divergentVotes: 2,
+              abstencoes: 0,
+              obstrucoes: 0,
+              ausencias: 0,
+              lowCoverage: false,
+            },
+            govAlignment: {
+              alignmentPct: null,
+              totalEvaluatedVotes: 0,
+              alignedVotes: 0,
+              divergentVotes: 0,
+              abstencoes: 0,
+              obstrucoes: 0,
+              ausencias: 0,
+              lowCoverage: true,
+            },
+            yearsIncluded: [2023, 2024, 2025, 2026],
+            source: 'Câmara',
+            availableInHouse: true,
+          },
+  });
+
+  const validItems = [
+    ...Array.from({ length: 505 }, (_, i) => makeItem(i, 'camara')),
+    ...Array.from({ length: 78 }, (_, i) => makeItem(i, 'senado')),
+  ] as unknown as NonNullable<Parameters<typeof validateSnapshotPayload>[0]['items']>;
+
+  const okRes = validateSnapshotPayload({
+    updatedAt: '2026-12-29T00:00:00Z',
+    items: validItems,
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.stats.invalidAlignments, 0);
+
+  // Corrompe percentual > 100 e divergência numerador/denominador
+  const badItems = [...validItems];
+  badItems[0] = {
+    ...badItems[0],
+    voteAlignment: {
+      ...badItems[0].voteAlignment!,
+      partyAlignment: {
+        alignmentPct: 120,
+        totalEvaluatedVotes: 10,
+        alignedVotes: 5,
+        divergentVotes: 2,
+        abstencoes: 0,
+        obstrucoes: 0,
+        ausencias: 0,
+        lowCoverage: false,
+      },
+    },
+  };
+  const badRes = validateSnapshotPayload({
+    updatedAt: '2026-12-29T00:00:00Z',
+    items: badItems,
+  });
+  assert.equal(badRes.ok, false);
+  assert.ok(badRes.stats.invalidAlignments >= 1);
+  assert.ok(badRes.errors.some((e) => e.includes('alinhamento formal')));
 });

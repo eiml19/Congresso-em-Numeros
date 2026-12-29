@@ -210,6 +210,32 @@ export function filterParliamentarians(
         return false;
       }
     }
+    if (filters.govAlignmentBand && filters.govAlignmentBand !== 'todos') {
+      const gov = p.voteAlignment?.govAlignment;
+      const valid =
+        Boolean(p.voteAlignment?.availableInHouse) &&
+        gov !== null &&
+        gov !== undefined &&
+        !gov.lowCoverage &&
+        gov.alignmentPct !== null;
+      if (filters.govAlignmentBand === 'indisponivel') {
+        if (valid) return false;
+      } else {
+        if (!valid || gov.alignmentPct === null) return false;
+        if (filters.govAlignmentBand === 'alto' && gov.alignmentPct < 75) {
+          return false;
+        }
+        if (
+          filters.govAlignmentBand === 'medio' &&
+          (gov.alignmentPct < 40 || gov.alignmentPct >= 75)
+        ) {
+          return false;
+        }
+        if (filters.govAlignmentBand === 'baixo' && gov.alignmentPct >= 40) {
+          return false;
+        }
+      }
+    }
     if (hasSearch) {
       const haystack = normalizeSearch(
         `${p.nome} ${p.officialDetails?.nomeCivil ?? ''} ${p.partido} ${p.uf} ${p.cargo} ${p.comissaoPrincipal}`

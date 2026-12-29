@@ -17,8 +17,45 @@ export interface SnapshotValidationResult {
     incomingNextLeg: number;
     duplicateIds: number;
     invalidScores: number;
+    invalidAlignments: number;
     staleDays: number | null;
   };
+}
+
+function isValidAlignmentMetric(m: unknown): boolean {
+  if (m === null) return true;
+  if (!m || typeof m !== 'object') return false;
+  const x = m as Record<string, unknown>;
+  const nums = [
+    x.totalEvaluatedVotes,
+    x.alignedVotes,
+    x.divergentVotes,
+    x.abstencoes,
+    x.obstrucoes,
+    x.ausencias,
+  ];
+  if (nums.some((n) => typeof n !== 'number' || !Number.isFinite(n) || n < 0)) {
+    return false;
+  }
+  const total = x.totalEvaluatedVotes as number;
+  const aligned = x.alignedVotes as number;
+  const divergent = x.divergentVotes as number;
+  if (total !== aligned + divergent) return false;
+
+  if (total === 0) {
+    if (x.alignmentPct !== null) return false;
+  } else {
+    if (
+      typeof x.alignmentPct !== 'number' ||
+      !Number.isFinite(x.alignmentPct) ||
+      x.alignmentPct < 0 ||
+      x.alignmentPct > 100
+    ) {
+      return false;
+    }
+  }
+  if (x.lowCoverage !== (total < 5)) return false;
+  return true;
 }
 
 /**
@@ -66,6 +103,7 @@ export function validateSnapshotPayload(
         incomingNextLeg: 0,
         duplicateIds: 0,
         invalidScores: 0,
+        invalidAlignments: 0,
         staleDays,
       },
     };
@@ -77,6 +115,7 @@ export function validateSnapshotPayload(
   let activeSenado = 0;
   let incomingNextLeg = 0;
   let invalidScores = 0;
+  let invalidAlignments = 0;
   let missingFieldsCount = 0;
   let integrityMultiplierLeakCount = 0;
 
@@ -119,6 +158,15 @@ export function validateSnapshotPayload(
     ) {
       integrityMultiplierLeakCount++;
     }
+
+    if (p.voteAlignment) {
+      if (
+        !isValidAlignmentMetric(p.voteAlignment.partyAlignment) ||
+        !isValidAlignmentMetric(p.voteAlignment.govAlignment)
+      ) {
+        invalidAlignments++;
+      }
+    }
   }
 
   if (duplicateIds > 0) {
@@ -132,6 +180,11 @@ export function validateSnapshotPayload(
   if (invalidScores > 0) {
     errors.push(
       `${invalidScores} registro(s) com objectiveScore inválido (NaN ou fora de [0, 10]).`
+    );
+  }
+  if (invalidAlignments > 0) {
+    errors.push(
+      `${invalidAlignments} registro(s) com métricas de alinhamento formal inválidas.`
     );
   }
   if (integrityMultiplierLeakCount > 0) {
@@ -182,6 +235,7 @@ export function validateSnapshotPayload(
       incomingNextLeg,
       duplicateIds,
       invalidScores,
+      invalidAlignments,
       staleDays,
     },
   };

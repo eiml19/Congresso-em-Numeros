@@ -14,7 +14,13 @@ import { formatScore, getObjectiveScoreColor } from '@/lib/scoring';
 import { HouseType } from '@/types/parliament';
 
 type RankingTab = 'partidos' | 'coligacoes';
-type PartySortKey = 'media' | 'mediana' | 'selos' | 'bancada';
+type PartySortKey =
+  | 'media'
+  | 'mediana'
+  | 'gov-desc'
+  | 'gov-asc'
+  | 'selos'
+  | 'bancada';
 
 function isNoParty(nome: string): boolean {
   const normalized = nome.trim().toLowerCase();
@@ -45,6 +51,18 @@ function sortRows(
           return b.medianaObjetiva - a.medianaObjetiva;
         }
         return b.mediaObjetiva - a.mediaObjetiva;
+      case 'gov-desc': {
+        const gA = a.govAlignmentPct ?? -1;
+        const gB = b.govAlignmentPct ?? -1;
+        if (gB !== gA) return gB - gA;
+        return b.mediaObjetiva - a.mediaObjetiva;
+      }
+      case 'gov-asc': {
+        const gA = a.govAlignmentPct ?? 999;
+        const gB = b.govAlignmentPct ?? 999;
+        if (gA !== gB) return gA - gB;
+        return b.mediaObjetiva - a.mediaObjetiva;
+      }
       case 'selos': {
         const aTotal = a.ouroCount * 3 + a.prataCount * 2 + a.bronzeCount;
         const bTotal = b.ouroCount * 3 + b.prataCount * 2 + b.bronzeCount;
@@ -170,6 +188,16 @@ export function PartyRankingView() {
                   </span>
                 </p>
               )}
+              {(sortBy === 'gov-desc' || sortBy === 'gov-asc') && (
+                <p className="mt-0.5 font-serif text-2xl font-semibold text-[#1A3A5C] tabular-nums dark:text-[#7DA6D2]">
+                  {leaderRow.govAlignmentPct !== null
+                    ? `${leaderRow.govAlignmentPct.toFixed(1).replace('.', ',')}%`
+                    : '—'}{' '}
+                  <span className="font-sans text-xs font-normal text-[#57606A] dark:text-[#94A3B8]">
+                    alinh. governo ({leaderRow.govAlignmentCount} dep.)
+                  </span>
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -262,6 +290,12 @@ export function PartyRankingView() {
             >
               <option value="media">Ordenar: Média de desempenho (↓)</option>
               <option value="mediana">Ordenar: Mediana (↓)</option>
+              <option value="gov-desc">
+                Ordenar: Alinhamento ao Governo (↓)
+              </option>
+              <option value="gov-asc">
+                Ordenar: Alinhamento ao Governo (↑)
+              </option>
               <option value="selos">
                 Ordenar: Selos (Ouro ×3 · Prata ×2 · Bronze ×1)
               </option>
@@ -271,7 +305,7 @@ export function PartyRankingView() {
         </div>
 
         {/* Table (Desktop) */}
-        <div className="hidden overflow-x-auto rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] shadow-xs md:block dark:border-[#273649] dark:bg-[#151F2B]">
+        <div className="hidden overflow-x-auto rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] shadow-xs lg:block dark:border-[#273649] dark:bg-[#151F2B]">
           <table className="w-full border-collapse text-left">
             <thead className="bg-[#E2EFEF] dark:bg-[#1D2A3A]">
               <tr className="border-b-2 border-[#1A6B70] text-[11px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
@@ -283,17 +317,17 @@ export function PartyRankingView() {
                 </th>
                 <th
                   scope="col"
-                  className={`px-4 py-3 text-right ${
+                  className={`px-3 py-3 text-right ${
                     sortBy === 'media'
                       ? 'text-[#1A6B70] dark:text-[#3DA5AC]'
                       : ''
                   }`}
                 >
-                  Média de desempenho
+                  Média
                 </th>
                 <th
                   scope="col"
-                  className={`px-4 py-3 text-right ${
+                  className={`px-3 py-3 text-right ${
                     sortBy === 'mediana'
                       ? 'text-[#1A6B70] dark:text-[#3DA5AC]'
                       : ''
@@ -303,7 +337,18 @@ export function PartyRankingView() {
                 </th>
                 <th
                   scope="col"
-                  className={`px-4 py-3 text-center ${
+                  title="Alinhamento médio formal à orientação do Governo (Câmara dos Deputados)"
+                  className={`px-3 py-3 text-right transition-colors ${
+                    sortBy === 'gov-desc' || sortBy === 'gov-asc'
+                      ? 'bg-[#1A3A5C]/12 text-[#1A3A5C] dark:bg-[#7DA6D2]/18 dark:text-[#9FC2E8]'
+                      : 'text-[#1A3A5C] dark:text-[#7DA6D2]'
+                  }`}
+                >
+                  Alinh. Gov.
+                </th>
+                <th
+                  scope="col"
+                  className={`px-3 py-3 text-center ${
                     sortBy === 'selos'
                       ? 'text-[#1A6B70] dark:text-[#3DA5AC]'
                       : ''
@@ -314,7 +359,7 @@ export function PartyRankingView() {
                 </th>
                 <th
                   scope="col"
-                  className={`px-4 py-3 text-right ${
+                  className={`px-3 py-3 text-right ${
                     sortBy === 'bancada'
                       ? 'text-[#1A6B70] dark:text-[#3DA5AC]'
                       : ''
@@ -337,6 +382,8 @@ export function PartyRankingView() {
                   row.ouroCount * 3 + row.prataCount * 2 + row.bronzeCount;
                 const isMediaFocus = sortBy === 'media';
                 const isMedianaFocus = sortBy === 'mediana';
+                const isGovFocus =
+                  sortBy === 'gov-desc' || sortBy === 'gov-asc';
                 const isSelosFocus = sortBy === 'selos';
                 const isBancadaFocus = sortBy === 'bancada';
 
@@ -423,7 +470,52 @@ export function PartyRankingView() {
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 text-center">
+                    <td
+                      className={`px-3 py-3.5 text-right transition-colors ${
+                        isGovFocus
+                          ? 'bg-[#1A3A5C]/[0.06] dark:bg-[#7DA6D2]/[0.09]'
+                          : ''
+                      }`}
+                    >
+                      {row.govAlignmentPct === null ? (
+                        <span
+                          title="Indisponível (orientações formais disponíveis apenas para deputados da Câmara)"
+                          className="font-mono text-xs text-[#94A3B8] dark:text-[#57606A]"
+                        >
+                          —
+                        </span>
+                      ) : (
+                        <>
+                          <div
+                            className={`font-serif tabular-nums text-[#1A3A5C] dark:text-[#7DA6D2] ${
+                              isGovFocus
+                                ? 'text-lg font-bold'
+                                : 'text-sm font-semibold'
+                            }`}
+                          >
+                            {row.govAlignmentPct.toFixed(1).replace('.', ',')}%
+                          </div>
+                          {isGovFocus && (
+                            <div className="mt-1 ml-auto h-[3px] w-16 bg-[#DDD6C7] dark:bg-[#273649]">
+                              <div
+                                className="h-full bg-[#1A3A5C] dark:bg-[#7DA6D2]"
+                                style={{
+                                  width: `${Math.min(100, row.govAlignmentPct)}%`,
+                                }}
+                              />
+                            </div>
+                          )}
+                          <div
+                            title={`Média formal de ${row.govAlignmentCount} deputado(s) da Câmara com ≥ 5 votações avaliáveis`}
+                            className="mt-0.5 font-mono text-[10px] text-[#57606A] tabular-nums dark:text-[#94A3B8]"
+                          >
+                            {row.govAlignmentCount} dep.
+                          </div>
+                        </>
+                      )}
+                    </td>
+
+                    <td className="px-3 py-3.5 text-center">
                       {isSelosFocus && (
                         <div className="mb-1 font-serif text-lg font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
                           {awardPoints}{' '}
@@ -497,7 +589,7 @@ export function PartyRankingView() {
         </div>
 
         {/* Mobile Cards */}
-        <div className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] md:hidden dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
+        <div className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] lg:hidden dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
           {visibleRows.map((row, idx) => {
             const scoreColor = getObjectiveScoreColor(row.mediaObjetiva);
             return (
@@ -571,21 +663,43 @@ export function PartyRankingView() {
                         </span>
                       </>
                     )}
+                    {(sortBy === 'gov-desc' || sortBy === 'gov-asc') && (
+                      <>
+                        <span className="block text-[10px] tracking-wide text-[#1A3A5C] uppercase dark:text-[#7DA6D2]">
+                          Alinh. Gov.
+                        </span>
+                        <span className="font-serif text-xl font-semibold text-[#1A3A5C] tabular-nums dark:text-[#7DA6D2]">
+                          {row.govAlignmentPct !== null
+                            ? `${row.govAlignmentPct.toFixed(1).replace('.', ',')}%`
+                            : '—'}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-[#57606A] dark:text-[#94A3B8]">
-                    Mediana:{' '}
-                    <strong className="font-serif text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
-                      {formatScore(row.medianaObjetiva)}
-                    </strong>
-                    {row.elegiveis > 1 && (
-                      <span className="ml-1 font-mono text-[10px]">
-                        ({formatScore(row.p25)}–{formatScore(row.p75)})
-                      </span>
-                    )}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-3 text-[#57606A] dark:text-[#94A3B8]">
+                    <span>
+                      Mediana:{' '}
+                      <strong className="font-serif text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                        {formatScore(row.medianaObjetiva)}
+                      </strong>
+                      {row.elegiveis > 1 && (
+                        <span className="ml-1 font-mono text-[10px]">
+                          ({formatScore(row.p25)}–{formatScore(row.p75)})
+                        </span>
+                      )}
+                    </span>
+                    <span>
+                      Gov.:{' '}
+                      <strong className="font-serif text-[#1A3A5C] tabular-nums dark:text-[#7DA6D2]">
+                        {row.govAlignmentPct !== null
+                          ? `${row.govAlignmentPct.toFixed(1).replace('.', ',')}%`
+                          : '—'}
+                      </strong>
+                    </span>
+                  </div>
 
                   <div className="inline-flex items-center gap-1.5 font-serif text-[11px] font-semibold tabular-nums">
                     <span className="rounded-sm border border-[#B4761C]/40 bg-[#FEF3C7] px-1.5 py-0.5 text-[#92400E] dark:bg-[#451A03]/70 dark:text-[#E39652]">

@@ -25,6 +25,10 @@ export const EXPORT_FIELD_DICTIONARY: ReadonlyArray<ExportFieldDoc> = [
   { campo: 'transparencia', tipo: 'número (0–10)', descricao: 'Pilar Transparência e Mandato (peso base 20%).' },
   { campo: 'mordomias', tipo: 'número (0–10)', descricao: 'Pilar Uso de Mordomias e Excessos (peso base 5%).' },
   { campo: 'legislatura', tipo: 'inteiro', descricao: 'Número da legislatura de referência (ex.: 57 para 2023–2026).' },
+  { campo: 'fidelidade_partido_pct', tipo: 'número (0–100) | vazio', descricao: 'Percentual de aderência do voto nominal à orientação formal da própria bancada/partido ou federação (excluindo Liberado e sem orientação; indisponível no Senado).' },
+  { campo: 'fidelidade_partido_votacoes', tipo: 'inteiro', descricao: 'Quantidade de votações avaliáveis com orientação formal da bancada utilizadas no cálculo.' },
+  { campo: 'alinhamento_governo_pct', tipo: 'número (0–100) | vazio', descricao: 'Percentual de aderência do voto nominal à orientação formal do Governo (excluindo Liberado e sem orientação; indisponível no Senado).' },
+  { campo: 'alinhamento_governo_votacoes', tipo: 'inteiro', descricao: 'Quantidade de votações avaliáveis com orientação formal do Governo utilizadas no cálculo.' },
   { campo: 'cobertura_pilares', tipo: 'inteiro (0–5)', descricao: 'Quantidade de pilares com dados oficiais disponíveis (JSON).' },
   { campo: 'excluido_do_ranking', tipo: 'booleano', descricao: 'Indica se o parlamentar está fora do ranking comparativo principal (JSON).' },
   { campo: 'motivo_exclusao', tipo: 'texto | null', descricao: 'Justificativa objetiva da exclusão (cargo institucional, licença, período ou cobertura insuficiente).' },
@@ -59,6 +63,10 @@ const CSV_HEADERS = [
   'transparencia',
   'mordomias',
   'legislatura',
+  'fidelidade_partido_pct',
+  'fidelidade_partido_votacoes',
+  'alinhamento_governo_pct',
+  'alinhamento_governo_votacoes',
 ] as const;
 
 function escapeCsvCell(value: string | number | null | undefined): string {
@@ -79,6 +87,11 @@ function formatIntegrityText(factor: IntegrityFactor): string {
 function formatNumberOrEmpty(val: number | null | undefined): string {
   if (val === null || val === undefined || Number.isNaN(val)) return '';
   return val.toFixed(2);
+}
+
+function formatPctOrEmpty(val: number | null | undefined): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return '';
+  return val.toFixed(1);
 }
 
 export function buildParliamentariansCsv(
@@ -115,6 +128,14 @@ export function buildParliamentariansCsv(
       formatNumberOrEmpty(p.pillars.transparencia),
       formatNumberOrEmpty(p.pillars.privilegios),
       String(p.legislatura ?? 57),
+      formatPctOrEmpty(p.voteAlignment?.partyAlignment?.alignmentPct),
+      p.voteAlignment?.partyAlignment
+        ? String(p.voteAlignment.partyAlignment.totalEvaluatedVotes)
+        : '',
+      formatPctOrEmpty(p.voteAlignment?.govAlignment?.alignmentPct),
+      p.voteAlignment?.govAlignment
+        ? String(p.voteAlignment.govAlignment.totalEvaluatedVotes)
+        : '',
     ];
 
     lines.push(row.map(escapeCsvCell).join(','));
@@ -162,6 +183,14 @@ export function buildParliamentariansExportJson(
       cobertura_pilares: availableCount,
       cobertura_pct: p.pillarCoveragePct ?? Math.round((availableCount / 5) * 100),
       legislatura: p.legislatura ?? 57,
+      fidelidade_partido_pct:
+        p.voteAlignment?.partyAlignment?.alignmentPct ?? null,
+      fidelidade_partido_votacoes:
+        p.voteAlignment?.partyAlignment?.totalEvaluatedVotes ?? null,
+      alinhamento_governo_pct:
+        p.voteAlignment?.govAlignment?.alignmentPct ?? null,
+      alinhamento_governo_votacoes:
+        p.voteAlignment?.govAlignment?.totalEvaluatedVotes ?? null,
       excluido_do_ranking: Boolean(p.excludedFromRanking),
       motivo_exclusao: p.exclusionReason ?? null,
     };

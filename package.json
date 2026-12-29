@@ -12,6 +12,7 @@
     "sync": "tsx scripts/syncCongressData.ts",
     "sync:transition2027": "tsx scripts/populateTransition2027.ts",
     "sync:votes": "tsx scripts/syncKeyBillVotes.ts",
+    "sync:orientations": "tsx scripts/syncVoteOrientations.ts",
     "sync:proceedings": "tsx scripts/syncOngoingProceedings.ts",
     "audit": "tsx scripts/auditCoverage.ts",
     "validate:snapshot": "tsx scripts/validateSnapshot.ts"

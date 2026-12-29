@@ -41,6 +41,7 @@ import {
 } from '@/services/parliamentApi';
 import {
   GenderType,
+  GovAlignmentBand,
   HouseType,
   IntegrityFilterOption,
   PillarKey,
@@ -114,6 +115,8 @@ export function RankingDashboard() {
   const [integridade, setIntegridade] =
     useState<IntegrityFilterOption>('todos');
   const [minPillar, setMinPillar] = useState<PillarKey | 'todos'>('todos');
+  const [govAlignmentBand, setGovAlignmentBand] =
+    useState<GovAlignmentBand>('todos');
   const [showExcluded, setShowExcluded] = useState(false);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('objective-desc');
@@ -133,6 +136,7 @@ export function RankingDashboard() {
     setEspectro(saved.espectro ?? 'todos');
     setIntegridade(saved.integridade ?? 'todos');
     setMinPillar(saved.minPillar ?? 'todos');
+    setGovAlignmentBand(saved.govAlignmentBand ?? 'todos');
     setShowExcluded(Boolean(saved.showExcluded));
     setShowMoreFilters(Boolean(saved.showMoreFilters));
     setSortBy(saved.sortBy ?? 'objective-desc');
@@ -153,6 +157,7 @@ export function RankingDashboard() {
       espectro,
       integridade,
       minPillar,
+      govAlignmentBand,
       showExcluded,
       showMoreFilters,
       sortBy,
@@ -166,6 +171,7 @@ export function RankingDashboard() {
     (espectro !== 'todos' ? 1 : 0) +
     (integridade !== 'todos' ? 1 : 0) +
     (minPillar !== 'todos' ? 1 : 0) +
+    (govAlignmentBand !== 'todos' ? 1 : 0) +
     (showExcluded ? 1 : 0);
 
   const deferredSearch = useDeferredValue(search);
@@ -205,6 +211,7 @@ export function RankingDashboard() {
       integridade,
       minPillar,
       minPillarScore: 7,
+      govAlignmentBand,
       showExcluded,
     });
     const bills = getKeyBills();
@@ -255,6 +262,39 @@ export function RankingDashboard() {
             return a.matchPct - b.matchPct;
           }
           return b.displayScore - a.displayScore;
+        case 'party-alignment-desc': {
+          const getVal = (item: typeof a) => {
+            const m = item.voteAlignment?.partyAlignment;
+            return item.voteAlignment?.availableInHouse && m && !m.lowCoverage && m.alignmentPct !== null
+              ? m.alignmentPct
+              : -1;
+          };
+          const diff = getVal(b) - getVal(a);
+          if (diff !== 0) return diff;
+          return b.displayScore - a.displayScore;
+        }
+        case 'gov-alignment-desc': {
+          const getVal = (item: typeof a) => {
+            const m = item.voteAlignment?.govAlignment;
+            return item.voteAlignment?.availableInHouse && m && !m.lowCoverage && m.alignmentPct !== null
+              ? m.alignmentPct
+              : -1;
+          };
+          const diff = getVal(b) - getVal(a);
+          if (diff !== 0) return diff;
+          return b.displayScore - a.displayScore;
+        }
+        case 'gov-alignment-asc': {
+          const getVal = (item: typeof a) => {
+            const m = item.voteAlignment?.govAlignment;
+            return item.voteAlignment?.availableInHouse && m && !m.lowCoverage && m.alignmentPct !== null
+              ? m.alignmentPct
+              : 999;
+          };
+          const diff = getVal(a) - getVal(b);
+          if (diff !== 0) return diff;
+          return b.displayScore - a.displayScore;
+        }
         case 'atuacao-desc': {
           const vA = a.pillars.atuacao ?? -1;
           const vB = b.pillars.atuacao ?? -1;
@@ -317,6 +357,7 @@ export function RankingDashboard() {
     espectro,
     integridade,
     minPillar,
+    govAlignmentBand,
     showExcluded,
     effectiveSortBy,
     deferredIdeology,
@@ -352,6 +393,7 @@ export function RankingDashboard() {
     espectro !== 'todos' ||
     integridade !== 'todos' ||
     minPillar !== 'todos' ||
+    govAlignmentBand !== 'todos' ||
     showExcluded ||
     sortBy !== 'objective-desc';
 
@@ -364,6 +406,7 @@ export function RankingDashboard() {
     setEspectro('todos');
     setIntegridade('todos');
     setMinPillar('todos');
+    setGovAlignmentBand('todos');
     setShowExcluded(false);
     setSortBy('objective-desc');
     setPage(1);
@@ -602,6 +645,11 @@ export function RankingDashboard() {
                 <option value="transparencia-desc">Maior Transparência</option>
                 <option value="mordomias-desc">Menor uso de Mordomias</option>
               </optgroup>
+              <optgroup label="Alinhamento formal (Câmara)">
+                <option value="party-alignment-desc">Maior fidelidade à bancada</option>
+                <option value="gov-alignment-desc">Maior alinhamento ao Governo</option>
+                <option value="gov-alignment-asc">Menor alinhamento ao Governo</option>
+              </optgroup>
               <option value="age-desc">Idade (mais velhos)</option>
               <option value="age-asc">Idade (mais jovens)</option>
               {hasReliableVotes && (
@@ -639,7 +687,7 @@ export function RankingDashboard() {
         {/* Painel expansível: Filtros secundários */}
         {showMoreFilters && (
           <div className="space-y-3 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3.5 dark:border-[#273649] dark:bg-[#151F2B]">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
               <select
                 aria-label="Filtrar por gênero"
                 value={sexo}
@@ -700,6 +748,22 @@ export function RankingDashboard() {
                     {meta.shortLabel} ≥ 7,00
                   </option>
                 ))}
+              </select>
+
+              <select
+                aria-label="Filtrar por alinhamento formal ao Governo (Câmara)"
+                value={govAlignmentBand}
+                onChange={(e) => {
+                  setGovAlignmentBand(e.target.value as GovAlignmentBand);
+                  setPage(1);
+                }}
+                className="w-full rounded border border-[#DDD6C7] bg-[#ECE7DC] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
+              >
+                <option value="todos">Alinh. Governo: Todos</option>
+                <option value="alto">Alto (≥ 75%)</option>
+                <option value="medio">Moderado (40–74%)</option>
+                <option value="baixo">Baixo (&lt; 40%)</option>
+                <option value="indisponivel">Indisponível / Baixa cob.</option>
               </select>
             </div>
 
@@ -862,249 +926,452 @@ export function RankingDashboard() {
           )}
 
           {/* Desktop Editorial Table */}
-          <div className="hidden rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] shadow-xs md:block dark:border-[#273649] dark:bg-[#151F2B]">
-            <table className="w-full border-collapse text-left">
-              <thead className="sticky top-20 z-20 bg-[#E2EFEF] dark:bg-[#1D2A3A]">
-                <tr className="border-b-2 border-[#1A6B70] text-[11px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
-                  <th scope="col" className="w-12 py-3 pr-2 pl-4 text-right">#</th>
-                  <th scope="col" className="py-3 pr-4 pl-3">Parlamentar</th>
-                  <th scope="col" className="w-40 px-4 py-3 text-right">Desempenho</th>
-                  <th scope="col" className="w-36 px-4 py-3 text-right">Match</th>
-                  <th scope="col" className="px-4 py-3">Integridade pública</th>
-                  <th scope="col" className="w-28 py-3 pr-4 pl-2 text-right">Ação</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
-                {pageRows.map((p, idx) => {
-                  const globalRank = pageStart + idx + 1;
-                  const selected = isInCompare(p.id);
-                  const compareFull =
-                    compareIds.length >= MAX_COMPARE && !selected;
-                  const scoreColor = getObjectiveScoreColor(p.displayScore);
-                  const hasPenalty = p.integrityFactor < 1.0;
-                  const isExcluded = Boolean(p.excludedFromRanking);
-                  const isPresident =
-                    p.exclusionReason === 'CARGO_INSTITUCIONAL';
-                  const exclusionLabel = getExclusionBadgeLabel(
-                    p.exclusionReason
-                  );
-                  const leaderTag = isFloorLeader(p.institutionalRole)
-                    ? getInstitutionalRoleLabel(p.institutionalRole)
-                    : null;
-                  const mandateTag = getMandateTransitionLabel(
-                    p.mandateStatus2027
-                  );
+          {(() => {
+            const isGovSort =
+              effectiveSortBy === 'gov-alignment-desc' ||
+              effectiveSortBy === 'gov-alignment-asc';
+            const isFidelSort = effectiveSortBy === 'party-alignment-desc';
+            return (
+              <div className="hidden rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] shadow-xs lg:block dark:border-[#273649] dark:bg-[#151F2B]">
+                <table className="w-full border-collapse text-left">
+                  <thead className="sticky top-20 z-20 bg-[#E2EFEF] dark:bg-[#1D2A3A]">
+                    <tr className="border-b-2 border-[#1A6B70] text-[11px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
+                      <th scope="col" className="w-10 py-3 pr-2 pl-3 text-right">
+                        #
+                      </th>
+                      <th scope="col" className="py-3 pr-3 pl-2">
+                        Parlamentar
+                      </th>
+                      <th scope="col" className="w-28 px-3 py-3 text-right">
+                        Desempenho
+                      </th>
+                      <th
+                        scope="col"
+                        className="w-24 px-3 py-3 text-right text-[#1A6B70] dark:text-[#3DA5AC]"
+                      >
+                        Match
+                      </th>
+                      <th
+                        scope="col"
+                        title="Alinhamento formal à orientação do Governo (Câmara)"
+                        className={`w-28 px-3 py-3 text-right transition-colors ${
+                          isGovSort
+                            ? 'bg-[#1A3A5C]/12 text-[#1A3A5C] dark:bg-[#7DA6D2]/18 dark:text-[#9FC2E8]'
+                            : 'text-[#1A3A5C] dark:text-[#7DA6D2]'
+                        }`}
+                      >
+                        Alinh. Gov.
+                      </th>
+                      <th
+                        scope="col"
+                        title="Fidelidade formal à orientação da bancada ou federação (Câmara)"
+                        className={`w-28 px-3 py-3 text-right transition-colors ${
+                          isFidelSort
+                            ? 'bg-[#9A4D10]/12 text-[#9A4D10] dark:bg-[#E39652]/18 dark:text-[#F4B678]'
+                            : 'text-[#9A4D10] dark:text-[#E39652]'
+                        }`}
+                      >
+                        Fidelidade
+                      </th>
+                      <th scope="col" className="w-24 px-3 py-3">
+                        Integridade
+                      </th>
+                      <th
+                        scope="col"
+                        className="w-24 py-3 pr-3 pl-2 text-right"
+                      >
+                        Ação
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                    {pageRows.map((p, idx) => {
+                      const globalRank = pageStart + idx + 1;
+                      const selected = isInCompare(p.id);
+                      const compareFull =
+                        compareIds.length >= MAX_COMPARE && !selected;
+                      const scoreColor = getObjectiveScoreColor(p.displayScore);
+                      const isExcluded = Boolean(p.excludedFromRanking);
+                      const isPresident =
+                        p.exclusionReason === 'CARGO_INSTITUCIONAL';
+                      const exclusionLabel = getExclusionBadgeLabel(
+                        p.exclusionReason
+                      );
+                      const leaderTag = isFloorLeader(p.institutionalRole)
+                        ? getInstitutionalRoleLabel(p.institutionalRole)
+                        : null;
+                      const mandateTag = getMandateTransitionLabel(
+                        p.mandateStatus2027
+                      );
+                      const govMetric = p.voteAlignment?.availableInHouse
+                        ? p.voteAlignment.govAlignment
+                        : null;
+                      const partyMetric = p.voteAlignment?.availableInHouse
+                        ? p.voteAlignment.partyAlignment
+                        : null;
 
-                  return (
-                    <tr
-                      key={p.id}
-                      onClick={() => {
-                        persistRankingPosition();
-                        router.push(`/parlamentar/${p.id}`);
-                      }}
-                      className="group cursor-pointer transition-colors even:bg-[#F7F4EC] hover:bg-[#F2EDE2] dark:even:bg-[#182330]/50 dark:hover:bg-[#1D2A3A]"
-                    >
-                      <td className="py-3 pr-2 pl-4 text-right font-mono text-xs text-[#57606A] tabular-nums dark:text-[#94A3B8]">
-                        {isExcluded ? '—' : globalRank}
-                      </td>
+                      return (
+                        <tr
+                          key={p.id}
+                          onClick={() => {
+                            persistRankingPosition();
+                            router.push(`/parlamentar/${p.id}`);
+                          }}
+                          className="group cursor-pointer transition-colors even:bg-[#F7F4EC] hover:bg-[#F2EDE2] dark:even:bg-[#182330]/50 dark:hover:bg-[#1D2A3A]"
+                        >
+                          <td className="py-3 pr-2 pl-3 text-right font-mono text-xs text-[#57606A] tabular-nums dark:text-[#94A3B8]">
+                            {isExcluded ? '—' : globalRank}
+                          </td>
 
-                      <td className="py-3 pr-4 pl-3">
-                        <div className="flex items-center gap-3">
-                          <ParliamentarianAvatar
-                            nome={p.nome}
-                            avatarUrl={p.avatarUrl}
-                          />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Link
-                                href={`/parlamentar/${p.id}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  persistRankingPosition();
-                                }}
-                                className="truncate text-sm font-semibold text-[#1B2430] group-hover:underline dark:text-[#E8EDF2]"
-                              >
-                                {p.nome}
-                              </Link>
-                              <AwardBadge
-                                score={p.objectiveScore}
-                                excludedFromRanking={p.excludedFromRanking}
-                                integrityFactor={p.integrityFactor}
-                                compact
+                          <td className="py-3 pr-3 pl-2">
+                            <div className="flex items-center gap-2.5">
+                              <ParliamentarianAvatar
+                                nome={p.nome}
+                                avatarUrl={p.avatarUrl}
                               />
-                              {leaderTag && (
-                                <span className="rounded-sm border border-[#1A6B70]/30 bg-[#1A6B70]/8 px-1.5 py-0.5 text-[10px] font-medium text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]">
-                                  {leaderTag}
-                                </span>
-                              )}
-                              {mandateTag &&
-                                (!isExcluded ||
-                                  p.mandateStatus2027 === 'NOVO_MANDATO') && (
-                                <span
-                                  className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-medium ${
-                                    p.mandateStatus2027 === 'NAO_CONTINUA'
-                                      ? 'border-[#DDD6C7] bg-[#E8EDF2] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A]/70 dark:text-[#94A3B8]'
-                                      : p.mandateStatus2027 === 'ELEITO_SENADOR' ||
-                                          p.mandateStatus2027 ===
-                                            'ELEITO_DEPUTADO' ||
-                                          p.mandateStatus2027 === 'NOVO_MANDATO'
-                                        ? 'border-[#1A6B70]/30 bg-[#1A6B70]/8 text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]'
-                                        : 'border-[#DDD6C7] bg-[#ECE7DC] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]'
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Link
+                                    href={`/parlamentar/${p.id}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      persistRankingPosition();
+                                    }}
+                                    className="truncate text-sm font-semibold text-[#1B2430] group-hover:underline dark:text-[#E8EDF2]"
+                                  >
+                                    {p.nome}
+                                  </Link>
+                                  <AwardBadge
+                                    score={p.objectiveScore}
+                                    excludedFromRanking={p.excludedFromRanking}
+                                    integrityFactor={p.integrityFactor}
+                                    compact
+                                  />
+                                  {leaderTag && (
+                                    <span className="rounded-sm border border-[#1A6B70]/30 bg-[#1A6B70]/8 px-1.5 py-0.5 text-[10px] font-medium text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]">
+                                      {leaderTag}
+                                    </span>
+                                  )}
+                                  {mandateTag &&
+                                    (!isExcluded ||
+                                      p.mandateStatus2027 ===
+                                        'NOVO_MANDATO') && (
+                                      <span
+                                        className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-medium ${
+                                          p.mandateStatus2027 === 'NAO_CONTINUA'
+                                            ? 'border-[#DDD6C7] bg-[#E8EDF2] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A]/70 dark:text-[#94A3B8]'
+                                            : p.mandateStatus2027 ===
+                                                  'ELEITO_SENADOR' ||
+                                                p.mandateStatus2027 ===
+                                                  'ELEITO_DEPUTADO' ||
+                                                p.mandateStatus2027 ===
+                                                  'NOVO_MANDATO'
+                                              ? 'border-[#1A6B70]/30 bg-[#1A6B70]/8 text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]'
+                                              : 'border-[#DDD6C7] bg-[#ECE7DC] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]'
+                                        }`}
+                                      >
+                                        {mandateTag}
+                                      </span>
+                                    )}
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                                  <span className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                                    {p.partido}-{p.uf}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center rounded-sm px-1.5 py-0.25 text-[10px] font-semibold ${
+                                      p.casa === 'camara'
+                                        ? 'bg-[#E3F1F1] text-[#145357] dark:bg-[#1A6B70]/25 dark:text-[#52B8BF]'
+                                        : 'bg-[#E3EAF4] text-[#1A3A5C] dark:bg-[#1A3A5C]/45 dark:text-[#7DA6D2]'
+                                    }`}
+                                  >
+                                    {getHouseLabel(p.casa)}
+                                  </span>
+                                  {p.idade ? <span>· {p.idade}a</span> : null}
+                                  {effectiveSortBy === 'votes-desc' &&
+                                  p.votosEleicao &&
+                                  !p.votosEstimados ? (
+                                    <span>
+                                      · {formatVotes(p.votosEleicao)} votos
+                                    </span>
+                                  ) : null}
+                                </div>
+                                {isExcluded && exclusionLabel && (
+                                  <div className="mt-1 inline-block rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 text-[10px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]">
+                                    {exclusionLabel}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* 1. Desempenho */}
+                          <td className="px-3 py-3 text-right">
+                            {isExcluded ? (
+                              <span className="font-serif text-xs text-[#57606A] dark:text-[#94A3B8]">
+                                —
+                              </span>
+                            ) : (
+                              <>
+                                <div
+                                  className={`font-serif text-base font-semibold tabular-nums ${scoreColor.textClass}`}
+                                >
+                                  {formatScore(p.displayScore)}
+                                </div>
+                                <div className="mt-1 ml-auto h-[3px] w-16 bg-[#DDD6C7] dark:bg-[#273649]">
+                                  <div
+                                    className={`h-full ${scoreColor.barClass}`}
+                                    style={{
+                                      width: `${Math.min(100, p.displayScore * 10)}%`,
+                                    }}
+                                  />
+                                </div>
+                                {p.isPartialData && (
+                                  <div
+                                    title={
+                                      p.partialReason ??
+                                      'Nota parcial: verifique a cobertura de pilares no perfil.'
+                                    }
+                                    className="mt-1 inline-block rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 font-mono text-[9px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
+                                  >
+                                    {(p.availablePillarsCount ?? 5) === 4
+                                      ? 'Parcial 4/5'
+                                      : 'Parcial'}
+                                  </div>
+                                )}
+                                {(() => {
+                                  const sortPillarMap: Partial<
+                                    Record<
+                                      SortOption,
+                                      { key: PillarKey; label: string }
+                                    >
+                                  > = {
+                                    'atuacao-desc': {
+                                      key: 'atuacao',
+                                      label: 'Atuação',
+                                    },
+                                    'producao-desc': {
+                                      key: 'producao',
+                                      label: 'Produção',
+                                    },
+                                    'gastos-desc': {
+                                      key: 'eficienciaGastos',
+                                      label: 'Gastos',
+                                    },
+                                    'transparencia-desc': {
+                                      key: 'transparencia',
+                                      label: 'Transp.',
+                                    },
+                                    'mordomias-desc': {
+                                      key: 'privilegios',
+                                      label: 'Mordomias',
+                                    },
+                                  };
+                                  const activeSortPillar =
+                                    sortPillarMap[effectiveSortBy];
+                                  if (!activeSortPillar) return null;
+                                  const pVal = p.pillars[activeSortPillar.key];
+                                  return (
+                                    <div className="mt-0.5 font-mono text-[10px] text-[#1A6B70] dark:text-[#3DA5AC]">
+                                      {activeSortPillar.label}:{' '}
+                                      {pVal === null ? '—' : formatScore(pVal)}
+                                    </div>
+                                  );
+                                })()}
+                              </>
+                            )}
+                          </td>
+
+                          {/* 2. Match (Verde-petróleo) */}
+                          <td className="px-3 py-3 text-right">
+                            {isPresident ? (
+                              <span className="font-serif text-xs text-[#57606A] dark:text-[#94A3B8]">
+                                —
+                              </span>
+                            ) : (
+                              <>
+                                <div className="font-serif text-base font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                                  {p.matchPct}%
+                                </div>
+                                <div className="mt-1 ml-auto h-[3px] w-14 bg-[#DDD6C7] dark:bg-[#273649]">
+                                  <div
+                                    className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
+                                    style={{ width: `${p.matchPct}%` }}
+                                  />
+                                </div>
+                                <div
+                                  title={
+                                    p.matchBreakdown.totalVotesCast === 0
+                                      ? 'Sem votos nos Projetos-Chave · estimado pela linha partidária'
+                                      : `${p.matchBreakdown.totalVotesCast} votação(ões) avaliada(s) nos Projetos-Chave`
+                                  }
+                                  className="mt-1 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]"
+                                >
+                                  {p.matchBreakdown.totalVotesCast === 0
+                                    ? 'base part.'
+                                    : `${p.matchBreakdown.totalVotesCast} v.`}
+                                </div>
+                              </>
+                            )}
+                          </td>
+
+                          {/* 3. Alinhamento ao Governo (Azul-marinho / Azul-ardósia) */}
+                          <td
+                            className={`px-3 py-3 text-right transition-colors ${
+                              isGovSort
+                                ? 'bg-[#1A3A5C]/[0.06] dark:bg-[#7DA6D2]/[0.09]'
+                                : ''
+                            }`}
+                          >
+                            {!govMetric || govMetric.totalEvaluatedVotes === 0 ? (
+                              <span
+                                title={
+                                  p.casa === 'senado'
+                                    ? 'Indisponível na API oficial do Senado'
+                                    : 'Sem votações com orientação formal do Governo'
+                                }
+                                className="font-mono text-xs text-[#94A3B8] dark:text-[#57606A]"
+                              >
+                                —
+                              </span>
+                            ) : govMetric.lowCoverage ? (
+                              <span
+                                title={`Amostra insuficiente: apenas ${govMetric.totalEvaluatedVotes} votação(ões) com orientação formal do Governo`}
+                                className="inline-block rounded-sm border border-[#DDD6C7] bg-[#ECE7DC] px-1.5 py-0.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]"
+                              >
+                                &lt;5 v.
+                              </span>
+                            ) : (
+                              <>
+                                <div
+                                  className={`font-serif tabular-nums text-[#1A3A5C] dark:text-[#7DA6D2] ${
+                                    isGovSort
+                                      ? 'text-[17px] font-bold'
+                                      : 'text-base font-semibold'
                                   }`}
                                 >
-                                  {mandateTag}
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
-                              <span className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
-                                {p.partido}-{p.uf}
-                              </span>
-                              <span
-                                className={`inline-flex items-center rounded-sm px-1.5 py-0.25 text-[10px] font-semibold ${
-                                  p.casa === 'camara'
-                                    ? 'bg-[#E3F1F1] text-[#145357] dark:bg-[#1A6B70]/25 dark:text-[#52B8BF]'
-                                    : 'bg-[#E3EAF4] text-[#1A3A5C] dark:bg-[#1A3A5C]/45 dark:text-[#7DA6D2]'
-                                }`}
-                              >
-                                {getHouseLabel(p.casa)}
-                              </span>
-                              {p.idade ? <span>· {p.idade} anos</span> : null}
-                              {effectiveSortBy === 'votes-desc' &&
-                              p.votosEleicao &&
-                              !p.votosEstimados ? (
-                                <span>
-                                  · {formatVotes(p.votosEleicao)} votos
-                                </span>
-                              ) : null}
-                            </div>
-                            {isExcluded && exclusionLabel && (
-                              <div className="mt-1 inline-block rounded-sm border border-[#DDD6C7] bg-[#E8EDF2] px-1.5 py-0.5 text-[10px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#DDD6C7]">
-                                {exclusionLabel}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 text-right">
-                        {isExcluded ? (
-                          <span className="font-serif text-xs text-[#57606A] dark:text-[#94A3B8]">
-                            —
-                          </span>
-                        ) : (
-                          <>
-                            <div
-                              className={`font-serif text-base font-semibold tabular-nums ${scoreColor.textClass}`}
-                            >
-                              {formatScore(p.displayScore)}
-                            </div>
-                            <div className="mt-1 ml-auto h-[3px] w-20 bg-[#DDD6C7] dark:bg-[#273649]">
-                              <div
-                                className={`h-full ${scoreColor.barClass}`}
-                                style={{
-                                  width: `${Math.min(100, p.displayScore * 10)}%`,
-                                }}
-                              />
-                            </div>
-                            {p.isPartialData && (
-                              <div
-                                title={
-                                  p.partialReason ??
-                                  'Nota parcial: verifique a cobertura de pilares no perfil.'
-                                }
-                                className="mt-1 inline-block rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1.5 py-0.5 font-mono text-[10px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
-                              >
-                                {(p.availablePillarsCount ?? 5) === 4
-                                  ? 'Parcial (4/5 pilares)'
-                                  : 'Dado parcial'}
-                              </div>
-                            )}
-                            {(() => {
-                              const sortPillarMap: Partial<
-                                Record<SortOption, { key: PillarKey; label: string }>
-                              > = {
-                                'atuacao-desc': { key: 'atuacao', label: 'Atuação' },
-                                'producao-desc': { key: 'producao', label: 'Produção' },
-                                'gastos-desc': { key: 'eficienciaGastos', label: 'Gastos' },
-                                'transparencia-desc': { key: 'transparencia', label: 'Transp.' },
-                                'mordomias-desc': { key: 'privilegios', label: 'Mordomias' },
-                              };
-                              const activeSortPillar = sortPillarMap[effectiveSortBy];
-                              if (!activeSortPillar) return null;
-                              const pVal = p.pillars[activeSortPillar.key];
-                              return (
-                                <div className="mt-0.5 font-mono text-[10px] text-[#1A6B70] dark:text-[#3DA5AC]">
-                                  {activeSortPillar.label}:{' '}
-                                  {pVal === null ? '—' : formatScore(pVal)}
+                                  {govMetric.alignmentPct
+                                    ?.toFixed(1)
+                                    .replace('.', ',')}
+                                  %
                                 </div>
-                              );
-                            })()}
-                          </>
-                        )}
-                      </td>
+                                <div className="mt-1 ml-auto h-[3px] w-14 bg-[#DDD6C7] dark:bg-[#273649]">
+                                  <div
+                                    className="h-full bg-[#1A3A5C] dark:bg-[#7DA6D2]"
+                                    style={{
+                                      width: `${Math.min(100, govMetric.alignmentPct ?? 0)}%`,
+                                    }}
+                                  />
+                                </div>
+                                <div
+                                  title={`${govMetric.alignedVotes} alinhadas de ${govMetric.totalEvaluatedVotes} votações com orientação formal do Governo`}
+                                  className="mt-1 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]"
+                                >
+                                  {govMetric.totalEvaluatedVotes} v.
+                                </div>
+                              </>
+                            )}
+                          </td>
 
-                      <td className="px-4 py-3 text-right">
-                        {isPresident ? (
-                          <span className="font-serif text-xs text-[#57606A] dark:text-[#94A3B8]">
-                            —
-                          </span>
-                        ) : (
-                          <>
-                            <div className="font-serif text-base font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
-                              {p.matchPct}%
-                            </div>
-                            <div className="mt-1 ml-auto h-[3px] w-16 bg-[#DDD6C7] dark:bg-[#273649]">
-                              <div
-                                className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
-                                style={{ width: `${p.matchPct}%` }}
-                              />
-                            </div>
-                            <div className="mt-1 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
-                              {p.matchBreakdown.totalVotesCast === 0
-                                ? '0 votos · base partidária'
-                                : `${p.matchBreakdown.totalVotesCast} voto(s)`}
-                            </div>
-                          </>
-                        )}
-                      </td>
+                          {/* 4. Fidelidade à Bancada (Âmbar / Ocre editorial) */}
+                          <td
+                            className={`px-3 py-3 text-right transition-colors ${
+                              isFidelSort
+                                ? 'bg-[#9A4D10]/[0.06] dark:bg-[#E39652]/[0.09]'
+                                : ''
+                            }`}
+                          >
+                            {!partyMetric ||
+                            partyMetric.totalEvaluatedVotes === 0 ? (
+                              <span
+                                title={
+                                  p.casa === 'senado'
+                                    ? 'Indisponível na API oficial do Senado'
+                                    : 'Sem orientação partidária individual registrada (ex.: bloco com sigla truncada na API)'
+                                }
+                                className="font-mono text-xs text-[#94A3B8] dark:text-[#57606A]"
+                              >
+                                —
+                              </span>
+                            ) : partyMetric.lowCoverage ? (
+                              <span
+                                title={`Amostra insuficiente: apenas ${partyMetric.totalEvaluatedVotes} votação(ões) com orientação formal da bancada`}
+                                className="inline-block rounded-sm border border-[#DDD6C7] bg-[#ECE7DC] px-1.5 py-0.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]"
+                              >
+                                &lt;5 v.
+                              </span>
+                            ) : (
+                              <>
+                                <div
+                                  className={`font-serif tabular-nums text-[#9A4D10] dark:text-[#E39652] ${
+                                    isFidelSort
+                                      ? 'text-[17px] font-bold'
+                                      : 'text-base font-semibold'
+                                  }`}
+                                >
+                                  {partyMetric.alignmentPct
+                                    ?.toFixed(1)
+                                    .replace('.', ',')}
+                                  %
+                                </div>
+                                <div className="mt-1 ml-auto h-[3px] w-14 bg-[#DDD6C7] dark:bg-[#273649]">
+                                  <div
+                                    className="h-full bg-[#9A4D10] dark:bg-[#E39652]"
+                                    style={{
+                                      width: `${Math.min(100, partyMetric.alignmentPct ?? 0)}%`,
+                                    }}
+                                  />
+                                </div>
+                                <div
+                                  title={`${partyMetric.alignedVotes} alinhadas de ${partyMetric.totalEvaluatedVotes} votações com orientação formal da bancada/federação`}
+                                  className="mt-1 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]"
+                                >
+                                  {partyMetric.totalEvaluatedVotes} v.
+                                </div>
+                              </>
+                            )}
+                          </td>
 
-                      <td className="px-4 py-3">
-                        <IntegrityBadge
-                          factor={p.integrityFactor}
-                          processLabel={p.integrityProcess}
-                          compact
-                          minimalClean
-                        />
-                      </td>
+                          {/* 5. Integridade */}
+                          <td className="px-3 py-3">
+                            <IntegrityBadge
+                              factor={p.integrityFactor}
+                              processLabel={p.integrityProcess}
+                              compact
+                              minimalClean
+                            />
+                          </td>
 
-                      <td className="py-3 pr-4 pl-2 text-right">
-                        <button
-                          type="button"
-                          disabled={compareFull}
-                          aria-pressed={selected}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleCompare(p.id);
-                          }}
-                          className={`cursor-pointer rounded px-2 py-1 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
-                            selected
-                              ? 'bg-[#E3F1F1] font-semibold text-[#145357] dark:bg-[#1A6B70]/25 dark:text-[#52B8BF]'
-                              : 'font-medium text-[#1A6B70] hover:bg-[#E3F1F1] hover:text-[#145357] dark:text-[#3DA5AC] dark:hover:bg-[#1D2A3A] dark:hover:text-[#52B8BF]'
-                          }`}
-                        >
-                          {selected ? '✓ Na lista' : '+ Comparar'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          {/* 6. Ação */}
+                          <td className="py-3 pr-3 pl-2 text-right">
+                            <button
+                              type="button"
+                              disabled={compareFull}
+                              aria-pressed={selected}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleCompare(p.id);
+                              }}
+                              className={`cursor-pointer rounded px-2 py-1 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                                selected
+                                  ? 'bg-[#E3F1F1] font-semibold text-[#145357] dark:bg-[#1A6B70]/25 dark:text-[#52B8BF]'
+                                  : 'font-medium text-[#1A6B70] hover:bg-[#E3F1F1] hover:text-[#145357] dark:text-[#3DA5AC] dark:hover:bg-[#1D2A3A] dark:hover:text-[#52B8BF]'
+                              }`}
+                            >
+                              {selected ? '✓ Na lista' : '+ Comparar'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
 
-          {/* Mobile List */}
-          <div className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] md:hidden dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
+          {/* Mobile & Tablet List */}
+          <div className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] lg:hidden dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
             {pageRows.map((p, idx) => {
               const globalRank = pageStart + idx + 1;
               const selected = isInCompare(p.id);
@@ -1210,8 +1477,8 @@ export function RankingDashboard() {
                     </button>
                   </div>
 
-                  <div className="mt-2.5 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-5">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-4">
                       <div>
                         <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
                           Desempenho
@@ -1233,19 +1500,58 @@ export function RankingDashboard() {
                                 className="ml-1.5 rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 font-mono text-[9px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
                               >
                                 {(p.availablePillarsCount ?? 5) === 4
-                                  ? 'Parcial (4/5)'
-                                  : 'Dado parcial'}
+                                  ? 'Parcial 4/5'
+                                  : 'Parcial'}
                               </span>
                             )}
                           </>
                         )}
                       </div>
                       <div>
-                        <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
+                        <span className="block text-[10px] tracking-wide text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
                           Match
                         </span>
                         <span className="font-serif text-base font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
                           {isPresident ? '—' : `${p.matchPct}%`}
+                        </span>
+                      </div>
+                      <div
+                        className={
+                          effectiveSortBy === 'gov-alignment-desc' ||
+                          effectiveSortBy === 'gov-alignment-asc'
+                            ? 'rounded-sm bg-[#1A3A5C]/10 px-1.5 py-0.5 dark:bg-[#7DA6D2]/15'
+                            : ''
+                        }
+                      >
+                        <span className="block text-[10px] tracking-wide text-[#1A3A5C] uppercase dark:text-[#7DA6D2]">
+                          Gov.
+                        </span>
+                        <span className="font-serif text-base font-semibold text-[#1A3A5C] tabular-nums dark:text-[#7DA6D2]">
+                          {p.voteAlignment?.availableInHouse &&
+                          p.voteAlignment.govAlignment &&
+                          !p.voteAlignment.govAlignment.lowCoverage &&
+                          p.voteAlignment.govAlignment.alignmentPct !== null
+                            ? `${p.voteAlignment.govAlignment.alignmentPct.toFixed(0)}%`
+                            : '—'}
+                        </span>
+                      </div>
+                      <div
+                        className={
+                          effectiveSortBy === 'party-alignment-desc'
+                            ? 'rounded-sm bg-[#9A4D10]/10 px-1.5 py-0.5 dark:bg-[#E39652]/15'
+                            : ''
+                        }
+                      >
+                        <span className="block text-[10px] tracking-wide text-[#9A4D10] uppercase dark:text-[#E39652]">
+                          Fidel.
+                        </span>
+                        <span className="font-serif text-base font-semibold text-[#9A4D10] tabular-nums dark:text-[#E39652]">
+                          {p.voteAlignment?.availableInHouse &&
+                          p.voteAlignment.partyAlignment &&
+                          !p.voteAlignment.partyAlignment.lowCoverage &&
+                          p.voteAlignment.partyAlignment.alignmentPct !== null
+                            ? `${p.voteAlignment.partyAlignment.alignmentPct.toFixed(0)}%`
+                            : '—'}
                         </span>
                       </div>
                     </div>

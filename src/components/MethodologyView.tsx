@@ -606,6 +606,60 @@ export function MethodologyView() {
           </ul>
         </div>
 
+        <div className="mt-4 space-y-2 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+          <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Diferença entre Match Ideológico, Orientação Formal e Tendência Observada
+          </h3>
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Match Ideológico:
+              </strong>{' '}
+              compatibilidade entre as posições escolhidas pelo próprio leitor
+              (8 eixos + Projetos-Chave) e os votos/vetor do parlamentar. Não
+              altera a Nota de Desempenho.
+            </li>
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Orientação formal de liderança (Fidelidade à bancada e Alinhamento ao Governo):
+              </strong>{' '}
+              aderência do voto nominal à orientação oficialmente registrada
+              antes da votação na Câmara dos Deputados (
+              <code className="font-mono">votacoesOrientacoes-{'{ano}'}.json</code>
+              ). Votações sem orientação formal ou com orientação{' '}
+              <code className="font-mono">Liberado</code> são excluídas do
+              denominador; <code className="font-mono">Abstenção</code> e{' '}
+              <code className="font-mono">Ausência</code> são contabilizadas
+              separadamente; <code className="font-mono">Obstrução</code> só
+              conta como alinhada quando a própria orientação formal é{' '}
+              <code className="font-mono">Obstrução</code> (nunca tratada como{' '}
+              <code className="font-mono">Não</code>). Amostras com menos de 5
+              votações avaliáveis são sinalizadas como cobertura insuficiente.
+            </li>
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Tendência observada por bancada:
+              </strong>{' '}
+              descrição estatística de como a maioria dos membros de um partido
+              votou efetivamente em determinado projeto-chave (exibida em{' '}
+              <code className="font-mono">/votacoes</code>). Nunca substitui uma
+              orientação formal ausente.
+            </li>
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Limitações oficiais conhecidas:
+              </strong>{' '}
+              a API de Dados Abertos do Senado Federal não disponibiliza
+              endpoint estruturado de orientações formais (por isso senadores
+              aparecem como indisponíveis). Na Câmara, alguns arquivos anuais em
+              lote registram blocos parlamentares com sigla truncada (ex.:{' '}
+              <code className="font-mono">Bl UniPpPsd...</code>); nesses casos,
+              não tentamos adivinhar a orientação individual de cada partido do
+              bloco.
+            </li>
+          </ul>
+        </div>
+
         <div className="mt-4 flex flex-col justify-between gap-3 border border-[#DDD6C7] border-l-4 border-l-[#1A6B70] bg-[#FAF8F3] px-4 py-3.5 sm:flex-row sm:items-center dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B]">
           <div className="text-xs text-[#57606A] dark:text-[#94A3B8]">
             <strong className="text-[#1B2430] dark:text-[#E8EDF2]">

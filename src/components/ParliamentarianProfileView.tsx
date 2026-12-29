@@ -1586,6 +1586,117 @@ export function ParliamentarianProfileView({
         </div>
       </section>
 
+      {/* Alinhamento formal em votações (bancada e governo) */}
+      {p.voteAlignment && (
+        <section
+          aria-label="Alinhamento formal em votações"
+          className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]"
+        >
+          <div>
+            <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Alinhamento formal em votações (bancada e governo)
+            </h2>
+            <p className="mt-0.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+              Aderência do voto nominal às orientações formais registradas pelas
+              lideranças
+              {p.voteAlignment.yearsIncluded.length > 0
+                ? ` (${p.voteAlignment.yearsIncluded[0]}–${p.voteAlignment.yearsIncluded[p.voteAlignment.yearsIncluded.length - 1]})`
+                : ''}
+              . Separado do <strong>Match Ideológico</strong> e sem qualquer
+              impacto na <strong>Nota de Desempenho</strong>.
+            </p>
+          </div>
+
+          {!p.voteAlignment.availableInHouse ? (
+            <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-3 text-xs text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Indisponível para o Senado Federal:
+              </strong>{' '}
+              {p.voteAlignment.source}. Nenhum valor é estimado por maioria de
+              votos.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {(
+                [
+                  {
+                    label: 'Fidelidade à bancada / federação',
+                    metric: p.voteAlignment.partyAlignment,
+                  },
+                  {
+                    label: 'Alinhamento ao Governo',
+                    metric: p.voteAlignment.govAlignment,
+                  },
+                ] as const
+              ).map(({ label, metric }) => (
+                <div
+                  key={label}
+                  className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 dark:border-[#273649] dark:bg-[#151F2B]"
+                >
+                  <p className="text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+                    {label}
+                  </p>
+                  {!metric || metric.totalEvaluatedVotes === 0 ? (
+                    <>
+                      <p className="mt-1.5 font-serif text-2xl font-semibold text-[#57606A] dark:text-[#94A3B8]">
+                        —
+                      </p>
+                      <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                        Sem votações com orientação formal individual registrada
+                        (ex.: partidos em blocos parlamentares com sigla
+                        truncada na API).
+                      </p>
+                    </>
+                  ) : metric.lowCoverage ? (
+                    <>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className="rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-2 py-0.5 font-mono text-[11px] font-medium text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+                          Amostra insuficiente (&lt; 5 votações)
+                        </span>
+                      </div>
+                      <p className="mt-1.5 font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                        {metric.alignedVotes} de {metric.totalEvaluatedVotes}{' '}
+                        votações avaliáveis · {metric.abstencoes} abst. ·{' '}
+                        {metric.obstrucoes} obstr.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-1 font-serif text-3xl font-semibold text-[#1A3A5C] tabular-nums dark:text-[#E8EDF2]">
+                        {metric.alignmentPct?.toFixed(1).replace('.', ',')}%
+                      </p>
+                      <div className="mt-2 h-[3px] w-full bg-[#DDD6C7] dark:bg-[#273649]">
+                        <div
+                          className="h-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
+                          style={{
+                            width: `${Math.min(100, metric.alignmentPct ?? 0)}%`,
+                          }}
+                        />
+                      </div>
+                      <p className="mt-2 font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                        {metric.alignedVotes} alinhadas de{' '}
+                        {metric.totalEvaluatedVotes} avaliáveis ·{' '}
+                        {metric.divergentVotes} diverg. · {metric.abstencoes}{' '}
+                        abst. · {metric.obstrucoes} obstr.
+                      </p>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <p className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+            Votações sem orientação formal ou com orientação{' '}
+            <code className="font-mono">Liberado</code> são excluídas do
+            denominador. <code className="font-mono">Obstrução</code> só conta
+            como alinhada quando a própria orientação formal é{' '}
+            <code className="font-mono">Obstrução</code>. Fonte:{' '}
+            {p.voteAlignment.source}.
+          </p>
+        </section>
+      )}
+
       {/* 8-Axis Ideological Alignment */}
       <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

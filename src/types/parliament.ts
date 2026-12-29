@@ -246,6 +246,41 @@ export type VotePosition =
   | 'OBSTRUCAO'
   | 'AUSENTE';
 
+export type FormalOrientationValue = 'SIM' | 'NAO' | 'OBSTRUCAO' | 'LIBERADO';
+
+export interface FormalAlignmentMetric {
+  alignmentPct: number | null;
+  totalEvaluatedVotes: number;
+  alignedVotes: number;
+  divergentVotes: number;
+  abstencoes: number;
+  obstrucoes: number;
+  ausencias: number;
+  lowCoverage: boolean;
+}
+
+export interface ParliamentarianVoteAlignment {
+  partyAlignment: FormalAlignmentMetric | null;
+  govAlignment: FormalAlignmentMetric | null;
+  yearsIncluded: number[];
+  source: string;
+  availableInHouse: boolean;
+}
+
+export interface KeyBillFormalOrientation {
+  camaraVotacaoId?: string;
+  govOrientation: FormalOrientationValue | null;
+  partyOrientations: Record<string, FormalOrientationValue>;
+  senadoAvailable: boolean;
+}
+
+export type GovAlignmentBand =
+  | 'todos'
+  | 'alto'
+  | 'medio'
+  | 'baixo'
+  | 'indisponivel';
+
 export type UserBillPosition = 'SIM' | 'NAO';
 export type UserBillPositions = Record<string, UserBillPosition>;
 
@@ -336,6 +371,7 @@ export interface ParliamentarianRaw {
   yearlyHistory?: YearlyMandatePoint[];
   ideology: IdeologyProfile;
   votes: ParliamentarianVote[];
+  voteAlignment?: ParliamentarianVoteAlignment;
 }
 
 export interface Parliamentarian extends ParliamentarianRaw {
@@ -358,6 +394,14 @@ export interface CongressCatalogMeta {
   legislaturaAtual?: number;
   availableLegislatures?: (57 | 58)[];
   archivedCount?: number;
+  keyBillOrientations?: Record<string, KeyBillFormalOrientation>;
+  orientationsCoverage?: {
+    camaraRollCallsWithOrientation: number;
+    camaraRollCallsWithoutOrientation: number;
+    camaraDeputiesWithPartyAlignment: number;
+    camaraDeputiesWithGovAlignment: number;
+    senadoAvailable: boolean;
+  };
 }
 
 export type SortOption =
@@ -365,6 +409,9 @@ export type SortOption =
   | 'objective-asc'
   | 'match-desc'
   | 'match-asc'
+  | 'party-alignment-desc'
+  | 'gov-alignment-desc'
+  | 'gov-alignment-asc'
   | 'atuacao-desc'
   | 'producao-desc'
   | 'gastos-desc'
@@ -387,5 +434,6 @@ export interface ParliamentFilterParams {
   integridade?: IntegrityFilterOption;
   minPillar?: PillarKey | 'todos';
   minPillarScore?: number;
+  govAlignmentBand?: GovAlignmentBand;
   showExcluded?: boolean;
 }

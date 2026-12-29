@@ -67,9 +67,11 @@ jobs:
             npm run sync:votes
             npm run sync:transition2027
             npm run sync:proceedings
+            npm run sync:orientations
           else
             echo "58.ª Legislatura já está ativa; pulando sync:transition2027."
             npm run sync:proceedings
+            npm run sync:orientations
           fi
 
       - name: Verify snapshot integrity and unit tests

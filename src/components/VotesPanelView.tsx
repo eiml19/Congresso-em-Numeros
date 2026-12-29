@@ -19,7 +19,13 @@ import {
 } from '@/lib/scoring';
 import { formatPeriodLabel } from '@/lib/legislature';
 import { buildBillRollCallSummaries } from '@/lib/votesAnalytics';
-import type { HouseType, IdeologyAxis, VotePosition } from '@/types/parliament';
+import { formatFormalOrientationLabel } from '@/lib/voteAlignment';
+import type {
+  FormalOrientationValue,
+  HouseType,
+  IdeologyAxis,
+  VotePosition,
+} from '@/types/parliament';
 import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 
 const PAGE_SIZE = 25;
@@ -49,6 +55,40 @@ function VotePill({ voto }: { voto: VotePosition }) {
   }
   return (
     <span className="inline-flex items-center rounded-sm border border-[#DDD6C7] bg-[#ECE7DC] px-2 py-0.5 text-[11px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]">
+      {label}
+    </span>
+  );
+}
+
+function OrientationBadge({
+  orientation,
+}: {
+  orientation: FormalOrientationValue | null | undefined;
+}) {
+  const label = formatFormalOrientationLabel(orientation);
+  if (orientation === 'SIM') {
+    return (
+      <span className="inline-flex items-center rounded-sm border border-[#1A6B70]/35 bg-[#1A6B70]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1A6B70] dark:border-[#3DA5AC]/35 dark:bg-[#3DA5AC]/15 dark:text-[#52B8BF]">
+        {label}
+      </span>
+    );
+  }
+  if (orientation === 'NAO') {
+    return (
+      <span className="inline-flex items-center rounded-sm border border-[#B33A3A]/30 bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-semibold text-[#B33A3A] dark:border-[#DF6A6A]/35 dark:bg-[#450A0A]/60 dark:text-[#DF6A6A]">
+        {label}
+      </span>
+    );
+  }
+  if (orientation === 'OBSTRUCAO') {
+    return (
+      <span className="inline-flex items-center rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-semibold text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]">
+        {label}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-sm border border-[#DDD6C7] bg-[#ECE7DC] px-2 py-0.5 text-[10px] font-medium text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#94A3B8]">
       {label}
     </span>
   );
@@ -156,10 +196,11 @@ export function VotesPanelView() {
           coletados das APIs oficiais da Câmara e do Senado.
         </p>
         <p className="rounded-sm border border-[#DDD6C7] border-l-[3px] border-l-[#1A6B70] bg-[#FAF8F3] px-3.5 py-2 text-xs text-[#57606A] dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B] dark:text-[#94A3B8]">
-          <strong>Nota de transparência:</strong> as tendências por partido
-          mostradas abaixo refletem a distribuição dos votos efetivos da bancada
-          (não são orientações formais de liderança nem de governo, pois essas
-          orientações ainda não são coletadas em lote neste snapshot).
+          <strong>Orientação formal × tendência observada:</strong> na Câmara,
+          exibimos separadamente a orientação formal registrada pelas lideranças
+          (Governo e partidos/federações) e a tendência observada pelos votos
+          efetivos. A API do Senado Federal não disponibiliza orientações
+          formais — para o Senado, exibimos apenas os votos efetivos.
         </p>
       </section>
 
@@ -364,6 +405,73 @@ export function VotesPanelView() {
                   </div>
                 </div>
               </div>
+
+              {/* Orientação formal de liderança (Câmara) */}
+              {(() => {
+                const formal =
+                  catalogMeta?.keyBillOrientations?.[activeSummary.bill.id];
+                const hasCamara = activeSummary.casas.includes('camara');
+                const partyEntries = formal
+                  ? Object.entries(formal.partyOrientations).sort(([a], [b]) =>
+                      a.localeCompare(b, 'pt-BR')
+                    )
+                  : [];
+
+                return (
+                  <div className="space-y-3 rounded-sm border border-[#DDD6C7] border-l-4 border-l-[#1A3A5C] bg-[#FAF8F3] p-4 dark:border-[#273649] dark:border-l-[#7DA6D2] dark:bg-[#151F2B]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-serif text-lg font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                          Orientação formal de liderança
+                        </h3>
+                        <p className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                          Posição oficial registrada antes da votação —
+                          diferente da tendência observada abaixo.
+                        </p>
+                      </div>
+                      {hasCamara && formal && (
+                        <div className="flex items-center gap-2 rounded-sm border border-[#DDD6C7] bg-[#F4F1EA] px-3 py-1.5 text-xs dark:border-[#273649] dark:bg-[#0E151D]">
+                          <span className="font-medium text-[#57606A] dark:text-[#94A3B8]">
+                            Governo (Câmara):
+                          </span>
+                          <OrientationBadge orientation={formal.govOrientation} />
+                        </div>
+                      )}
+                    </div>
+
+                    {hasCamara && formal && partyEntries.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {partyEntries.map(([partyLabel, ori]) => (
+                          <div
+                            key={partyLabel}
+                            className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDD6C7] bg-[#F4F1EA] px-2.5 py-1 text-xs dark:border-[#273649] dark:bg-[#0E151D]"
+                          >
+                            <span className="font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                              {partyLabel}
+                            </span>
+                            <OrientationBadge orientation={ori} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : hasCamara ? (
+                      <p className="text-xs text-[#57606A] dark:text-[#94A3B8]">
+                        Nenhuma orientação partidária individual registrada no
+                        endpoint oficial desta votação (pode constar apenas
+                        bloco/liderança geral).
+                      </p>
+                    ) : null}
+
+                    {activeSummary.casas.includes('senado') && (
+                      <p className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                        <strong>Senado Federal:</strong> a API de Dados Abertos
+                        do Senado não disponibiliza orientações formais de
+                        liderança — abaixo constam apenas os votos efetivos
+                        registrados.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Tendência observada por bancada */}
               <div className="space-y-3">

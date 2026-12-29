@@ -1,5 +1,6 @@
 import type {
   GenderType,
+  GovAlignmentBand,
   HouseType,
   IntegrityFilterOption,
   PillarKey,
@@ -19,6 +20,7 @@ export interface SavedRankingState {
   espectro: PoliticalSpectrum | 'todos';
   integridade: IntegrityFilterOption;
   minPillar: PillarKey | 'todos';
+  govAlignmentBand?: GovAlignmentBand;
   showExcluded: boolean;
   showMoreFilters: boolean;
   sortBy: SortOption;

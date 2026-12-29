@@ -89,6 +89,8 @@ export interface PartyRankingRow {
   prataCount: number;
   bronzeCount: number;
   condenadosCount: number;
+  govAlignmentPct: number | null;
+  govAlignmentCount: number;
   melhorParlamentar: { id: string; nome: string; nota: number } | null;
 }
 
@@ -115,6 +117,23 @@ function summarizeGroup(
   for (const p of members) {
     if (p.integrityFactor < 1.0) condenadosCount++;
   }
+
+  const govValues = members
+    .map((p) =>
+      p.voteAlignment?.availableInHouse &&
+      p.voteAlignment.govAlignment &&
+      !p.voteAlignment.govAlignment.lowCoverage
+        ? p.voteAlignment.govAlignment.alignmentPct
+        : null
+    )
+    .filter((v): v is number => v !== null);
+  const govAlignmentCount = govValues.length;
+  const govAlignmentPct =
+    govAlignmentCount > 0
+      ? Math.round(
+          (govValues.reduce((acc, v) => acc + v, 0) / govAlignmentCount) * 10
+        ) / 10
+      : null;
 
   for (const p of eligible) {
     const score = ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore;
@@ -146,6 +165,8 @@ function summarizeGroup(
     prataCount,
     bronzeCount,
     condenadosCount,
+    govAlignmentPct,
+    govAlignmentCount,
     melhorParlamentar: best,
   };
 }
