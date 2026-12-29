@@ -1,6 +1,14 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Link, useTransitionRouter } from 'next-view-transitions';
 import {
@@ -57,6 +65,7 @@ import {
   consumeRankingStateIfRestoring,
   saveRankingState,
 } from '@/lib/rankingState';
+import type { RankingInitialData } from '@/lib/snapshotServer';
 import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
 import { LegislatureSelector } from '@/components/LegislatureSelector';
 import { IdeologyEnginePanel } from '@/components/IdeologyEnginePanel';
@@ -106,9 +115,29 @@ const VALID_UFS = new Set([
   'TO',
 ]);
 
-export function RankingDashboard() {
-  const router = useTransitionRouter();
+function RankingUrlSync({
+  onUfFromUrl,
+}: {
+  onUfFromUrl: (uf: string) => void;
+}) {
   const searchParams = useSearchParams();
+  useEffect(() => {
+    const paramUf = (searchParams.get('uf') ?? '').toUpperCase().trim();
+    if (VALID_UFS.has(paramUf)) {
+      onUfFromUrl(paramUf);
+    }
+  }, [searchParams, onUfFromUrl]);
+  return null;
+}
+
+interface RankingDashboardProps {
+  initialData?: RankingInitialData | null;
+}
+
+export function RankingDashboard({
+  initialData = null,
+}: RankingDashboardProps) {
+  const router = useTransitionRouter();
   const {
     ideologyProfile,
     userBillPositions,
@@ -127,20 +156,9 @@ export function RankingDashboard() {
     showToast,
   } = useAppContext();
 
-  const initialUfParam = (searchParams.get('uf') ?? '').toUpperCase().trim();
   const [search, setSearch] = useState('');
   const [casa, setCasa] = useState<HouseType | 'todas'>('todas');
-  const [uf, setUf] = useState(
-    VALID_UFS.has(initialUfParam) ? initialUfParam : 'TODOS'
-  );
-
-  useEffect(() => {
-    const paramUf = (searchParams.get('uf') ?? '').toUpperCase().trim();
-    if (VALID_UFS.has(paramUf)) {
-      setUf(paramUf);
-      setPage(1);
-    }
-  }, [searchParams]);
+  const [uf, setUf] = useState('TODOS');
   const [partido, setPartido] = useState('TODOS');
   const [sexo, setSexo] = useState<GenderType | 'todos'>('todos');
   const [espectro, setEspectro] = useState<PoliticalSpectrum | 'todos'>(
@@ -158,8 +176,17 @@ export function RankingDashboard() {
   const pendingScrollYRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const paramUf = (searchParams.get('uf') ?? '').toUpperCase().trim();
-    if (VALID_UFS.has(paramUf)) return;
+    const urlUf =
+      typeof window !== 'undefined'
+        ? (new URLSearchParams(window.location.search).get('uf') ?? '')
+            .toUpperCase()
+            .trim()
+        : '';
+    if (VALID_UFS.has(urlUf)) {
+      setUf(urlUf);
+      setPage(1);
+      return;
+    }
     const saved = consumeRankingStateIfRestoring();
     if (!saved) return;
     setSearch(saved.search ?? '');
@@ -178,7 +205,6 @@ export function RankingDashboard() {
     if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
       pendingScrollYRef.current = saved.scrollY;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const persistRankingPosition = () => {
@@ -212,30 +238,43 @@ export function RankingDashboard() {
   const deferredIdeology = useDeferredValue(ideologyProfile);
   const deferredBillPositions = useDeferredValue(userBillPositions);
 
+  const hasLiveCatalog = parliamentarians.length > 50;
+  const effectiveMeta = catalogMeta ?? initialData?.meta ?? null;
+  const effectiveUpdatedAt =
+    updatedAt ?? catalogMeta?.syncedAt ?? initialData?.updatedAt ?? undefined;
+  const sourceParliamentarians =
+    hasLiveCatalog || !initialData?.pageRows.length
+      ? parliamentarians
+      : initialData.pageRows;
+
   const hasReliableVotes = useMemo(() => {
-    const eligible = parliamentarians.filter((p) => !p.excludedFromRanking);
+    const eligible = sourceParliamentarians.filter((p) => !p.excludedFromRanking);
     if (eligible.length === 0) return false;
     const withRealVotes = eligible.filter(
       (p) => Boolean(p.votosEleicao) && !p.votosEstimados
     ).length;
     return withRealVotes / eligible.length >= 0.5;
-  }, [parliamentarians]);
+  }, [sourceParliamentarians]);
 
   const effectiveSortBy: SortOption =
     sortBy === 'votes-desc' && !hasReliableVotes ? 'objective-desc' : sortBy;
 
-  const filterOptions = useMemo(
-    () => getFilterOptions(parliamentarians),
-    [parliamentarians]
-  );
+  const filterOptions = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.filterOptions) {
+      return initialData.filterOptions;
+    }
+    return getFilterOptions(parliamentarians);
+  }, [parliamentarians, hasLiveCatalog, initialData]);
 
-  const catalogSummary = useMemo(
-    () => computeCatalogSummary(parliamentarians),
-    [parliamentarians]
-  );
+  const catalogSummary = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.catalogSummary) {
+      return initialData.catalogSummary;
+    }
+    return computeCatalogSummary(parliamentarians);
+  }, [parliamentarians, hasLiveCatalog, initialData]);
 
   const rows = useMemo(() => {
-    const filtered = filterParliamentarians(parliamentarians, {
+    const filtered = filterParliamentarians(sourceParliamentarians, {
       casa,
       uf,
       partido,
@@ -382,7 +421,7 @@ export function RankingDashboard() {
       }
     });
   }, [
-    parliamentarians,
+    sourceParliamentarians,
     casa,
     uf,
     partido,
@@ -399,12 +438,16 @@ export function RankingDashboard() {
     ignoreConvictions,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const isUsingInitialSeed = !hasLiveCatalog && Boolean(initialData?.pageRows.length);
+  const totalDisplayRows = isUsingInitialSeed
+    ? (initialData?.totalEligibleCount ?? rows.length)
+    : rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalDisplayRows / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageStart = (safePage - 1) * PAGE_SIZE;
   const pageRows = useMemo(
-    () => rows.slice(pageStart, pageStart + PAGE_SIZE),
-    [rows, pageStart]
+    () => (isUsingInitialSeed ? rows : rows.slice(pageStart, pageStart + PAGE_SIZE)),
+    [rows, pageStart, isUsingInitialSeed]
   );
 
   useEffect(() => {
@@ -452,10 +495,12 @@ export function RankingDashboard() {
     [rows]
   );
 
-  const distribution = useMemo(
-    () => calculateDistributionStats(eligibleRows.map((item) => item.displayScore)),
-    [eligibleRows]
-  );
+  const distribution = useMemo(() => {
+    if (isUsingInitialSeed && initialData?.distribution) {
+      return initialData.distribution;
+    }
+    return calculateDistributionStats(eligibleRows.map((item) => item.displayScore));
+  }, [eligibleRows, isUsingInitialSeed, initialData]);
 
   const averageMatch = useMemo(() => {
     if (eligibleRows.length === 0) return 0;
@@ -465,22 +510,37 @@ export function RankingDashboard() {
     );
   }, [eligibleRows]);
 
+  const handleUfFromUrl = useCallback((nextUf: string) => {
+    setUf(nextUf);
+    setPage(1);
+  }, []);
+
   const avgColor = getObjectiveScoreColor(distribution.media);
 
   return (
     <div className="space-y-8">
+      <Suspense fallback={null}>
+        <RankingUrlSync onUfFromUrl={handleUfFromUrl} />
+      </Suspense>
       <LegislatureGraceBanner />
       {/* Editorial Hero */}
       <section className="border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-2.5">
             <p className="text-xs text-[#57606A] dark:text-[#94A3B8]">
-              {catalogLoading
+              {catalogLoading && !effectiveMeta
                 ? 'Carregando base pré-processada do Congresso...'
-                : catalogMeta?.liveConnected
-                  ? `${catalogSummary.eligibleForRanking} elegíveis · ${catalogSummary.activeInLegislature} em exercício (${catalogSummary.activeCamara} Câmara, ${catalogSummary.activeSenado} Senado)${catalogSummary.incomingNextLeg > 0 ? ` · ${catalogSummary.incomingNextLeg} eleitos 2027` : ''} · ${formatPeriodLabel(catalogMeta)} · Atualizado em ${formatUpdatedAtPtBr(updatedAt ?? catalogMeta.syncedAt)}`
+                : effectiveMeta?.liveConnected
+                  ? `${catalogSummary.activeInLegislature} ativos · ${catalogSummary.eligibleForRanking} elegíveis · ${catalogSummary.excludedActive} fora do ranking comparativo (${catalogSummary.activeCamara} Câmara, ${catalogSummary.activeSenado} Senado) · ${formatPeriodLabel(effectiveMeta)} · Atualizado em ${formatUpdatedAtPtBr(effectiveUpdatedAt)}`
                   : 'Base local de contingência'}
             </p>
+            {catalogSummary.incomingNextLeg > 0 && (
+              <p className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                Transição 58.ª Legislatura: {catalogSummary.incomingNextLeg}{' '}
+                novos eleitos para 2027 cadastrados separadamente (fora do
+                denominador da 57.ª).
+              </p>
+            )}
 
             <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1A3A5C] sm:text-4xl dark:text-[#E8EDF2]">
               Ranking do Congresso Nacional
@@ -559,6 +619,11 @@ export function RankingDashboard() {
               </strong>
             </span>
           </div>
+          <p className="w-full text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+            Diferenças de poucos centésimos (ex.: <span className="font-mono">7,85</span> vs.{' '}
+            <span className="font-mono">7,82</span>) configuram empate técnico — interprete a
+            nota prioritariamente por faixa de desempenho.
+          </p>
         </div>
 
         {/* Aviso explícito de neutralidade ideológica */}
@@ -573,7 +638,9 @@ export function RankingDashboard() {
             </strong>{' '}
             este ranking <strong>não considera</strong> se o que o parlamentar
             defende é bom ou ruim, porque isso é subjetivo e depende do ponto de
-            vista de cada cidadão. Selos de mérito (ficha limpa):{' '}
+            vista de cada cidadão. Os selos de mérito representam um critério
+            combinado de <strong>Desempenho + Integridade</strong> (nota na
+            faixa e status <em>Sem condenação enquadrada</em>):{' '}
             <strong>Ouro</strong> (≥ 8,00), <strong>Prata</strong> (7,50–7,99) e{' '}
             <strong>Bronze</strong> (7,00–7,49).
           </p>
@@ -763,8 +830,10 @@ export function RankingDashboard() {
                 className="w-full rounded border border-[#DDD6C7] bg-[#ECE7DC] px-2.5 py-1.5 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
               >
                 <option value="todos">Integridade: Todos</option>
-                <option value="ficha-limpa">Somente Ficha limpa</option>
-                <option value="condenacoes">Com condenação (F&lt;1)</option>
+                <option value="ficha-limpa">
+                  Somente sem condenação enquadrada
+                </option>
+                <option value="condenacoes">Com condenação enquadrada</option>
               </select>
 
               <select
@@ -853,12 +922,12 @@ export function RankingDashboard() {
           <span>
             Exibindo{' '}
             <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
-              {rows.length === 0 ? 0 : pageStart + 1}–
-              {Math.min(pageStart + PAGE_SIZE, rows.length)}
+              {totalDisplayRows === 0 ? 0 : pageStart + 1}–
+              {Math.min(pageStart + PAGE_SIZE, totalDisplayRows)}
             </strong>{' '}
             de{' '}
             <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
-              {rows.length}
+              {totalDisplayRows}
             </strong>{' '}
             parlamentares
           </span>
@@ -876,7 +945,7 @@ export function RankingDashboard() {
       </section>
 
       {/* Loading Skeleton or Empty State */}
-      {catalogLoading && parliamentarians.length === 0 ? (
+      {catalogLoading && sourceParliamentarians.length === 0 ? (
         <div
           aria-label="Carregando ranking de parlamentares"
           className="divide-y divide-[#DDD6C7] border-y border-[#DDD6C7] bg-[#FAF8F3] dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]"

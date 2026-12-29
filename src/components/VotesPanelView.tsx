@@ -361,6 +361,15 @@ export function VotesPanelView() {
                   {activeSummary.bill.resumo}
                 </p>
 
+                {activeSummary.bill.selectionRationale && (
+                  <p className="rounded-sm border border-[#DDD6C7] bg-[#ECE7DC]/60 px-3 py-2 text-xs text-[#57606A] dark:border-[#273649] dark:bg-[#0E151D]/70 dark:text-[#94A3B8]">
+                    <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      Critério de inclusão:
+                    </strong>{' '}
+                    {activeSummary.bill.selectionRationale}
+                  </p>
+                )}
+
                 {/* Tally KPIs */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
                   <div className="rounded-sm border border-[#1A6B70]/25 bg-[#1A6B70]/[0.06] p-3 text-center">

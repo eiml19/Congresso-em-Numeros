@@ -134,17 +134,53 @@ export function MethodologyView() {
       {/* Calibration & Anti-Inflation */}
       <section className="space-y-4 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
         <h2 className="font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-          2. Calibração anti-inflação, dados parciais e conformidade
+          2. Escala de referência 0–10, dados parciais e conformidade
         </h2>
         <p className="text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
-          Para evitar inflação artificial de notas e manter a média geral do
-          Congresso em torno de <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">5,00–6,00</strong>{' '}
-          (com poucos parlamentares acima de 8,00), adotamos cinco salvaguardas
-          estatísticas e exibimos continuamente a{' '}
-          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-            Média, Mediana (P50), P25 e P75
-          </strong>{' '}
-          no Ranking e na página inicial:
+          A escala de <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">0 a 10</strong>{' '}
+          é ancorada em <strong className="text-[#1B2430] dark:text-[#E8EDF2]">patamares verificáveis de referência</strong>{' '}
+          — e não em uma meta artificial pré-fixada para a média do Congresso. A
+          média geral observada no Ranking é uma consequência estatística direta
+          dos dados oficiais coletados:
+        </p>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3.5 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+            <p className="font-mono text-[11px] font-semibold text-[#B33A3A] dark:text-[#DF6A6A]">
+              Abaixo de 5,00 · Desempenho baixo
+            </p>
+            <p className="mt-1">
+              Ausências reiteradas sem justificativa documental, produção
+              legislativa escassa, gastos próximos ao teto ou concentrados em
+              rubricas de maior risco, ou baixa rastreabilidade em emendas.
+            </p>
+          </div>
+          <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3.5 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+            <p className="font-mono text-[11px] font-semibold text-[#8A560B] dark:text-[#DF9F45]">
+              5,00 a 6,99 · Desempenho mediano
+            </p>
+            <p className="mt-1">
+              Presença regular em plenário/comissões, produção compatível com a
+              rotina da Casa e uso de cota próximo à mediana estadual, com
+              margem para melhoria em eficiência ou transparência.
+            </p>
+          </div>
+          <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3.5 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+            <p className="font-mono text-[11px] font-semibold text-[#1B6B4A] dark:text-[#3FB984]">
+              7,00 a 10,00 · Desempenho alto / excelente
+            </p>
+            <p className="mt-1">
+              Alta participação efetiva, produção e relatorias consistentes,
+              gastos abaixo da mediana estadual com baixa concentração de
+              fornecedores e ausência de excessos em mordomias.
+            </p>
+          </div>
+        </div>
+
+        <p className="text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+          Para preservar essa transparência estatística, exibimos continuamente
+          a <strong className="text-[#1B2430] dark:text-[#E8EDF2]">Média, Mediana (P50), P25 e P75</strong>{' '}
+          no Ranking e na Home, acompanhados de cinco salvaguardas técnicas:
         </p>
 
         <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
@@ -179,8 +215,8 @@ export function MethodologyView() {
             (CPF/CNPJ e comprovantes fiscais), concentração no maior fornecedor
             (CNPJ), abertura de gabinetes/escritórios e rastreabilidade de
             emendas (Portal da Transparência/CGU) incidem no pilar de
-            Transparência e Mandato (20%), mantendo o multiplicador judicial{' '}
-            <MathFormula tex="F_{\text{integridade}}" /> estritamente separado.
+            Transparência e Mandato (20%), mantendo o status de Integridade
+            Pública estritamente separado.
             O 5.º pilar foi reestruturado para{' '}
             <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
               Uso de Mordomias e Excessos (5%)
@@ -273,10 +309,12 @@ export function MethodologyView() {
             Os pesos atuais (25% Atuação, 25% Produção, 25% Gastos, 20% Transparência e 5% Mordomias) equilibram atividade legislativa, uso de recursos e prestação de contas, mas são parâmetros metodológicos provisórios sujeitos à validação contínua. Abaixo, o efeito medido sobre os 591 parlamentares elegíveis da 57.ª Legislatura ao variar ±5 pontos percentuais:
           </p>
           <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
-            <table className="w-full min-w-[560px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[680px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#1B2430] text-[11px] font-semibold text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
                   <th className="py-2 pr-3 pl-3">Cenário testado</th>
+                  <th className="px-3 py-2 text-right">Var. média nota</th>
+                  <th className="px-3 py-2 text-right">Mesma faixa/selo</th>
                   <th className="px-3 py-2 text-right">Desvio médio</th>
                   <th className="px-3 py-2 text-right">Maior salto</th>
                   <th className="py-2 pr-3 pl-3 text-right">Top 20 mantido</th>
@@ -285,25 +323,54 @@ export function MethodologyView() {
               <tbody className="divide-y divide-[#DDD6C7] font-mono text-[11px] dark:divide-[#273649]">
                 <tr>
                   <td className="py-2 pr-3 pl-3 font-sans">Atuação +5pp / Gastos −5pp</td>
+                  <td className="px-3 py-2 text-right">±0,11 pt</td>
+                  <td className="px-3 py-2 text-right font-semibold text-[#1B6B4A] dark:text-[#3FB984]">88,5%</td>
                   <td className="px-3 py-2 text-right">18,3 pos.</td>
-                  <td className="px-3 py-2 text-right">76 pos.</td>
+                  <td className="px-3 py-2 text-right">78 pos.</td>
                   <td className="py-2 pr-3 pl-3 text-right">17/20</td>
                 </tr>
                 <tr>
                   <td className="py-2 pr-3 pl-3 font-sans">Produção +5pp / Atuação −5pp</td>
-                  <td className="px-3 py-2 text-right">10,4 pos.</td>
-                  <td className="px-3 py-2 text-right">90 pos.</td>
-                  <td className="py-2 pr-3 pl-3 text-right">18/20</td>
+                  <td className="px-3 py-2 text-right">±0,06 pt</td>
+                  <td className="px-3 py-2 text-right font-semibold text-[#1B6B4A] dark:text-[#3FB984]">92,0%</td>
+                  <td className="px-3 py-2 text-right">10,5 pos.</td>
+                  <td className="px-3 py-2 text-right">91 pos.</td>
+                  <td className="py-2 pr-3 pl-3 text-right">19/20</td>
                 </tr>
                 <tr>
                   <td className="py-2 pr-3 pl-3 font-sans">Transparência +5pp / Produção −5pp</td>
-                  <td className="px-3 py-2 text-right">9,8 pos.</td>
-                  <td className="px-3 py-2 text-right">71 pos.</td>
+                  <td className="px-3 py-2 text-right">±0,07 pt</td>
+                  <td className="px-3 py-2 text-right font-semibold text-[#1B6B4A] dark:text-[#3FB984]">93,4%</td>
+                  <td className="px-3 py-2 text-right">9,9 pos.</td>
+                  <td className="px-3 py-2 text-right">73 pos.</td>
                   <td className="py-2 pr-3 pl-3 text-right">18/20</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p className="rounded-sm border border-[#DDD6C7] border-l-[3px] border-l-[#1A6B70] bg-[#FAF8F3] px-3.5 py-2 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              Leitura por faixa (empate técnico):
+            </strong>{' '}
+            embora variações de ±5 pp nos pesos possam deslocar posições ordinais
+            em regiões densas da tabela, a nota muda em média apenas{' '}
+            <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+              0,06 a 0,11 ponto
+            </strong>{' '}
+            e entre{' '}
+            <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+              88,5% e 93,4%
+            </strong>{' '}
+            dos parlamentares permanecem na mesma faixa/selo. Por isso,
+            diferenças de poucos centésimos (ex.:{' '}
+            <code className="font-mono">7,85</code> vs.{' '}
+            <code className="font-mono">7,82</code>) representam{' '}
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              empate técnico
+            </strong>{' '}
+            e devem ser interpretadas por faixa de desempenho, não como
+            hierarquia rígida de posição.
+          </p>
         </div>
       </section>
 
@@ -487,6 +554,19 @@ export function MethodologyView() {
           Estadual), a Nota de Desempenho aparece lado a lado com o selo de
           Integridade Pública — permitindo avaliar produtividade técnica e
           histórico judicial sem misturar os dois conceitos em uma única nota.
+          Os{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            Selos de mérito (Ouro ≥ 8,00 · Prata 7,50–7,99 · Bronze 7,00–7,49)
+          </strong>{' '}
+          representam explicitamente um critério combinado de{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            Desempenho + Integridade
+          </strong>
+          : exigem atingir a faixa de nota técnica e possuir status{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+            Sem condenação enquadrada
+          </strong>
+          .
         </p>
 
         <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
@@ -565,6 +645,32 @@ export function MethodologyView() {
           Projetos-Chave, a interface sinaliza explicitamente{' '}
           <code className="font-mono">0 votos · base partidária</code>.
         </p>
+
+        <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+          <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Critérios de seleção dos 11 Projetos-Chave
+          </h3>
+          <p className="mt-1.5">
+            Para evitar seleção arbitrária de votações, o conjunto de 11
+            matérias exibido em <code className="font-mono">/votacoes</code>{' '}
+            segue três critérios cumulativos: (1){' '}
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              relevância legislativa
+            </strong>{' '}
+            (impacto constitucional, econômico, fiscal, ambiental ou penal
+            nacional); (2){' '}
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              votação nominal aberta auditável
+            </strong>{' '}
+            nas APIs oficiais da Câmara e/ou do Senado, com quórum expressivo e
+            divisão nominal clara entre bancadas; e (3){' '}
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              cobertura equilibrada dos 8 eixos temáticos
+            </strong>
+            . A justificativa individual de cada projeto aparece diretamente no
+            painel de votações.
+          </p>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-4">
           {IDEOLOGY_AXES.map((axis) => {

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { StateRankingView } from '@/components/StateRankingView';
+import { getStatesInitialData } from '@/lib/snapshotServer';
 
 export const metadata: Metadata = {
   title: 'Ranking dos Estados — Bancadas Federais',
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function EstadosPage() {
-  return <StateRankingView />;
+  const initialData = getStatesInitialData();
+  return <StateRankingView initialData={initialData} />;
 }

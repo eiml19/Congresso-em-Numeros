@@ -54,8 +54,8 @@ export function IntegrityBadge({
     return (
       <span
         className="inline-flex items-center justify-center text-[#94A3B8] dark:text-[#57606A]"
-        title="Ficha limpa — sem registro de condenação colegiada por crime contra a Administração Pública."
-        aria-label="Sem registro de condenação"
+        title="Sem condenação enquadrada — sem registro de condenação colegiada ou definitiva por crime contra a Administração Pública na base pública monitorada."
+        aria-label="Sem condenação enquadrada"
       >
         <Check className="h-4 w-4" aria-hidden="true" />
       </span>
@@ -69,13 +69,13 @@ export function IntegrityBadge({
           ? 'text-xs'
           : 'rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-2 py-1 text-xs dark:border-[#273649] dark:bg-[#151F2B]'
       }`}
-      title="Sem registro de condenação colegiada por crime contra a Administração Pública na base pública monitorada."
+      title="Sem registro de condenação colegiada ou definitiva por crime contra a Administração Pública na base pública monitorada."
     >
       <span
         aria-hidden="true"
         className="h-1.5 w-1.5 rounded-full bg-[#1A6B70] dark:bg-[#3DA5AC]"
       />
-      <span>Ficha limpa</span>
+      <span>Sem condenação enquadrada</span>
     </span>
   );
 }

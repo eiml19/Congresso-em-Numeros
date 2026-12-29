@@ -259,12 +259,17 @@ export function CompareView() {
           </h1>
           <p className="max-w-2xl text-sm text-[#57606A] dark:text-[#94A3B8]">
             Contraste até 3 entre os {catalogSummary.activeInLegislature}{' '}
-            parlamentares em exercício
-            {catalogSummary.incomingNextLeg > 0
-              ? ` (e ${catalogSummary.incomingNextLeg} eleitos para 2027)`
-              : ''}{' '}
-            nos 5 pilares objetivos e nos 8 eixos ideológicos.
+            parlamentares ativos na 57.ª Legislatura (
+            {catalogSummary.eligibleForRanking} elegíveis ·{' '}
+            {catalogSummary.excludedActive} fora do ranking comparativo) nos 5
+            pilares objetivos e nos 8 eixos ideológicos.
           </p>
+          {catalogSummary.incomingNextLeg > 0 && (
+            <p className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+              Transição 58.ª Legislatura: {catalogSummary.incomingNextLeg} novos
+              eleitos para 2027 também disponíveis para consulta separada.
+            </p>
+          )}
           <div className="pt-1">
             <LegislatureSelector />
           </div>

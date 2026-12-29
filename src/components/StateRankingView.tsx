@@ -13,6 +13,7 @@ import {
 import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
 import { BrazilPoliticalMap } from '@/components/BrazilPoliticalMap';
 import { formatScore, getObjectiveScoreColor } from '@/lib/scoring';
+import type { StatesInitialData } from '@/lib/snapshotServer';
 import { HouseType } from '@/types/parliament';
 
 type StateSortKey = 'media' | 'mediana' | 'selos' | 'bancada';
@@ -58,7 +59,11 @@ function sortRows(
   });
 }
 
-export function StateRankingView() {
+interface StateRankingViewProps {
+  initialData?: StatesInitialData | null;
+}
+
+export function StateRankingView({ initialData = null }: StateRankingViewProps) {
   const {
     parliamentarians,
     ignoreConvictions,
@@ -71,14 +76,28 @@ export function StateRankingView() {
   const [partido, setPartido] = useState('TODOS');
   const [sortBy, setSortBy] = useState<StateSortKey>('media');
 
+  const hasLiveCatalog = parliamentarians.length > 50;
+
   const partidosDisponiveis = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.partidos.length) {
+      return initialData.partidos;
+    }
     const active = parliamentarians.filter(
       (p) => !p.id.startsWith('tse2026-') && !p.isHistorical
     );
     return Array.from(new Set(active.map((p) => p.partido))).sort();
-  }, [parliamentarians]);
+  }, [parliamentarians, hasLiveCatalog, initialData]);
 
   const rows = useMemo(() => {
+    if (
+      !hasLiveCatalog &&
+      initialData?.rows.length &&
+      casa === 'todas' &&
+      regiao === 'todas' &&
+      partido === 'TODOS'
+    ) {
+      return sortRows(initialData.rows, sortBy);
+    }
     const raw = buildStateRankings(
       parliamentarians,
       casa,
@@ -87,7 +106,16 @@ export function StateRankingView() {
       partido
     );
     return sortRows(raw, sortBy);
-  }, [parliamentarians, casa, regiao, ignoreConvictions, partido, sortBy]);
+  }, [
+    parliamentarians,
+    hasLiveCatalog,
+    initialData,
+    casa,
+    regiao,
+    ignoreConvictions,
+    partido,
+    sortBy,
+  ]);
 
   const leaderRow = rows[0] ?? null;
 
@@ -175,7 +203,7 @@ export function StateRankingView() {
             </strong>{' '}
             este ranking mede apenas indicadores objetivos verificáveis
             (atuação, produção, gastos, transparência, mordomias e excessos e
-            ficha limpa). Ele{' '}
+            integridade pública). Ele{' '}
             <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
               não avalia
             </strong>{' '}

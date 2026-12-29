@@ -214,7 +214,7 @@ export function PartyRankingView() {
             </strong>{' '}
             este ranking mede apenas indicadores objetivos verificáveis
             (atuação, produção, gastos, transparência, mordomias e excessos e
-            ficha limpa). Ele <strong>não avalia</strong> se o que um partido ou
+            integridade pública). Ele <strong>não avalia</strong> se o que um partido ou
             parlamentar defende é bom ou ruim — isso é subjetivo e depende do
             ponto de vista de cada cidadão.
           </p>

@@ -2065,6 +2065,13 @@ export function ParliamentarianProfileView({
             />
           </div>
 
+          <p className="rounded-sm border border-[#B4761C]/30 border-l-[3px] border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2 text-xs text-[#78350F] dark:border-[#DF9F45]/30 dark:border-l-[#DF9F45] dark:bg-[#451A03]/40 dark:text-[#FDE68A]">
+            <strong>Exercício de 2026 em fechamento:</strong> parlamentares
+            possuem prazo regimental de até 90 dias para protocolar pedidos de
+            reembolso, portanto os valores de 2026 estão sujeitos a lançamentos
+            retroativos.
+          </p>
+
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {p.yearlyHistory.map((pt) => (
               <div

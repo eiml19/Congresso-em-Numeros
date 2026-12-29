@@ -95,10 +95,12 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
     );
   }, [parliamentarians, hasLiveCatalog, initialData]);
 
-  const catalogSummary = useMemo(
-    () => computeCatalogSummary(parliamentarians),
-    [parliamentarians]
-  );
+  const catalogSummary = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.catalogSummary) {
+      return initialData.catalogSummary;
+    }
+    return computeCatalogSummary(parliamentarians);
+  }, [parliamentarians, hasLiveCatalog, initialData]);
 
   const storyStats = useMemo(() => {
     if (!hasLiveCatalog && initialData?.storyStats) {
@@ -112,18 +114,18 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
       .map((p) => p.objectiveScore);
     const camaraDist = calculateDistributionStats(camaraScores);
     const senadoDist = calculateDistributionStats(senadoScores);
-    const excludedCount =
-      catalogSummary.excludedActive + catalogSummary.incomingNextLeg;
-    const licensedCount = parliamentarians.filter(
+    const activeItems = parliamentarians.filter(
+      (p) => !p.id.startsWith('tse2026-') && !p.isHistorical
+    );
+    const excludedCount = catalogSummary.excludedActive;
+    const licensedCount = activeItems.filter(
       (p) => p.exclusionReason === 'LICENCIADO_EXECUTIVO'
     ).length;
-    const shortMandateCount = parliamentarians.filter(
-      (p) =>
-        !p.id.startsWith('tse2026-') &&
-        p.exclusionReason === 'PERIODO_INSUFICIENTE'
+    const shortMandateCount = activeItems.filter(
+      (p) => p.exclusionReason === 'PERIODO_INSUFICIENTE'
     ).length;
     const incoming2027Count = catalogSummary.incomingNextLeg;
-    const institutionalCount = parliamentarians.filter(
+    const institutionalCount = activeItems.filter(
       (p) => p.exclusionReason === 'CARGO_INSTITUCIONAL'
     ).length;
 
@@ -272,8 +274,13 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
               <strong className="font-serif text-sm text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
                 {formatScore(distribution.p75)}
               </strong>
-              . Selos: <strong>Ouro</strong> (≥ 8,00), <strong>Prata</strong>{' '}
-              (7,50–7,99) e <strong>Bronze</strong> (7,00–7,49).
+              . Selos de mérito (critério combinado de{' '}
+              <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                Desempenho + Integridade
+              </strong>
+              , exigindo nota na faixa e ausência de condenação enquadrada):{' '}
+              <strong>Ouro</strong> (≥ 8,00), <strong>Prata</strong> (7,50–7,99)
+              e <strong>Bronze</strong> (7,00–7,49).
             </p>
           </div>
         </div>
@@ -380,21 +387,38 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
 
             <article className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-5 dark:border-[#273649] dark:bg-[#151F2B]">
               <p className="font-mono text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                03 · Critério de elegibilidade
+                03 · Critério de elegibilidade (57.ª Leg.)
               </p>
               <h3 className="mt-1.5 font-serif text-base font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
                 {storyStats.excludedCount} fora do ranking comparativo
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
-                Incluindo{' '}
+                Dos{' '}
+                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                  {catalogSummary.activeInLegislature}
+                </strong>{' '}
+                parlamentares ativos na 57.ª Legislatura,{' '}
+                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                  {catalogSummary.eligibleForRanking}
+                </strong>{' '}
+                são elegíveis e{' '}
+                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                  {storyStats.excludedCount}
+                </strong>{' '}
+                ficam fora da classificação comparativa (
                 <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
                   {storyStats.institutionalCount}
                 </strong>{' '}
-                Presidências das Casas,{' '}
-                <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
-                  {storyStats.licensedCount}
-                </strong>{' '}
-                licenciados no Executivo
+                Presidências das Casas
+                {storyStats.licensedCount > 0 ? (
+                  <>
+                    ,{' '}
+                    <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                      {storyStats.licensedCount}
+                    </strong>{' '}
+                    licenciados no Executivo
+                  </>
+                ) : null}
                 {storyStats.shortMandateCount > 0 ? (
                   <>
                     ,{' '}
@@ -404,18 +428,20 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
                     com menos de 90 dias ativos
                   </>
                 ) : null}
-                {storyStats.incoming2027Count > 0 ? (
-                  <>
-                    {' '}
-                    e{' '}
-                    <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
-                      {storyStats.incoming2027Count}
-                    </strong>{' '}
-                    novos eleitos (posse em 2027)
-                  </>
-                ) : null}{' '}
-                — todos continuam auditáveis na busca.
+                ) — todos continuam auditáveis na busca.
               </p>
+              {storyStats.incoming2027Count > 0 && (
+                <p className="mt-2 border-t border-[#DDD6C7] pt-2 text-[11px] text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+                  <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                    Transição 58.ª Legislatura:
+                  </strong>{' '}
+                  <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                    {storyStats.incoming2027Count}
+                  </strong>{' '}
+                  novos eleitos para 2027 já constam em cadastro separado (fora
+                  do denominador da 57.ª Legislatura).
+                </p>
+              )}
             </article>
           </div>
         </section>
@@ -461,16 +487,18 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
               ))}
             </ul>
             <p className="mt-3 border-t border-[#DDD6C7] pt-2.5 text-[11px] text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
-              Cobertura atual:{' '}
+              Cobertura atual (57.ª Legislatura):{' '}
               <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
-                {hasLiveCatalog
-                  ? `${catalogSummary.fullCoverageCount}/${catalogSummary.eligibleForRanking}`
-                  : `${distribution.count}/${distribution.count}`}
+                {catalogSummary.fullCoverageCount}/
+                {catalogSummary.eligibleForRanking}
               </strong>{' '}
-              elegíveis com 5/5 pilares disponíveis
-              {hasLiveCatalog && catalogSummary.activeInLegislature > 0
-                ? ` (${catalogSummary.activeInLegislature} em exercício na 57.ª Legislatura${catalogSummary.incomingNextLeg > 0 ? ` · ${catalogSummary.incomingNextLeg} eleitos para 2027` : ''}).`
-                : '.'}
+              elegíveis com 5/5 pilares disponíveis (
+              {catalogSummary.activeInLegislature} ativos ·{' '}
+              {catalogSummary.eligibleForRanking} elegíveis ·{' '}
+              {catalogSummary.excludedActive} fora do ranking comparativo).
+              {catalogSummary.incomingNextLeg > 0
+                ? ` Em cadastro de transição: ${catalogSummary.incomingNextLeg} novos eleitos para 2027 (58.ª Legislatura).`
+                : ''}
             </p>
           </div>
 
@@ -730,8 +758,9 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
             <p className="mt-1.5 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
               Presença em plenário e comissões (25%), produção e fiscalização
               técnica (25%), eficiência não-linear de gastos (25%),
-              transparência (20%) e mordomias e excessos (5%), multiplicados pelo
-              fator de integridade judicial.
+              transparência (20%) e mordomias e excessos (5%) formam a Nota de
+              Desempenho. A Integridade Pública é exibida separadamente e impede
+              a concessão de selos de mérito em caso de condenação enquadrada.
             </p>
           </div>
 
@@ -841,7 +870,8 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
               <div className="flex items-center justify-between gap-2">
                 <IntegrityBadge factor={1.0} compact />
                 <span className="text-[#57606A] dark:text-[#94A3B8]">
-                  Elegível aos Selos Ouro, Prata e Bronze
+                  Elegível aos Selos Ouro, Prata e Bronze (Desempenho +
+                  Integridade)
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">

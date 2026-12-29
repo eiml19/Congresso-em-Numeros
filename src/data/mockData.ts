@@ -10,6 +10,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Mai–Jun/2023',
     resumo:
       'Substitui o teto de gastos por regra fiscal com bandas de crescimento real da despesa vinculadas à receita e metas de resultado primário.',
+    selectionRationale:
+      'Incluído pelo alto impacto macroeconômico na regra fiscal do país, votação nominal bicameral com quórum elevado e contraste claro entre visões sobre o papel fiscal do Estado.',
     direcaoSim: -1,
     camaraVotacaoId: '2357053-62',
     senadoVotacaoCodigo: 6714,
@@ -22,6 +24,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Out/2023',
     resumo:
       'Institui tributação periódica sobre rendimentos mantidos em fundos exclusivos e empresas no exterior (offshores).',
+    selectionRationale:
+      'Incluído por tratar diretamente da tributação sobre capital e alta renda, com votação nominal aberta na Câmara e divisão explícita entre bancadas.',
     direcaoSim: -1,
     camaraVotacaoId: '2383287-43',
   },
@@ -33,6 +37,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Jul–Nov/2023',
     resumo:
       'Unifica tributos sobre o consumo (PIS, Cofins, IPI, ICMS e ISS) no IVA dual (CBS e IBS) com cashback para baixa renda e imposto seletivo.',
+    selectionRationale:
+      'Incluído por ser a principal emenda constitucional tributária da legislatura, exigindo quórum qualificado em ambas as Casas com amplo registro nominal.',
     direcaoSim: -1,
     camaraVotacaoId: '2196833-359',
     senadoVotacaoCodigo: 6773,
@@ -45,6 +51,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Set/2024',
     resumo:
       'Estabelece transição gradual da desoneração da folha de pagamentos para 17 setores intensivos em mão de obra e municípios.',
+    selectionRationale:
+      'Incluído pelo impacto direto sobre encargos trabalhistas e finanças municipais, com votação nominal aberta cobrindo o eixo Trabalho e Emprego.',
     direcaoSim: 1,
     camaraVotacaoId: '2454704-70',
   },
@@ -56,6 +64,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Abr/2024',
     resumo:
       'Insere na Constituição Federal a tipificação penal do porte e da posse de qualquer quantidade de entorpecentes sem autorização.',
+    selectionRationale:
+      'Incluído por ser proposta constitucional de forte polarização no eixo Costumes e política de drogas, com votação nominal em quórum qualificado no Senado.',
     direcaoSim: 1,
     senadoVotacaoCodigo: 6824,
   },
@@ -67,6 +77,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Abr/2023',
     resumo:
       'Estabelece regras de transparência, moderação e responsabilização para grandes redes sociais e plataformas digitais.',
+    selectionRationale:
+      'Incluído por representar a principal deliberação nominal da legislatura no eixo Liberdades Digitais, com forte divisão registrada entre bancadas na Câmara.',
     direcaoSim: -1,
     camaraVotacaoId: '2310837-8',
   },
@@ -78,6 +90,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Mai–Set/2023',
     resumo:
       'Define que a demarcação de terras indígenas restringe-se às áreas ocupadas até a promulgação da Constituição de 1988.',
+    selectionRationale:
+      'Incluído pela relevância constitucional e socioambiental, com votação nominal bicameral e separação nítida de posições no eixo Meio Ambiente.',
     direcaoSim: 1,
     camaraVotacaoId: '345311-270',
     senadoVotacaoCodigo: 6756,
@@ -90,6 +104,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Mai–Jul/2025',
     resumo:
       'Cria hipóteses de autodeclaração (LAC) e dispensa de licença ambiental para empreendimentos de baixo e médio porte.',
+    selectionRationale:
+      'Incluído por redefinir regras gerais de licenciamento ambiental em âmbito nacional, com votação nominal recente na Câmara e no Senado.',
     direcaoSim: 1,
     camaraVotacaoId: '257161-483',
     senadoVotacaoCodigo: 6935,
@@ -102,6 +118,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Fev/2024',
     resumo:
       'Extingue a saída temporária para visita familiar no regime semiaberto e exige exame criminológico para progressão.',
+    selectionRationale:
+      'Incluído pela ampla repercussão na política de execução penal e votação nominal aberta no Senado cobrindo o eixo Segurança Pública.',
     direcaoSim: 1,
     senadoVotacaoCodigo: 6818,
   },
@@ -113,6 +131,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Ago/2023',
     resumo:
       'Aumenta penas mínimas e máximas para crimes patrimoniais com violência, receptação e roubo de dispositivos móveis.',
+    selectionRationale:
+      'Incluído por alterar faixas penais de crimes patrimoniais com votação nominal aberta na Câmara e diferenciação clara no eixo Segurança Pública.',
     direcaoSim: 1,
     camaraVotacaoId: '2382611-10',
   },
@@ -124,6 +144,8 @@ export const KEY_BILLS: KeyBill[] = [
     data: 'Jun/2024',
     resumo:
       'Institui o Programa Mobilidade Verde (Mover) e estabelece alíquota de importação sobre remessas internacionais de até US$ 50.',
+    selectionRationale:
+      'Incluído por combinar política industrial e tributação de importações, com votação nominal bicameral cobrindo o eixo Soberania e Comércio Exterior.',
     direcaoSim: 1,
     camaraVotacaoId: '2422697-129',
     senadoVotacaoCodigo: 6836,

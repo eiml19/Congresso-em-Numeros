@@ -291,6 +291,8 @@ export interface KeyBill {
   eixo: IdeologyAxis;
   data: string;
   resumo: string;
+  /** Justificativa objetiva de inclusão da matéria no painel de Projetos-Chave. */
+  selectionRationale?: string;
   direcaoSim: -1 | 1;
   camaraVotacaoId?: string;
   senadoVotacaoCodigo?: number;
