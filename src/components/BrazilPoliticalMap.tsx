@@ -1,52 +1,97 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { KeyboardEvent, useMemo, useState } from 'react';
 import { Link } from 'next-view-transitions';
+import brazilMap from '@svg-maps/brazil';
+import { useAppContext } from '@/context/AppContext';
 import { formatCurrency, formatScore } from '@/lib/scoring';
 import type { StateRankingRow } from '@/lib/stateRankings';
 
 type MapMetric = 'media' | 'gasto' | 'atuacao' | 'selos';
 
+interface LabelPos {
+  x: number;
+  y: number;
+}
+
+interface CalloutDef {
+  anchorX: number;
+  anchorY: number;
+  pillX: number;
+  pillY: number;
+}
+
 /**
- * Posições geográficas relativas das 27 UFs em uma grade compacta 8×8
- * (cartograma editorial sem necessidade de GeoJSON externo).
+ * Centros visuais calibrados sobre o viewBox 0 0 613 639 do @svg-maps/brazil.
  */
-const UF_GRID: ReadonlyArray<{ uf: string; row: number; col: number }> = [
-  // Norte
-  { uf: 'RR', row: 1, col: 3 },
-  { uf: 'AP', row: 1, col: 5 },
-  { uf: 'AM', row: 2, col: 2 },
-  { uf: 'PA', row: 2, col: 4 },
-  { uf: 'MA', row: 2, col: 5 },
-  { uf: 'CE', row: 2, col: 6 },
-  { uf: 'RN', row: 2, col: 7 },
-  // Linha 3
-  { uf: 'AC', row: 3, col: 1 },
-  { uf: 'RO', row: 3, col: 2 },
-  { uf: 'TO', row: 3, col: 4 },
-  { uf: 'PI', row: 3, col: 5 },
-  { uf: 'PE', row: 3, col: 6 },
-  { uf: 'PB', row: 3, col: 7 },
-  // Linha 4
-  { uf: 'MT', row: 4, col: 3 },
-  { uf: 'GO', row: 4, col: 4 },
-  { uf: 'BA', row: 4, col: 5 },
-  { uf: 'AL', row: 4, col: 7 },
-  { uf: 'SE', row: 4, col: 6 },
-  // Linha 5
-  { uf: 'MS', row: 5, col: 3 },
-  { uf: 'DF', row: 5, col: 4 },
-  { uf: 'MG', row: 5, col: 5 },
-  { uf: 'ES', row: 5, col: 6 },
-  // Linha 6
-  { uf: 'SP', row: 6, col: 4 },
-  { uf: 'RJ', row: 6, col: 5 },
-  // Linha 7
-  { uf: 'PR', row: 7, col: 4 },
-  { uf: 'SC', row: 7, col: 5 },
-  // Linha 8
-  { uf: 'RS', row: 8, col: 4 },
-];
+const INTERIOR_LABELS: Record<string, LabelPos> = {
+  AC: { x: 58, y: 224 },
+  AM: { x: 145, y: 146 },
+  AP: { x: 339, y: 62 },
+  BA: { x: 496, y: 296 },
+  CE: { x: 541, y: 164 },
+  GO: { x: 370, y: 348 },
+  MA: { x: 444, y: 160 },
+  MG: { x: 446, y: 376 },
+  MS: { x: 304, y: 410 },
+  MT: { x: 282, y: 281 },
+  PA: { x: 326, y: 152 },
+  PI: { x: 484, y: 202 },
+  PR: { x: 354, y: 477 },
+  RO: { x: 168, y: 251 },
+  RR: { x: 194, y: 58 },
+  RS: { x: 320, y: 572 },
+  SC: { x: 368, y: 525 },
+  SP: { x: 390, y: 444 },
+  TO: { x: 402, y: 240 },
+};
+
+const DF_CENTER = { x: 409, y: 330 };
+
+/**
+ * Callouts com linha guia para os estados litorâneos pequenos (margem direita do viewBox 0 0 700 639).
+ */
+const COASTAL_CALLOUTS: Record<string, CalloutDef> = {
+  RN: { anchorX: 586, anchorY: 174, pillX: 642, pillY: 148 },
+  PB: { anchorX: 594, anchorY: 193, pillX: 642, pillY: 180 },
+  PE: { anchorX: 590, anchorY: 213, pillX: 642, pillY: 212 },
+  AL: { anchorX: 588, anchorY: 232, pillX: 642, pillY: 244 },
+  SE: { anchorX: 576, anchorY: 249, pillX: 642, pillY: 276 },
+  ES: { anchorX: 525, anchorY: 392, pillX: 642, pillY: 382 },
+  RJ: { anchorX: 498, anchorY: 434, pillX: 642, pillY: 424 },
+};
+
+const PILL_WIDTH = 44;
+const PILL_HEIGHT = 22;
+
+const MAP_PALETTE = {
+  light: {
+    empty: '#F0ECE4',
+    stroke: '#FAF8F3',
+    selectedStroke: '#16324F',
+    hoverStroke: '#1A3A5C',
+    leader: '#78716C',
+    low: { fill: '#E6E0D3', text: '#1B2430' },
+    mid: { fill: '#9AC9CA', text: '#0F3D40' },
+    high: { fill: '#1A6B70', text: '#FFFFFF' },
+    gastoLow: { fill: '#1A6B70', text: '#FFFFFF' },
+    gastoMid: { fill: '#9AC9CA', text: '#0F3D40' },
+    gastoHigh: { fill: '#E09F3E', text: '#2C1B05' },
+  },
+  dark: {
+    empty: '#131C27',
+    stroke: '#0E151D',
+    selectedStroke: '#F8FAFC',
+    hoverStroke: '#94A3B8',
+    leader: '#64748B',
+    low: { fill: '#223246', text: '#E8EDF2' },
+    mid: { fill: '#245A61', text: '#E6F4F4' },
+    high: { fill: '#3DA5AC', text: '#0E151D' },
+    gastoLow: { fill: '#3DA5AC', text: '#0E151D' },
+    gastoMid: { fill: '#245A61', text: '#E6F4F4' },
+    gastoHigh: { fill: '#B4761C', text: '#FFFBEB' },
+  },
+} as const;
 
 function getMetricValue(row: StateRankingRow, metric: MapMetric): number {
   switch (metric) {
@@ -67,7 +112,7 @@ function formatMetricShort(row: StateRankingRow, metric: MapMetric): string {
       return formatScore(row.mediaObjetiva);
     case 'gasto':
       return row.gastoMedioAnual > 0
-        ? `${Math.round(row.gastoMedioAnual / 1000)}k`
+        ? `R$ ${Math.round(row.gastoMedioAnual / 1000)} mil`
         : '—';
     case 'atuacao':
       return formatScore(row.atuacaoMedia);
@@ -76,34 +121,20 @@ function formatMetricShort(row: StateRankingRow, metric: MapMetric): string {
   }
 }
 
-function getTileClasses(
+function resolveColorBand(
   ratio: number,
   metric: MapMetric,
-  isSelected: boolean
-): string {
-  const ring = isSelected
-    ? 'ring-2 ring-[#1A3A5C] ring-offset-1 ring-offset-[#FAF8F3] dark:ring-[#E8EDF2] dark:ring-offset-[#151F2B]'
-    : '';
-
+  isDark: boolean
+): { fill: string; text: string } {
+  const pal = isDark ? MAP_PALETTE.dark : MAP_PALETTE.light;
   if (metric === 'gasto') {
-    // Gasto menor = verde-petróleo suave; gasto maior = âmbar/vinho discreto
-    if (ratio <= 0.35) {
-      return `bg-[#1A6B70] text-white border-[#145559] ${ring}`;
-    }
-    if (ratio <= 0.65) {
-      return `bg-[#CFE4E4] text-[#145357] border-[#9AC4C4] dark:bg-[#1D3E43] dark:text-[#A3D9DC] dark:border-[#2C5B62] ${ring}`;
-    }
-    return `bg-[#FDECC8] text-[#8A4B08] border-[#D9923B] dark:bg-[#451A03]/80 dark:text-[#FDE68A] dark:border-[#B4761C] ${ring}`;
+    if (ratio <= 0.35) return pal.gastoLow;
+    if (ratio <= 0.65) return pal.gastoMid;
+    return pal.gastoHigh;
   }
-
-  // Métricas "maior = melhor" (Nota, Atuação, % Selos)
-  if (ratio >= 0.67) {
-    return `bg-[#1A6B70] text-white border-[#145559] dark:bg-[#2A8C92] dark:border-[#52B8BF] ${ring}`;
-  }
-  if (ratio >= 0.33) {
-    return `bg-[#CFE4E4] text-[#145357] border-[#9AC4C4] dark:bg-[#1D3E43] dark:text-[#A3D9DC] dark:border-[#2C5B62] ${ring}`;
-  }
-  return `bg-[#ECE7DC] text-[#1B2430] border-[#D5CEC0] dark:bg-[#1D2A3A] dark:text-[#DDD6C7] dark:border-[#273649] ${ring}`;
+  if (ratio >= 0.67) return pal.high;
+  if (ratio >= 0.33) return pal.mid;
+  return pal.low;
 }
 
 interface BrazilPoliticalMapProps {
@@ -111,8 +142,13 @@ interface BrazilPoliticalMapProps {
 }
 
 export function BrazilPoliticalMap({ rows }: BrazilPoliticalMapProps) {
+  const { theme } = useAppContext();
+  const isDark = theme === 'dark';
+  const pal = isDark ? MAP_PALETTE.dark : MAP_PALETTE.light;
+
   const [metric, setMetric] = useState<MapMetric>('media');
   const [selectedUf, setSelectedUf] = useState<string>(rows[0]?.uf ?? 'SP');
+  const [hoveredUf, setHoveredUf] = useState<string | null>(null);
 
   const byUf = useMemo(() => {
     const map = new Map<string, StateRankingRow>();
@@ -130,12 +166,49 @@ export function BrazilPoliticalMap({ rows }: BrazilPoliticalMapProps) {
   }, [rows, metric]);
 
   const activeRow = byUf.get(selectedUf) ?? rows[0] ?? null;
+  const previewRow = (hoveredUf ? byUf.get(hoveredUf) : null) ?? activeRow;
+
+  const sortedUfsForSelect = useMemo(
+    () => [...rows].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    [rows]
+  );
 
   const metricLabels: Record<MapMetric, string> = {
     media: 'Nota média (0–10)',
     gasto: 'Gasto médio anual',
     atuacao: 'Atuação média',
     selos: '% com Selo',
+  };
+
+  const legendItems =
+    metric === 'gasto'
+      ? [
+          { label: 'Menor gasto médio', color: pal.gastoLow.fill },
+          { label: 'Intermediário', color: pal.gastoMid.fill },
+          { label: 'Maior gasto médio', color: pal.gastoHigh.fill },
+        ]
+      : [
+          { label: 'Menor faixa', color: pal.low.fill },
+          { label: 'Intermediária', color: pal.mid.fill },
+          { label: 'Maior faixa', color: pal.high.fill },
+        ];
+
+  const handleSelectKeyDown = (
+    e: KeyboardEvent<SVGElement>,
+    uf: string
+  ) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setSelectedUf(uf);
+    }
+  };
+
+  const getBandForUf = (uf: string) => {
+    const data = byUf.get(uf);
+    if (!data) return { fill: pal.empty, text: isDark ? '#64748B' : '#78716C' };
+    const val = getMetricValue(data, metric);
+    const ratio = maxVal > minVal ? (val - minVal) / (maxVal - minVal) : 0.5;
+    return resolveColorBand(ratio, metric, isDark);
   };
 
   return (
@@ -181,90 +254,310 @@ export function BrazilPoliticalMap({ rows }: BrazilPoliticalMapProps) {
         </div>
       </div>
 
+      {/* Seletor rápido de UF para mobile */}
+      {sortedUfsForSelect.length > 0 && (
+        <div className="sm:hidden">
+          <label
+            htmlFor="mobile-map-uf-select"
+            className="mb-1 block text-[11px] font-medium text-[#57606A] dark:text-[#94A3B8]"
+          >
+            Selecionar estado rapidamente
+          </label>
+          <select
+            id="mobile-map-uf-select"
+            value={activeRow?.uf ?? ''}
+            onChange={(e) => setSelectedUf(e.target.value)}
+            className="w-full rounded border border-[#DDD6C7] bg-[#F4F1EA] px-3 py-2 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
+          >
+            {sortedUfsForSelect.map((r) => (
+              <option key={r.uf} value={r.uf}>
+                {r.nome} ({r.uf}) — {formatMetricShort(r, metric)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Cartograma 7×8 */}
-        <div className="overflow-x-auto lg:col-span-7">
-          <div className="mx-auto grid min-w-[340px] max-w-[440px] grid-cols-7 gap-1.5">
-            {Array.from({ length: 8 }).map((_, rIdx) => {
-              const rowNum = rIdx + 1;
-              return Array.from({ length: 7 }).map((_, cIdx) => {
-                const colNum = cIdx + 1;
-                const cell = UF_GRID.find(
-                  (g) => g.row === rowNum && g.col === colNum
-                );
-                if (!cell) {
-                  return <div key={`${rowNum}-${colNum}`} className="h-12" />;
-                }
-                const data = byUf.get(cell.uf);
-                if (!data) {
+        {/* Mapa Vetorial SVG Real do Brasil (27 UFs) */}
+        <div className="lg:col-span-7">
+          {previewRow && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#DDD6C7]/70 bg-[#F4F1EA]/70 px-3 py-1.5 text-xs dark:border-[#273649] dark:bg-[#0E151D]">
+              <span className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                {previewRow.nome} ({previewRow.uf})
+                <span className="ml-1.5 text-[11px] font-normal text-[#57606A] dark:text-[#94A3B8]">
+                  {hoveredUf ? '· visualizando' : '· selecionado'}
+                </span>
+              </span>
+              <span className="font-mono font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+                {metricLabels[metric]}: {formatMetricShort(previewRow, metric)}
+              </span>
+            </div>
+          )}
+
+          <div className="mx-auto w-full max-w-[540px]">
+            <svg
+              viewBox="0 0 700 639"
+              role="img"
+              aria-label={`Mapa geográfico do Brasil exibindo ${metricLabels[metric]} das bancadas estaduais`}
+              className="h-auto w-full select-none"
+            >
+              {/* 1. Caminhos geográficos das 27 UFs */}
+              <g>
+                {brazilMap.locations.map((loc) => {
+                  const uf = loc.id.toUpperCase();
+                  const data = byUf.get(uf);
+                  const band = getBandForUf(uf);
+                  const isSelected = activeRow?.uf === uf;
+                  const isHovered = hoveredUf === uf;
+                  const strokeColor = isSelected
+                    ? pal.selectedStroke
+                    : isHovered
+                      ? pal.hoverStroke
+                      : pal.stroke;
+                  const strokeWidth = isSelected ? 2.4 : isHovered ? 1.8 : 1.1;
+
+                  if (!data || uf === 'DF') {
+                    return (
+                      <path
+                        key={uf}
+                        d={loc.path}
+                        fill={data ? band.fill : pal.empty}
+                        stroke={pal.stroke}
+                        strokeWidth={1}
+                        aria-hidden="true"
+                      />
+                    );
+                  }
+
                   return (
-                    <div
-                      key={cell.uf}
-                      aria-hidden="true"
-                      className="flex h-12 flex-col items-center justify-center rounded-sm border border-dashed border-[#DDD6C7] text-[10px] text-[#A8A29E] dark:border-[#273649] dark:text-[#57606A]"
+                    <path
+                      key={uf}
+                      d={loc.path}
+                      fill={band.fill}
+                      stroke={strokeColor}
+                      strokeWidth={strokeWidth}
+                      strokeLinejoin="round"
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      aria-label={`${data.nome} (${uf}): ${metricLabels[metric]} ${formatMetricShort(data, metric)}`}
+                      onClick={() => setSelectedUf(uf)}
+                      onKeyDown={(e) => handleSelectKeyDown(e, uf)}
+                      onMouseEnter={() => setHoveredUf(uf)}
+                      onMouseLeave={() => setHoveredUf(null)}
+                      onFocus={() => setHoveredUf(uf)}
+                      onBlur={() => setHoveredUf(null)}
+                      className="cursor-pointer transition-[fill,stroke] duration-150 focus:outline-none"
                     >
-                      <span>{cell.uf}</span>
-                      <span>—</span>
-                    </div>
+                      <title>
+                        {`${data.nome} (${uf}) — ${metricLabels[metric]}: ${formatMetricShort(data, metric)}`}
+                      </title>
+                    </path>
                   );
-                }
-                const val = getMetricValue(data, metric);
-                const ratio =
-                  maxVal > minVal ? (val - minVal) / (maxVal - minVal) : 0.5;
-                const isSelected = activeRow?.uf === cell.uf;
+                })}
+              </g>
+
+              {/* 2. Contorno da UF selecionada por cima para máxima nitidez */}
+              {activeRow &&
+                (() => {
+                  const selLoc = brazilMap.locations.find(
+                    (l) => l.id.toUpperCase() === activeRow.uf
+                  );
+                  if (!selLoc || activeRow.uf === 'DF') return null;
+                  return (
+                    <path
+                      d={selLoc.path}
+                      fill="none"
+                      stroke={pal.selectedStroke}
+                      strokeWidth={2.5}
+                      strokeLinejoin="round"
+                      pointerEvents="none"
+                    />
+                  );
+                })()}
+
+              {/* 3. Siglas dos estados interiores */}
+              <g pointerEvents="none">
+                {Object.entries(INTERIOR_LABELS).map(([uf, pos]) => {
+                  const band = getBandForUf(uf);
+                  return (
+                    <text
+                      key={uf}
+                      x={pos.x}
+                      y={pos.y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={uf === 'AM' || uf === 'PA' || uf === 'MT' || uf === 'MG' || uf === 'BA' ? 14 : 12}
+                      fontWeight={700}
+                      fontFamily="var(--font-mono), monospace"
+                      fill={band.text}
+                    >
+                      {uf}
+                    </text>
+                  );
+                })}
+              </g>
+
+              {/* 4. Marcador destacado e clicável para o Distrito Federal (DF) */}
+              {(() => {
+                const data = byUf.get('DF');
+                const band = getBandForUf('DF');
+                const isSelected = activeRow?.uf === 'DF';
+                const isHovered = hoveredUf === 'DF';
                 return (
-                  <button
-                    key={cell.uf}
-                    type="button"
-                    aria-pressed={isSelected}
-                    aria-label={`${data.nome} (${data.uf}): ${metricLabels[metric]} ${formatMetricShort(data, metric)}`}
-                    onClick={() => setSelectedUf(cell.uf)}
-                    className={`flex h-12 cursor-pointer flex-col items-center justify-center rounded-sm border text-center transition-transform hover:scale-[1.03] ${getTileClasses(ratio, metric, isSelected)}`}
+                  <g
+                    role={data ? 'button' : undefined}
+                    tabIndex={data ? 0 : undefined}
+                    aria-pressed={data ? isSelected : undefined}
+                    aria-label={
+                      data
+                        ? `${data.nome} (DF): ${metricLabels[metric]} ${formatMetricShort(data, metric)}`
+                        : 'Distrito Federal (DF) sem dados no filtro atual'
+                    }
+                    onClick={data ? () => setSelectedUf('DF') : undefined}
+                    onKeyDown={
+                      data ? (e) => handleSelectKeyDown(e, 'DF') : undefined
+                    }
+                    onMouseEnter={data ? () => setHoveredUf('DF') : undefined}
+                    onMouseLeave={data ? () => setHoveredUf(null) : undefined}
+                    onFocus={data ? () => setHoveredUf('DF') : undefined}
+                    onBlur={data ? () => setHoveredUf(null) : undefined}
+                    className={
+                      data ? 'cursor-pointer focus:outline-none' : undefined
+                    }
                   >
-                    <span className="font-mono text-[11px] font-bold leading-none">
-                      {cell.uf}
-                    </span>
-                    <span className="mt-1 font-mono text-[10px] leading-none tabular-nums opacity-95">
-                      {formatMetricShort(data, metric)}
-                    </span>
-                  </button>
+                    <circle
+                      cx={DF_CENTER.x}
+                      cy={DF_CENTER.y}
+                      r={isSelected ? 15 : 13}
+                      fill={band.fill}
+                      stroke={
+                        isSelected
+                          ? pal.selectedStroke
+                          : isHovered
+                            ? pal.hoverStroke
+                            : pal.stroke
+                      }
+                      strokeWidth={isSelected ? 2.6 : 1.5}
+                    />
+                    <text
+                      x={DF_CENTER.x}
+                      y={DF_CENTER.y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={10}
+                      fontWeight={700}
+                      fontFamily="var(--font-mono), monospace"
+                      fill={band.text}
+                      pointerEvents="none"
+                    >
+                      DF
+                    </text>
+                    {data && (
+                      <title>
+                        {`${data.nome} (DF) — ${metricLabels[metric]}: ${formatMetricShort(data, metric)}`}
+                      </title>
+                    )}
+                  </g>
                 );
-              });
-            })}
+              })()}
+
+              {/* 5. Rótulos externos clicáveis com linha guia para estados litorâneos pequenos */}
+              <g>
+                {Object.entries(COASTAL_CALLOUTS).map(([uf, c]) => {
+                  const data = byUf.get(uf);
+                  const band = getBandForUf(uf);
+                  const isSelected = activeRow?.uf === uf;
+                  const isHovered = hoveredUf === uf;
+                  const pillCenterY = c.pillY + PILL_HEIGHT / 2;
+
+                  return (
+                    <g key={uf}>
+                      <line
+                        x1={c.anchorX}
+                        y1={c.anchorY}
+                        x2={c.pillX}
+                        y2={pillCenterY}
+                        stroke={isSelected ? pal.selectedStroke : pal.leader}
+                        strokeWidth={isSelected ? 1.8 : 1}
+                        strokeDasharray={isSelected ? undefined : '2 2'}
+                        pointerEvents="none"
+                      />
+                      <circle
+                        cx={c.anchorX}
+                        cy={c.anchorY}
+                        r={2.5}
+                        fill={isSelected ? pal.selectedStroke : pal.leader}
+                        pointerEvents="none"
+                      />
+                      <g
+                        aria-hidden="true"
+                        onClick={data ? () => setSelectedUf(uf) : undefined}
+                        onMouseEnter={
+                          data ? () => setHoveredUf(uf) : undefined
+                        }
+                        onMouseLeave={
+                          data ? () => setHoveredUf(null) : undefined
+                        }
+                        className={data ? 'cursor-pointer' : undefined}
+                      >
+                        <rect
+                          x={c.pillX}
+                          y={c.pillY}
+                          width={PILL_WIDTH}
+                          height={PILL_HEIGHT}
+                          rx={4}
+                          fill={band.fill}
+                          stroke={
+                            isSelected
+                              ? pal.selectedStroke
+                              : isHovered
+                                ? pal.hoverStroke
+                                : isDark
+                                  ? '#273649'
+                                  : '#D5CEC0'
+                          }
+                          strokeWidth={isSelected ? 2.2 : 1.1}
+                        />
+                        <text
+                          x={c.pillX + PILL_WIDTH / 2}
+                          y={pillCenterY}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fontSize={11}
+                          fontWeight={700}
+                          fontFamily="var(--font-mono), monospace"
+                          fill={band.text}
+                          pointerEvents="none"
+                        >
+                          {uf}
+                        </text>
+                        {data && (
+                          <title>
+                            {`${data.nome} (${uf}) — ${metricLabels[metric]}: ${formatMetricShort(data, metric)}`}
+                          </title>
+                        )}
+                      </g>
+                    </g>
+                  );
+                })}
+              </g>
+            </svg>
           </div>
 
+          {/* Legenda sincronizada com exatamente os mesmos hexes do mapa */}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-            {metric === 'gasto' ? (
-              <>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#1A6B70]" />
-                  Menor gasto médio
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#CFE4E4] border border-[#9AC4C4]" />
-                  Intermediário
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#FDECC8] border border-[#D9923B]" />
-                  Maior gasto médio
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#ECE7DC] border border-[#D5CEC0]" />
-                  Menor faixa
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#CFE4E4] border border-[#9AC4C4]" />
-                  Intermediária
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#1A6B70]" />
-                  Maior faixa
-                </span>
-              </>
-            )}
+            {legendItems.map((item) => (
+              <span key={item.label} className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-3 rounded-sm border border-black/15 dark:border-white/20"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span>{item.label}</span>
+              </span>
+            ))}
           </div>
         </div>
 

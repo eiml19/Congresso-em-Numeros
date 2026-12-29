@@ -43,7 +43,8 @@ import {
 } from '../src/lib/votesAnalytics';
 import { buildSpendingOverview } from '../src/lib/spendingAnalytics';
 import { validateSnapshotPayload } from '../src/lib/snapshotValidator';
-import { buildStateRankings } from '../src/lib/stateRankings';
+import brazilMap from '@svg-maps/brazil';
+import { BRAZIL_STATES, buildStateRankings } from '../src/lib/stateRankings';
 import { stripCguLdoSuffix } from '../src/lib/normalizeName';
 import {
   buildReportIssueUrl,
@@ -1084,4 +1085,11 @@ test('formatUpdatedAtPtBr formata de forma determinística no fuso de Brasília 
     `Esperava hora 23:52 em BRT, obtido: ${formatted}`
   );
   assert.equal(formatUpdatedAtPtBr(undefined), 'data indisponível');
+});
+
+test('Mapa SVG @svg-maps/brazil contém exatamente todas as 27 UFs brasileiras', () => {
+  const expectedUfs = Object.keys(BRAZIL_STATES).sort();
+  const mapUfs = brazilMap.locations.map((l) => l.id.toUpperCase()).sort();
+  assert.equal(mapUfs.length, 27);
+  assert.deepEqual(mapUfs, expectedUfs);
 });
