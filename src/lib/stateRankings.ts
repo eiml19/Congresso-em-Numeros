@@ -88,12 +88,15 @@ function isCurrentLegislatureMember(p: Parliamentarian): boolean {
   return true;
 }
 
+export type StateYearScope = 'mandato' | number;
+
 export function buildStateRankings(
   parliamentarians: Parliamentarian[],
   casa: HouseType | 'todas' = 'todas',
   regiao: BrazilRegion | 'todas' = 'todas',
   ignoreConvictions = false,
-  partido = 'TODOS'
+  partido = 'TODOS',
+  yearScope: StateYearScope = 'mandato'
 ): StateRankingRow[] {
   const activePool = parliamentarians.filter(isCurrentLegislatureMember);
   const scoped = activePool.filter((p) => {
@@ -115,10 +118,41 @@ export function buildStateRankings(
   return Array.from(byUf.entries())
     .map(([uf, members]) => {
       const meta = BRAZIL_STATES[uf];
-      const eligible = members.filter((p) => !p.excludedFromRanking);
-      const scores = eligible.map((p) =>
-        ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore
-      );
+
+      const eligibleEntries = members
+        .map((p) => {
+          if (yearScope === 'mandato') {
+            if (p.excludedFromRanking) return null;
+            return {
+              p,
+              score: ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore,
+              atuacao: p.pillars.atuacao,
+              gasto: p.pillarDetails.eficienciaGastos.gastoAnual,
+            };
+          }
+          const ys = p.yearlyScores?.find((r) => r.year === yearScope);
+          if (!ys || !ys.eligible || ys.score === null) return null;
+          const yh = p.yearlyHistory?.find((h) => h.year === yearScope);
+          return {
+            p,
+            score: ys.score,
+            atuacao: ys.pillars.atuacao,
+            gasto: yh?.gasto ?? 0,
+          };
+        })
+        .filter(
+          (
+            e
+          ): e is {
+            p: Parliamentarian;
+            score: number;
+            atuacao: number | null;
+            gasto: number;
+          } => e !== null
+        );
+
+      const eligible = eligibleEntries.map((e) => e.p);
+      const scores = eligibleEntries.map((e) => e.score);
       const stats = calculateDistributionStats(scores);
 
       let diamanteCount = 0;
@@ -133,12 +167,13 @@ export function buildStateRankings(
         nota: number;
       } | null = null;
 
-      for (const p of members) {
+      const poolForCounts = yearScope === 'mandato' ? members : eligible;
+      for (const p of poolForCounts) {
         if (p.integrityFactor < 1.0) condenadosCount++;
       }
 
-      for (const p of eligible) {
-        const score = ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore;
+      for (const { p, score } of eligibleEntries) {
+        // Selos permanecem sempre referentes ao mandato consolidado (Metodologia v2.0)
         const tier = getAwardTier(
           p.objectiveScore,
           p.excludedFromRanking,
@@ -154,9 +189,13 @@ export function buildStateRankings(
         }
       }
 
-      const spendingValues = members
-        .map((p) => p.pillarDetails.eficienciaGastos.gastoAnual)
-        .filter((v) => v > 0);
+      const spendingValues =
+        yearScope === 'mandato'
+          ? members
+              .map((p) => p.pillarDetails.eficienciaGastos.gastoAnual)
+              .filter((v) => v > 0)
+          : eligibleEntries.map((e) => e.gasto).filter((v) => v > 0);
+
       const gastoMedioAnual =
         spendingValues.length > 0
           ? Math.round(
@@ -164,8 +203,8 @@ export function buildStateRankings(
                 spendingValues.length
             )
           : 0;
-      const atuacaoValues = eligible
-        .map((p) => p.pillars.atuacao)
+      const atuacaoValues = eligibleEntries
+        .map((e) => e.atuacao)
         .filter((v): v is number => v !== null);
       const atuacaoMedia =
         atuacaoValues.length > 0
@@ -189,9 +228,9 @@ export function buildStateRankings(
         nome: meta.nome,
         regiao: meta.regiao,
         elegiveis: eligible.length,
-        totalBancada: members.length,
-        camaraCount: members.filter((p) => p.casa === 'camara').length,
-        senadoCount: members.filter((p) => p.casa === 'senado').length,
+        totalBancada: poolForCounts.length,
+        camaraCount: poolForCounts.filter((p) => p.casa === 'camara').length,
+        senadoCount: poolForCounts.filter((p) => p.casa === 'senado').length,
         mediaObjetiva: stats.media,
         medianaObjetiva: stats.mediana,
         p25: stats.p25,

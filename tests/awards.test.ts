@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   compareAwardCandidates,
+  compareCollectiveCandidates,
   computeAwardsSummary,
   getAnnualReleaseDateIso,
   getLegislatureReleaseDateIso,
   getParliamentarianPublishedAwards,
   getReleaseStatus,
 } from '../src/lib/awards';
+import {
+  buildCoalitionRankings,
+  buildPartyRankings,
+} from '../src/lib/partyRankings';
+import { buildStateRankings } from '../src/lib/stateRankings';
 import type { Parliamentarian } from '../src/types/parliament';
 
 function makeParl(
@@ -32,7 +38,13 @@ function makeParl(
     },
     availablePillarsCount: 5,
     excludedFromRanking: false,
-    pillarDetails: {} as Parliamentarian['pillarDetails'],
+    pillarDetails: {
+      eficienciaGastos: {
+        gastoAnual: 200000,
+        tetoAnual: 500000,
+        percentualTeto: 40,
+      },
+    } as unknown as Parliamentarian['pillarDetails'],
     ideology: {
       economia: 0,
       tributacao: 0,
@@ -321,6 +333,146 @@ test('Critérios de desempate e exigência de cobertura plena (5/5 pilares)', ()
         id: '2', nome: 'B', casa: 'camara', partido: 'X', uf: 'SP',
         score: 8.0, rawScore: 7.996,
         pillars: { atuacao: 9, producao: 9, gastos: 9, transparencia: 9, mordomias: 9 },
+      }
+    ) < 0
+  );
+});
+
+test('Notas anuais no Ranking Partidário e dos Estados + Premiações coletivas (Partido, Coligação e Estado)', () => {
+  const pool: Parliamentarian[] = [];
+
+  // 5 parlamentares do PT em RS: mandato 7.20, mas em 2024 tiveram 8.40
+  for (let i = 1; i <= 5; i++) {
+    pool.push(
+      makeParl({
+        id: `pt-rs-${i}`,
+        nome: `Deputado PT ${i}`,
+        casa: 'camara',
+        partido: 'PT',
+        uf: 'RS',
+        objectiveScore: 7.2,
+        baseObjectiveScore: 7.2,
+        yearlyScores: [
+          {
+            year: 2024,
+            eligible: true,
+            score: 8.4,
+            pillars: { atuacao: 8.4, producao: 8.4, gastos: 8.4, transparencia: 8.4, mordomias: 8.4 },
+            coverageCount: 5,
+            isPartial: false,
+            isClosingYear: false,
+          },
+        ],
+      })
+    );
+  }
+
+  // 5 parlamentares do PL em SP: mandato 7.80, mas em 2024 tiveram 6.90
+  for (let i = 1; i <= 5; i++) {
+    pool.push(
+      makeParl({
+        id: `pl-sp-${i}`,
+        nome: `Deputado PL ${i}`,
+        casa: 'camara',
+        partido: 'PL',
+        uf: 'SP',
+        objectiveScore: 7.8,
+        baseObjectiveScore: 7.8,
+        yearlyScores: [
+          {
+            year: 2024,
+            eligible: true,
+            score: 6.9,
+            pillars: { atuacao: 6.9, producao: 6.9, gastos: 6.9, transparencia: 6.9, mordomias: 6.9 },
+            coverageCount: 5,
+            isPartial: false,
+            isClosingYear: false,
+          },
+        ],
+      })
+    );
+  }
+
+  // Microbancada (2 parlamentares) com nota altíssima (9.50) -> NÃO deve vencer Melhor Partido (>= 5)
+  for (let i = 1; i <= 2; i++) {
+    pool.push(
+      makeParl({
+        id: `micro-${i}`,
+        nome: `Micro ${i}`,
+        casa: 'camara',
+        partido: 'NOVO',
+        uf: 'SC',
+        objectiveScore: 9.5,
+        baseObjectiveScore: 9.5,
+        yearlyScores: [
+          {
+            year: 2024,
+            eligible: true,
+            score: 9.5,
+            pillars: { atuacao: 9.5, producao: 9.5, gastos: 9.5, transparencia: 9.5, mordomias: 9.5 },
+            coverageCount: 5,
+            isPartial: false,
+            isClosingYear: false,
+          },
+        ],
+      })
+    );
+  }
+
+  // Verifica buildPartyRankings / buildCoalitionRankings / buildStateRankings em 2024 vs mandato
+  const partiesMandato = buildPartyRankings(pool, 'todas', false, 'mandato');
+  const parties2024 = buildPartyRankings(pool, 'todas', false, 2024);
+  assert.equal(partiesMandato.find((r) => r.nome === 'PT')?.mediaObjetiva, 7.2);
+  assert.equal(parties2024.find((r) => r.nome === 'PT')?.mediaObjetiva, 8.4);
+
+  const coalitions2024 = buildCoalitionRankings(pool, 'todas', false, 2024);
+  assert.equal(
+    coalitions2024.find((r) => r.id === 'federacao-brasil-esperanca')?.mediaObjetiva,
+    8.4
+  );
+
+  const states2024 = buildStateRankings(pool, 'todas', 'todas', false, 'TODOS', 2024);
+  assert.equal(states2024.find((r) => r.uf === 'RS')?.mediaObjetiva, 8.4);
+  assert.equal(states2024.find((r) => r.uf === 'SP')?.mediaObjetiva, 6.9);
+
+  // Premiações liberadas (após 22/01/2027)
+  const summary = computeAwardsSummary(pool, {
+    now: new Date('2027-01-25T15:00:00Z'),
+    years: [2024],
+  });
+
+  // Legislatura: PL (7.80, >= 5) vence PT (7.20); NOVO (2 eleg.) fica de fora do corte >= 5
+  assert.equal(summary.legislatureCollective.partido.winners[0]?.id, 'PL');
+  // Em 2024: PT (8.40) vence PL (6.90)
+  assert.equal(summary.annualAwardsByYear[2024].collective.partido.winners[0]?.id, 'PT');
+  // Coligação em 2024: FE Brasil (PT) vence Bloco PL · NOVO
+  assert.equal(
+    summary.annualAwardsByYear[2024].collective.coligacao.winners[0]?.id,
+    'federacao-brasil-esperanca'
+  );
+  // Estado em 2024: SC (9.50) lidera entre as UFs
+  assert.equal(summary.annualAwardsByYear[2024].collective.estado.winners[0]?.id, 'SC');
+
+  // Antes da liberação da legislatura, categorias coletivas também não vazam vencedores
+  const embargoed = computeAwardsSummary(pool, {
+    now: new Date('2026-12-30T15:00:00Z'),
+    years: [2024],
+  });
+  assert.equal(embargoed.legislatureCollective.partido.released, false);
+  assert.deepEqual(embargoed.legislatureCollective.partido.winners, []);
+  assert.equal(embargoed.legislatureCollective.coligacao.released, false);
+  assert.equal(embargoed.legislatureCollective.estado.released, false);
+
+  // Desempate coletivo: média -> mediana -> bancada elegível
+  assert.ok(
+    compareCollectiveCandidates(
+      {
+        id: 'A', nome: 'A', score: 7.5, median: 7.6, eligibleCount: 10,
+        camaraCount: 10, senadoCount: 0, condenadosCount: 0, href: '/partidos',
+      },
+      {
+        id: 'B', nome: 'B', score: 7.5, median: 7.4, eligibleCount: 20,
+        camaraCount: 20, senadoCount: 0, condenadosCount: 0, href: '/partidos',
       }
     ) < 0
   );

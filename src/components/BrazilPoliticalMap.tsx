@@ -139,9 +139,13 @@ function resolveColorBand(
 
 interface BrazilPoliticalMapProps {
   rows: StateRankingRow[];
+  selectedYear?: 'mandato' | number;
 }
 
-export function BrazilPoliticalMap({ rows }: BrazilPoliticalMapProps) {
+export function BrazilPoliticalMap({
+  rows,
+  selectedYear = 'mandato',
+}: BrazilPoliticalMapProps) {
   const { theme } = useAppContext();
   const isDark = theme === 'dark';
   const pal = isDark ? MAP_PALETTE.dark : MAP_PALETTE.light;
@@ -636,10 +640,15 @@ export function BrazilPoliticalMap({ rows }: BrazilPoliticalMapProps) {
               )}
 
               <Link
-                href={`/ranking?uf=${activeRow.uf}`}
+                href={
+                  selectedYear === 'mandato'
+                    ? `/ranking?uf=${activeRow.uf}`
+                    : `/ranking?uf=${activeRow.uf}&ano=${selectedYear}`
+                }
                 className="inline-flex w-full items-center justify-center rounded bg-[#1A6B70] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#145559] dark:bg-[#3DA5AC] dark:text-[#0E151D] dark:hover:bg-[#52B8BF]"
               >
-                Ver bancada completa de {activeRow.uf} →
+                Ver bancada completa de {activeRow.uf}
+                {selectedYear === 'mandato' ? '' : ` (${selectedYear})`} →
               </Link>
             </div>
           ) : (

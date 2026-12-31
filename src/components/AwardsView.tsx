@@ -3,13 +3,20 @@
 import { useState } from 'react';
 import { Link } from 'next-view-transitions';
 import {
+  Building2,
   Calendar,
   Clock,
+  Landmark,
+  MapPin,
   Scale,
   ShieldCheck,
   Trophy,
 } from 'lucide-react';
-import type { AwardCategoryResult, AwardsSummary } from '@/lib/awards';
+import type {
+  AwardCategoryResult,
+  AwardsSummary,
+  CollectiveAwardCategoryResult,
+} from '@/lib/awards';
 import {
   formatScore,
   formatUpdatedAtPtBr,
@@ -283,6 +290,232 @@ function AwardCard({ category }: { category: AwardCategoryResult }) {
   );
 }
 
+function CollectiveAwardCard({
+  category,
+}: {
+  category: CollectiveAwardCategoryResult;
+}) {
+  const kindMeta = {
+    partido: {
+      label: 'Partido',
+      icon: Building2,
+      pillClass:
+        'bg-[#E3F1F1] text-[#145357] dark:bg-[#1A6B70]/25 dark:text-[#52B8BF]',
+      poolUnit: 'partidos',
+    },
+    coligacao: {
+      label: 'Coligação / Federação',
+      icon: Landmark,
+      pillClass:
+        'bg-[#E3EAF4] text-[#1A3A5C] dark:bg-[#1A3A5C]/45 dark:text-[#7DA6D2]',
+      poolUnit: 'coligações',
+    },
+    estado: {
+      label: 'Unidade da Federação',
+      icon: MapPin,
+      pillClass:
+        'bg-[#ECE7DC] text-[#1B2430] dark:bg-[#1D2A3A] dark:text-[#E8EDF2]',
+      poolUnit: 'estados',
+    },
+  }[category.kind];
+
+  const Icon = kindMeta.icon;
+
+  if (!category.released) {
+    return (
+      <article className="flex flex-col justify-between rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 dark:border-[#273649] dark:bg-[#151F2B]">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center gap-1 rounded-sm px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${kindMeta.pillClass}`}
+            >
+              <Icon className="h-3 w-3" aria-hidden="true" />
+              {kindMeta.label}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/50 dark:text-[#FDE68A]">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              Em breve
+            </span>
+          </div>
+
+          <h3 className="font-serif text-lg font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            {category.title}
+          </h3>
+
+          <div className="rounded-sm border border-[#DDD6C7] bg-[#ECE7DC]/55 p-3 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#0E151D]/60 dark:text-[#94A3B8]">
+            <p className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+              Divulgação em {formatDateLongPtBr(category.releaseDateIso)}
+            </p>
+            <p className="mt-1 font-serif text-xl font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
+              Faltam {category.daysUntilRelease}{' '}
+              {category.daysUntilRelease === 1 ? 'dia' : 'dias'}
+            </p>
+          </div>
+        </div>
+
+        <p className="mt-3 border-t border-[#DDD6C7] pt-2.5 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+          {category.eligiblePoolSize} {kindMeta.poolUnit} elegíveis
+          {category.minBenchRequired
+            ? ` (bancada ≥ ${category.minBenchRequired})`
+            : ''}
+        </p>
+      </article>
+    );
+  }
+
+  if (category.winners.length === 0) {
+    return (
+      <article className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+        <h3 className="font-serif text-base font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+          {category.title}
+        </h3>
+        <p className="mt-1.5">
+          Nenhum grupo atingiu o critério mínimo de elegibilidade neste recorte.
+        </p>
+      </article>
+    );
+  }
+
+  const isTie = category.winners.length > 1;
+
+  return (
+    <article className="flex flex-col justify-between rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] p-4 shadow-xs dark:border-[#273649] dark:bg-[#151F2B]">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-sm px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${kindMeta.pillClass}`}
+          >
+            <Icon className="h-3 w-3" aria-hidden="true" />
+            {kindMeta.label}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-sm border border-[#D9923B] bg-[#FDECC8] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#8A4B08] dark:border-[#E39652]/45 dark:bg-[#E39652]/14 dark:text-[#F0B27A]">
+            <Trophy className="h-3 w-3" aria-hidden="true" />
+            {isTie ? 'Empate oficial' : '1.º Lugar'}
+          </span>
+        </div>
+
+        <h3 className="font-serif text-lg font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+          {category.title}
+        </h3>
+
+        <div className="space-y-3">
+          {category.winners.map((w) => {
+            const scoreColor = getObjectiveScoreColor(w.score);
+            return (
+              <div
+                key={w.id}
+                className="rounded-sm border border-[#DDD6C7] bg-[#F4F1EA]/70 p-3.5 dark:border-[#273649] dark:bg-[#0E151D]/60"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-1.5">
+                      <Link
+                        href={w.href}
+                        className="font-serif text-lg font-semibold text-[#1B2430] hover:text-[#1A6B70] hover:underline dark:text-[#E8EDF2] dark:hover:text-[#3DA5AC]"
+                      >
+                        {w.nome}
+                      </Link>
+                      {w.badge && category.kind === 'estado' && (
+                        <span className="font-mono text-xs font-semibold text-[#1A6B70] dark:text-[#3DA5AC]">
+                          ({w.badge})
+                        </span>
+                      )}
+                    </div>
+                    {w.subtitle && (
+                      <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                        {w.subtitle}
+                      </p>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <span className="block font-mono text-[10px] text-[#57606A] uppercase dark:text-[#94A3B8]">
+                      Média
+                    </span>
+                    <span
+                      className={`font-serif text-2xl font-bold tabular-nums ${scoreColor.textClass}`}
+                    >
+                      {formatScore(w.score)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#DDD6C7] pt-2 text-[11px] text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+                  <span>
+                    Mediana:{' '}
+                    <strong className="font-mono text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                      {formatScore(w.median)}
+                    </strong>{' '}
+                    · {w.eligibleCount} elegíveis
+                  </span>
+                  <Link
+                    href={w.href}
+                    className="font-medium text-[#1A6B70] hover:underline dark:text-[#3DA5AC]"
+                  >
+                    Ver ranking →
+                  </Link>
+                </div>
+
+                {w.bestMember && (
+                  <p className="mt-1.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                    Destaque:{' '}
+                    <Link
+                      href={`/parlamentar/${w.bestMember.id}`}
+                      className="font-medium text-[#1B2430] hover:text-[#1A6B70] hover:underline dark:text-[#E8EDF2] dark:hover:text-[#3DA5AC]"
+                    >
+                      {w.bestMember.nome}
+                    </Link>{' '}
+                    <span className="font-mono tabular-nums">
+                      ({formatScore(w.bestMember.nota)})
+                    </span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {category.runnersUp.length > 0 && (
+          <div className="space-y-1 border-t border-[#DDD6C7] pt-2.5 dark:border-[#273649]">
+            <p className="font-mono text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+              Pódio
+            </p>
+            <ol className="space-y-1 text-xs">
+              {category.runnersUp.map((r, i) => (
+                <li
+                  key={r.id}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="w-5 shrink-0 font-mono text-[10px] font-semibold text-[#57606A] dark:text-[#94A3B8]">
+                      {category.winners.length + i + 1}.º
+                    </span>
+                    <span className="truncate font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      {r.nome}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                      ({r.eligibleCount})
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-serif text-sm font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                    {formatScore(r.score)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
+
+      <p className="mt-3 border-t border-[#DDD6C7] pt-2 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+        {category.eligiblePoolSize} {kindMeta.poolUnit} elegíveis
+        {category.minBenchRequired
+          ? ` (bancada ≥ ${category.minBenchRequired})`
+          : ''}
+      </p>
+    </article>
+  );
+}
+
 export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
   const [selectedYear, setSelectedYear] = useState<number>(
     summary.annualYears[0] ?? 2026
@@ -345,6 +578,18 @@ export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
           <AwardCard category={summary.legislatureAwards.camara} />
           <AwardCard category={summary.legislatureAwards.senado} />
         </div>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <CollectiveAwardCard
+            category={summary.legislatureCollective.partido}
+          />
+          <CollectiveAwardCard
+            category={summary.legislatureCollective.coligacao}
+          />
+          <CollectiveAwardCard
+            category={summary.legislatureCollective.estado}
+          />
+        </div>
       </section>
 
       {/* Seção 2 — Premiações Anuais */}
@@ -396,9 +641,23 @@ export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
         )}
 
         {selectedAnnual && (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <AwardCard category={selectedAnnual.camara} />
-            <AwardCard category={selectedAnnual.senado} />
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <AwardCard category={selectedAnnual.camara} />
+              <AwardCard category={selectedAnnual.senado} />
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <CollectiveAwardCard
+                category={selectedAnnual.collective.partido}
+              />
+              <CollectiveAwardCard
+                category={selectedAnnual.collective.coligacao}
+              />
+              <CollectiveAwardCard
+                category={selectedAnnual.collective.estado}
+              />
+            </div>
           </div>
         )}
       </section>
@@ -437,11 +696,13 @@ export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
               2. Elegibilidade e bloqueio ético
             </h3>
             <p className="mt-1.5">
-              Parlamentares com condenação colegiada (2.ª instância/Turma) ou
-              trânsito em julgado enquadrada ficam{' '}
-              <strong>automaticamente inelegíveis</strong>. Processos em
-              andamento sem condenação não desclassificam. Exige-se cobertura
-              plena (5/5 pilares) e exercício mínimo no período.
+              Nos prêmios individuais, parlamentares com condenação colegiada
+              (2.ª instância/Turma) ou trânsito em julgado enquadrada ficam{' '}
+              <strong>automaticamente inelegíveis</strong> e exige-se cobertura
+              plena (5/5 pilares). Nos prêmios coletivos de{' '}
+              <strong>Partido</strong> e <strong>Coligação</strong>, exige-se
+              bancada mínima de <strong>≥ 5 elegíveis</strong> (excluindo
+              S/Partido).
             </p>
           </div>
 
@@ -450,11 +711,11 @@ export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
               3. Critérios de desempate
             </h3>
             <p className="mt-1.5">
-              Em caso de empate na nota arredondada (2 casas): (1) maior nota
-              sem arredondamento; (2) maior pilar <strong>Transparência</strong>
-              ; (3) maior pilar <strong>Atuação</strong>; (4) maior pilar{' '}
-              <strong>Eficiência de Gastos</strong>. Persistindo igualdade
-              absoluta, declara-se empate oficial.
+              <strong>Individuais:</strong> nota exata sem arredondamento →
+              Transparência → Atuação → Eficiência de Gastos.{' '}
+              <strong>Coletivos (Partido, Coligação e Estado):</strong> maior
+              média → maior mediana → maior bancada elegível. Persistindo
+              igualdade absoluta, declara-se empate oficial.
             </p>
           </div>
         </div>

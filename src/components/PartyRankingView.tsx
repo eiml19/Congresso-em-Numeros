@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'next-view-transitions';
 import { Award, Gem, Scale } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
@@ -9,9 +9,12 @@ import {
   buildCoalitionRankings,
   buildPartyRankings,
   PartyRankingRow,
+  RankingYearScope,
 } from '@/lib/partyRankings';
 import { formatScore, getObjectiveScoreColor } from '@/lib/scoring';
 import { HouseType } from '@/types/parliament';
+
+const AVAILABLE_YEARS = [2023, 2024, 2025, 2026] as const;
 
 type RankingTab = 'partidos' | 'coligacoes';
 type PartySortKey =
@@ -84,11 +87,41 @@ export function PartyRankingView() {
   const [activeTab, setActiveTab] = useState<RankingTab>('partidos');
   const [casa, setCasa] = useState<HouseType | 'todas'>('todas');
   const [sortBy, setSortBy] = useState<PartySortKey>('media');
+  const [selectedYear, setSelectedYear] = useState<RankingYearScope>('mandato');
   // Corte padrão >= 5 elegíveis para evitar distorção estatística de microbancadas
   const [minBench, setMinBench] = useState<number>(5);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw = new URLSearchParams(window.location.search).get('ano');
+    if (raw) {
+      const parsed = Number(raw);
+      if ((AVAILABLE_YEARS as readonly number[]).includes(parsed)) {
+        setSelectedYear(parsed);
+      }
+    }
+  }, []);
+
+  const handleYearChange = (next: RankingYearScope) => {
+    setSelectedYear(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (next === 'mandato') {
+        url.searchParams.delete('ano');
+      } else {
+        url.searchParams.set('ano', String(next));
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
+
   const { rankedPartyRows, excludedPartyRows } = useMemo(() => {
-    const raw = buildPartyRankings(parliamentarians, casa, ignoreConvictions);
+    const raw = buildPartyRankings(
+      parliamentarians,
+      casa,
+      ignoreConvictions,
+      selectedYear
+    );
     const ranked: PartyRankingRow[] = [];
     const excluded: PartyRankingRow[] = [];
 
@@ -106,12 +139,17 @@ export function PartyRankingView() {
       rankedPartyRows: sortRows(ranked, sortBy),
       excludedPartyRows: sortRows(excluded, sortBy),
     };
-  }, [parliamentarians, casa, ignoreConvictions, minBench, sortBy]);
+  }, [parliamentarians, casa, ignoreConvictions, minBench, sortBy, selectedYear]);
 
   const coalitionRows = useMemo(() => {
-    const raw = buildCoalitionRankings(parliamentarians, casa, ignoreConvictions);
+    const raw = buildCoalitionRankings(
+      parliamentarians,
+      casa,
+      ignoreConvictions,
+      selectedYear
+    );
     return sortRows(raw, sortBy);
-  }, [parliamentarians, casa, ignoreConvictions, sortBy]);
+  }, [parliamentarians, casa, ignoreConvictions, sortBy, selectedYear]);
 
   const visibleRows = activeTab === 'partidos' ? rankedPartyRows : coalitionRows;
   const leaderRow = visibleRows[0] ?? null;
@@ -146,7 +184,8 @@ export function PartyRankingView() {
           {leaderRow && (
             <div className="shrink-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-3 dark:border-[#273649] dark:bg-[#151F2B]">
               <p className="text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                1.º lugar ({activeTab === 'partidos' ? 'Partido' : 'Coligação'})
+                1.º lugar ({activeTab === 'partidos' ? 'Partido' : 'Coligação'} ·{' '}
+                {selectedYear === 'mandato' ? 'Mandato' : selectedYear})
               </p>
               <p className="mt-0.5 font-serif text-base font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
                 {leaderRow.nome}
@@ -226,6 +265,61 @@ export function PartyRankingView() {
 
       {/* Tabs + Controls */}
       <section className="space-y-4">
+        {/* Seletor de Período (Mandato Completo vs Notas Anuais) */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-3.5 py-2.5 dark:border-[#273649] dark:bg-[#151F2B]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 font-mono text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+              Período:
+            </span>
+            <button
+              type="button"
+              onClick={() => handleYearChange('mandato')}
+              aria-pressed={selectedYear === 'mandato'}
+              className={`min-h-8 cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+                selectedYear === 'mandato'
+                  ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                  : 'border-[#DDD6C7] bg-[#F4F1EA] text-[#57606A] hover:border-[#1A6B70] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+              }`}
+            >
+              Mandato completo (2023–2026)
+            </button>
+            {AVAILABLE_YEARS.map((y) => (
+              <button
+                key={y}
+                type="button"
+                onClick={() => handleYearChange(y)}
+                aria-pressed={selectedYear === y}
+                className={`min-h-8 cursor-pointer rounded border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
+                  selectedYear === y
+                    ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                    : 'border-[#DDD6C7] bg-[#F4F1EA] text-[#57606A] hover:border-[#1A6B70] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+                }`}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+
+          {selectedYear !== 'mandato' && (
+            <span className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+              Médias e medianas de{' '}
+              <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                {selectedYear}
+              </strong>{' '}
+              (≥ 90 dias no ano) · Selos permanecem por mandato completo.
+            </span>
+          )}
+        </div>
+
+        {selectedYear === 2026 && (
+          <p className="rounded-sm border border-[#B4761C]/30 border-l-[3px] border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2 text-xs text-[#78350F] dark:border-[#DF9F45]/30 dark:border-l-[#DF9F45] dark:bg-[#451A03]/40 dark:text-[#FDE68A]">
+            <strong>Exercício de 2026 em fechamento:</strong> parlamentares
+            possuem prazo regimental de até 90 dias para protocolar pedidos de
+            reembolso, portanto os dados de 2026 estão sujeitos a lançamentos
+            retroativos.
+          </p>
+        )}
+
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div
             role="tablist"

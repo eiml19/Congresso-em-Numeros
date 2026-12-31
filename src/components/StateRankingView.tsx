@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'next-view-transitions';
 import { Award, Gem, Scale } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
@@ -8,6 +8,7 @@ import {
   BRAZIL_REGIONS,
   BrazilRegion,
   StateRankingRow,
+  StateYearScope,
   buildStateRankings,
 } from '@/lib/stateRankings';
 import { LegislatureGraceBanner } from '@/components/LegislatureGraceBanner';
@@ -15,6 +16,8 @@ import { BrazilPoliticalMap } from '@/components/BrazilPoliticalMap';
 import { formatScore, getObjectiveScoreColor } from '@/lib/scoring';
 import type { StatesInitialData } from '@/lib/snapshotServer';
 import { HouseType } from '@/types/parliament';
+
+const AVAILABLE_YEARS = [2023, 2024, 2025, 2026] as const;
 
 type StateSortKey = 'media' | 'mediana' | 'selos' | 'bancada';
 
@@ -82,6 +85,31 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
   const [regiao, setRegiao] = useState<BrazilRegion | 'todas'>('todas');
   const [partido, setPartido] = useState('TODOS');
   const [sortBy, setSortBy] = useState<StateSortKey>('media');
+  const [selectedYear, setSelectedYear] = useState<StateYearScope>('mandato');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw = new URLSearchParams(window.location.search).get('ano');
+    if (raw) {
+      const parsed = Number(raw);
+      if ((AVAILABLE_YEARS as readonly number[]).includes(parsed)) {
+        setSelectedYear(parsed);
+      }
+    }
+  }, []);
+
+  const handleYearChange = (next: StateYearScope) => {
+    setSelectedYear(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (next === 'mandato') {
+        url.searchParams.delete('ano');
+      } else {
+        url.searchParams.set('ano', String(next));
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
 
   const hasLiveCatalog = parliamentarians.length > 50;
 
@@ -99,6 +127,7 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
     if (
       !hasLiveCatalog &&
       initialData?.rows.length &&
+      selectedYear === 'mandato' &&
       casa === 'todas' &&
       regiao === 'todas' &&
       partido === 'TODOS'
@@ -110,7 +139,8 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
       casa,
       regiao,
       ignoreConvictions,
-      partido
+      partido,
+      selectedYear
     );
     return sortRows(raw, sortBy);
   }, [
@@ -122,6 +152,7 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
     ignoreConvictions,
     partido,
     sortBy,
+    selectedYear,
   ]);
 
   const leaderRow = rows[0] ?? null;
@@ -152,7 +183,8 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
           {leaderRow && (
             <div className="shrink-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-3 dark:border-[#273649] dark:bg-[#151F2B]">
               <p className="text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
-                1.º lugar ({regiao === 'todas' ? 'Brasil' : regiao})
+                1.º lugar ({regiao === 'todas' ? 'Brasil' : regiao} ·{' '}
+                {selectedYear === 'mandato' ? 'Mandato' : selectedYear})
               </p>
               <p className="mt-0.5 font-serif text-base font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
                 {leaderRow.nome} ({leaderRow.uf})
@@ -218,6 +250,63 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
             isso é subjetivo e depende do ponto de vista de cada cidadão.
           </p>
         </div>
+      </section>
+
+      {/* Seletor de Período (Mandato Completo vs Notas Anuais) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-3.5 py-2.5 dark:border-[#273649] dark:bg-[#151F2B]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 font-mono text-[10px] font-semibold tracking-wider text-[#57606A] uppercase dark:text-[#94A3B8]">
+              Período:
+            </span>
+            <button
+              type="button"
+              onClick={() => handleYearChange('mandato')}
+              aria-pressed={selectedYear === 'mandato'}
+              className={`min-h-8 cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+                selectedYear === 'mandato'
+                  ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                  : 'border-[#DDD6C7] bg-[#F4F1EA] text-[#57606A] hover:border-[#1A6B70] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+              }`}
+            >
+              Mandato completo (2023–2026)
+            </button>
+            {AVAILABLE_YEARS.map((y) => (
+              <button
+                key={y}
+                type="button"
+                onClick={() => handleYearChange(y)}
+                aria-pressed={selectedYear === y}
+                className={`min-h-8 cursor-pointer rounded border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
+                  selectedYear === y
+                    ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                    : 'border-[#DDD6C7] bg-[#F4F1EA] text-[#57606A] hover:border-[#1A6B70] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+                }`}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+
+          {selectedYear !== 'mandato' && (
+            <span className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+              Médias e mapa de{' '}
+              <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                {selectedYear}
+              </strong>{' '}
+              (≥ 90 dias no ano) · Selos permanecem por mandato completo.
+            </span>
+          )}
+        </div>
+
+        {selectedYear === 2026 && (
+          <p className="rounded-sm border border-[#B4761C]/30 border-l-[3px] border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2 text-xs text-[#78350F] dark:border-[#DF9F45]/30 dark:border-l-[#DF9F45] dark:bg-[#451A03]/40 dark:text-[#FDE68A]">
+            <strong>Exercício de 2026 em fechamento:</strong> parlamentares
+            possuem prazo regimental de até 90 dias para protocolar pedidos de
+            reembolso, portanto os dados de 2026 estão sujeitos a lançamentos
+            retroativos.
+          </p>
+        )}
       </section>
 
       {/* Filters */}
@@ -293,7 +382,9 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
       </section>
 
       {/* Mapa Político Interativo (Cartograma das 27 UFs) */}
-      {rows.length > 0 && <BrazilPoliticalMap rows={rows} />}
+      {rows.length > 0 && (
+        <BrazilPoliticalMap rows={rows} selectedYear={selectedYear} />
+      )}
 
       {/* Main Table */}
       {catalogLoading && rows.length === 0 ? (

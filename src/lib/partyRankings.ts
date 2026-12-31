@@ -95,18 +95,48 @@ export interface PartyRankingRow {
   melhorParlamentar: { id: string; nome: string; nota: number } | null;
 }
 
+export type RankingYearScope = 'mandato' | number;
+
+function resolveScopedScore(
+  p: Parliamentarian,
+  yearScope: RankingYearScope,
+  ignoreConvictions: boolean
+): { eligible: boolean; score: number | null } {
+  if (yearScope === 'mandato') {
+    if (p.excludedFromRanking) return { eligible: false, score: null };
+    return {
+      eligible: true,
+      score: ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore,
+    };
+  }
+  const ys = p.yearlyScores?.find((r) => r.year === yearScope);
+  if (!ys || !ys.eligible || ys.score === null) {
+    return { eligible: false, score: null };
+  }
+  return { eligible: true, score: ys.score };
+}
+
 function summarizeGroup(
   id: string,
   nome: string,
   partidos: string[],
   members: Parliamentarian[],
   ignoreConvictions: boolean,
-  extra?: { subtitulo?: string; tipo?: CoalitionDefinition['tipo'] }
+  extra?: { subtitulo?: string; tipo?: CoalitionDefinition['tipo'] },
+  yearScope: RankingYearScope = 'mandato'
 ): PartyRankingRow {
-  const eligible = members.filter((p) => !p.excludedFromRanking);
-  const scores = eligible.map((p) =>
-    ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore
-  );
+  const eligibleEntries = members
+    .map((p) => ({
+      p,
+      scoped: resolveScopedScore(p, yearScope, ignoreConvictions),
+    }))
+    .filter(
+      (entry): entry is { p: Parliamentarian; scoped: { eligible: true; score: number } } =>
+        entry.scoped.eligible && entry.scoped.score !== null
+    );
+
+  const eligible = eligibleEntries.map((e) => e.p);
+  const scores = eligibleEntries.map((e) => e.scoped.score);
   const stats = calculateDistributionStats(scores);
 
   let diamanteCount = 0;
@@ -116,11 +146,12 @@ function summarizeGroup(
   let condenadosCount = 0;
   let best: { id: string; nome: string; nota: number } | null = null;
 
-  for (const p of members) {
+  const poolForCounts = yearScope === 'mandato' ? members : eligible;
+  for (const p of poolForCounts) {
     if (p.integrityFactor < 1.0) condenadosCount++;
   }
 
-  const govValues = members
+  const govValues = poolForCounts
     .map((p) =>
       p.voteAlignment?.availableInHouse &&
       p.voteAlignment.govAlignment &&
@@ -137,8 +168,9 @@ function summarizeGroup(
         ) / 10
       : null;
 
-  for (const p of eligible) {
-    const score = ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore;
+  for (const { p, scoped } of eligibleEntries) {
+    const score = scoped.score;
+    // Selos permanecem sempre referentes ao mandato consolidado (Metodologia v2.0)
     const tier = getAwardTier(p.objectiveScore, p.excludedFromRanking, p.integrityFactor);
     if (tier === 'diamante') diamanteCount++;
     else if (tier === 'ouro') ouroCount++;
@@ -157,9 +189,9 @@ function summarizeGroup(
     tipo: extra?.tipo,
     partidos,
     elegiveis: eligible.length,
-    totalBancada: members.length,
-    camaraCount: members.filter((p) => p.casa === 'camara').length,
-    senadoCount: members.filter((p) => p.casa === 'senado').length,
+    totalBancada: poolForCounts.length,
+    camaraCount: poolForCounts.filter((p) => p.casa === 'camara').length,
+    senadoCount: poolForCounts.filter((p) => p.casa === 'senado').length,
     mediaObjetiva: stats.media,
     medianaObjetiva: stats.mediana,
     p25: stats.p25,
@@ -186,7 +218,8 @@ function isCurrentLegislatureMember(p: Parliamentarian): boolean {
 export function buildPartyRankings(
   parliamentarians: Parliamentarian[],
   casa: HouseType | 'todas' = 'todas',
-  ignoreConvictions = false
+  ignoreConvictions = false,
+  yearScope: RankingYearScope = 'mandato'
 ): PartyRankingRow[] {
   const activePool = parliamentarians.filter(isCurrentLegislatureMember);
   const scoped =
@@ -204,7 +237,7 @@ export function buildPartyRankings(
 
   return Array.from(byParty.entries())
     .map(([party, members]) =>
-      summarizeGroup(party, party, [party], members, ignoreConvictions)
+      summarizeGroup(party, party, [party], members, ignoreConvictions, undefined, yearScope)
     )
     .filter((row) => row.elegiveis > 0)
     .sort((a, b) => {
@@ -218,7 +251,8 @@ export function buildPartyRankings(
 export function buildCoalitionRankings(
   parliamentarians: Parliamentarian[],
   casa: HouseType | 'todas' = 'todas',
-  ignoreConvictions = false
+  ignoreConvictions = false,
+  yearScope: RankingYearScope = 'mandato'
 ): PartyRankingRow[] {
   const activePool = parliamentarians.filter(isCurrentLegislatureMember);
   const scoped =
@@ -246,10 +280,18 @@ export function buildCoalitionRankings(
 
   return Array.from(buckets.values())
     .map(({ def, members }) =>
-      summarizeGroup(def.id, def.nome, def.partidos, members, ignoreConvictions, {
-        subtitulo: def.descricao,
-        tipo: def.tipo,
-      })
+      summarizeGroup(
+        def.id,
+        def.nome,
+        def.partidos,
+        members,
+        ignoreConvictions,
+        {
+          subtitulo: def.descricao,
+          tipo: def.tipo,
+        },
+        yearScope
+      )
     )
     .filter((row) => row.elegiveis > 0)
     .sort((a, b) => {

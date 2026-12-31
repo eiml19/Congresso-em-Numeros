@@ -1,4 +1,10 @@
+import {
+  buildCoalitionRankings,
+  buildPartyRankings,
+  type RankingYearScope,
+} from '@/lib/partyRankings';
 import { PILLAR_WEIGHTS } from '@/lib/scoring';
+import { buildStateRankings } from '@/lib/stateRankings';
 import type {
   HouseType,
   Parliamentarian,
@@ -6,6 +12,9 @@ import type {
 } from '@/types/parliament';
 
 export type AwardScope = 'annual' | 'legislature';
+export type CollectiveAwardKind = 'partido' | 'coligacao' | 'estado';
+
+export const MIN_PARTY_AWARD_BENCH = 5;
 
 export interface AwardCandidate {
   id: string;
@@ -36,6 +45,43 @@ export interface AwardCategoryResult {
   isClosingYear?: boolean;
 }
 
+export interface CollectiveAwardCandidate {
+  id: string;
+  nome: string;
+  badge?: string;
+  subtitle?: string;
+  score: number;
+  median: number;
+  eligibleCount: number;
+  camaraCount: number;
+  senadoCount: number;
+  condenadosCount: number;
+  bestMember?: { id: string; nome: string; nota: number } | null;
+  href: string;
+}
+
+export interface CollectiveAwardCategoryResult {
+  scope: AwardScope;
+  kind: CollectiveAwardKind;
+  year?: number;
+  legislatura: number;
+  title: string;
+  releaseDateIso: string;
+  released: boolean;
+  daysUntilRelease: number;
+  winners: CollectiveAwardCandidate[];
+  runnersUp: CollectiveAwardCandidate[];
+  eligiblePoolSize: number;
+  minBenchRequired?: number;
+  isClosingYear?: boolean;
+}
+
+export interface CollectiveAwardsSet {
+  partido: CollectiveAwardCategoryResult;
+  coligacao: CollectiveAwardCategoryResult;
+  estado: CollectiveAwardCategoryResult;
+}
+
 export interface AwardsSummary {
   computedAtIso: string;
   legislatura: number;
@@ -44,12 +90,14 @@ export interface AwardsSummary {
     camara: AwardCategoryResult;
     senado: AwardCategoryResult;
   };
+  legislatureCollective: CollectiveAwardsSet;
   annualYears: number[];
   annualAwardsByYear: Record<
     number,
     {
       camara: AwardCategoryResult;
       senado: AwardCategoryResult;
+      collective: CollectiveAwardsSet;
     }
   >;
 }
@@ -246,6 +294,256 @@ function getHouseCategoryTitle(
   return `Melhor ${roleLabel} de ${year}`;
 }
 
+function getCollectiveCategoryTitle(
+  kind: CollectiveAwardKind,
+  scope: AwardScope,
+  legislatura: number,
+  year?: number
+): string {
+  const label =
+    kind === 'partido'
+      ? 'Partido'
+      : kind === 'coligacao'
+        ? 'Coligação'
+        : 'Estado';
+  if (scope === 'legislature') {
+    return `Melhor ${label} da ${legislatura}.ª Legislatura`;
+  }
+  return `Melhor ${label} de ${year}`;
+}
+
+function isNoPartyName(nome: string): boolean {
+  const n = nome.trim().toLowerCase();
+  return n === 's/partido' || n === 'sem partido' || n === 's.part.';
+}
+
+/**
+ * Desempate coletivo determinístico:
+ * 1. Maior média de desempenho
+ * 2. Maior mediana
+ * 3. Maior bancada elegível
+ */
+export function compareCollectiveCandidates(
+  a: CollectiveAwardCandidate,
+  b: CollectiveAwardCandidate
+): number {
+  if (b.score !== a.score) return b.score - a.score;
+  if (b.median !== a.median) return b.median - a.median;
+  if (b.eligibleCount !== a.eligibleCount) {
+    return b.eligibleCount - a.eligibleCount;
+  }
+  return 0;
+}
+
+function buildCollectiveCategoryResult(
+  candidates: CollectiveAwardCandidate[],
+  meta: {
+    scope: AwardScope;
+    kind: CollectiveAwardKind;
+    year?: number;
+    legislatura: number;
+    title: string;
+    releaseDateIso: string;
+    minBenchRequired?: number;
+    isClosingYear?: boolean;
+  },
+  now: Date
+): CollectiveAwardCategoryResult {
+  const { released, daysUntilRelease } = getReleaseStatus(
+    meta.releaseDateIso,
+    now
+  );
+
+  if (!released) {
+    return {
+      ...meta,
+      released: false,
+      daysUntilRelease,
+      winners: [],
+      runnersUp: [],
+      eligiblePoolSize: candidates.length,
+    };
+  }
+
+  const sorted = [...candidates].sort((a, b) => {
+    const cmp = compareCollectiveCandidates(a, b);
+    if (cmp !== 0) return cmp;
+    return a.nome.localeCompare(b.nome, 'pt-BR');
+  });
+
+  if (sorted.length === 0) {
+    return {
+      ...meta,
+      released: true,
+      daysUntilRelease: 0,
+      winners: [],
+      runnersUp: [],
+      eligiblePoolSize: 0,
+    };
+  }
+
+  const top = sorted[0];
+  const winners: CollectiveAwardCandidate[] = [top];
+  let idx = 1;
+  while (
+    idx < sorted.length &&
+    compareCollectiveCandidates(top, sorted[idx]) === 0
+  ) {
+    winners.push(sorted[idx]);
+    idx++;
+  }
+
+  const runnersUp = sorted.slice(idx, idx + 2);
+
+  return {
+    ...meta,
+    released: true,
+    daysUntilRelease: 0,
+    winners,
+    runnersUp,
+    eligiblePoolSize: sorted.length,
+  };
+}
+
+function buildCollectiveAwardsSet(
+  items: Parliamentarian[],
+  yearScope: RankingYearScope,
+  meta: {
+    scope: AwardScope;
+    year?: number;
+    legislatura: number;
+    releaseDateIso: string;
+    isClosingYear?: boolean;
+  },
+  now: Date
+): CollectiveAwardsSet {
+  const yearQuery = yearScope === 'mandato' ? '' : `?ano=${yearScope}`;
+
+  // 1. Melhor Partido (>= 5 elegíveis, exclui S/Partido)
+  const partyCandidates: CollectiveAwardCandidate[] = buildPartyRankings(
+    items,
+    'todas',
+    false,
+    yearScope
+  )
+    .filter(
+      (row) =>
+        !isNoPartyName(row.nome) && row.elegiveis >= MIN_PARTY_AWARD_BENCH
+    )
+    .map((row) => ({
+      id: row.id,
+      nome: row.nome,
+      subtitle: `${row.camaraCount} Câm · ${row.senadoCount} Sen`,
+      score: round2(row.mediaObjetiva),
+      median: round2(row.medianaObjetiva),
+      eligibleCount: row.elegiveis,
+      camaraCount: row.camaraCount,
+      senadoCount: row.senadoCount,
+      condenadosCount: row.condenadosCount,
+      bestMember: row.melhorParlamentar,
+      href: `/partidos${yearQuery}`,
+    }));
+
+  // 2. Melhor Coligação / Federação (exclui agrupamento residual de independentes, >= 5 elegíveis)
+  const coalitionCandidates: CollectiveAwardCandidate[] =
+    buildCoalitionRankings(items, 'todas', false, yearScope)
+      .filter(
+        (row) =>
+          row.id !== 'outros-independentes' &&
+          row.elegiveis >= MIN_PARTY_AWARD_BENCH
+      )
+      .map((row) => ({
+        id: row.id,
+        nome: row.nome,
+        badge: row.tipo,
+        subtitle: row.partidos.join(' · '),
+        score: round2(row.mediaObjetiva),
+        median: round2(row.medianaObjetiva),
+        eligibleCount: row.elegiveis,
+        camaraCount: row.camaraCount,
+        senadoCount: row.senadoCount,
+        condenadosCount: row.condenadosCount,
+        bestMember: row.melhorParlamentar,
+        href: `/partidos${yearQuery}`,
+      }));
+
+  // 3. Melhor Estado (todas as 27 UFs com elegíveis)
+  const stateCandidates: CollectiveAwardCandidate[] = buildStateRankings(
+    items,
+    'todas',
+    'todas',
+    false,
+    'TODOS',
+    yearScope
+  ).map((row) => ({
+    id: row.uf,
+    nome: row.nome,
+    badge: row.uf,
+    subtitle: `Região ${row.regiao} · ${row.camaraCount} Câm · ${row.senadoCount} Sen`,
+    score: round2(row.mediaObjetiva),
+    median: round2(row.medianaObjetiva),
+    eligibleCount: row.elegiveis,
+    camaraCount: row.camaraCount,
+    senadoCount: row.senadoCount,
+    condenadosCount: row.condenadosCount,
+    bestMember: row.melhorParlamentar
+      ? {
+          id: row.melhorParlamentar.id,
+          nome: row.melhorParlamentar.nome,
+          nota: row.melhorParlamentar.nota,
+        }
+      : null,
+    href: `/estados${yearQuery}`,
+  }));
+
+  return {
+    partido: buildCollectiveCategoryResult(
+      partyCandidates,
+      {
+        ...meta,
+        kind: 'partido',
+        title: getCollectiveCategoryTitle(
+          'partido',
+          meta.scope,
+          meta.legislatura,
+          meta.year
+        ),
+        minBenchRequired: MIN_PARTY_AWARD_BENCH,
+      },
+      now
+    ),
+    coligacao: buildCollectiveCategoryResult(
+      coalitionCandidates,
+      {
+        ...meta,
+        kind: 'coligacao',
+        title: getCollectiveCategoryTitle(
+          'coligacao',
+          meta.scope,
+          meta.legislatura,
+          meta.year
+        ),
+        minBenchRequired: MIN_PARTY_AWARD_BENCH,
+      },
+      now
+    ),
+    estado: buildCollectiveCategoryResult(
+      stateCandidates,
+      {
+        ...meta,
+        kind: 'estado',
+        title: getCollectiveCategoryTitle(
+          'estado',
+          meta.scope,
+          meta.legislatura,
+          meta.year
+        ),
+      },
+      now
+    ),
+  };
+}
+
 export function computeAwardsSummary(
   items: Parliamentarian[],
   options?: {
@@ -355,6 +653,17 @@ export function computeAwardsSummary(
     ),
   };
 
+  const legislatureCollective = buildCollectiveAwardsSet(
+    items,
+    'mandato',
+    {
+      scope: 'legislature',
+      legislatura,
+      releaseDateIso: legReleaseDate,
+    },
+    now
+  );
+
   const annualAwardsByYear: AwardsSummary['annualAwardsByYear'] = {};
   for (const year of years) {
     const releaseDateIso = getAnnualReleaseDateIso(year);
@@ -386,6 +695,18 @@ export function computeAwardsSummary(
         },
         now
       ),
+      collective: buildCollectiveAwardsSet(
+        items,
+        year,
+        {
+          scope: 'annual',
+          year,
+          legislatura,
+          releaseDateIso,
+          isClosingYear,
+        },
+        now
+      ),
     };
   }
 
@@ -394,6 +715,7 @@ export function computeAwardsSummary(
     legislatura,
     periodLabel: `${legislatura}.ª Legislatura (${minYear}–${legislatureEndYear})`,
     legislatureAwards,
+    legislatureCollective,
     annualYears: years,
     annualAwardsByYear,
   };
