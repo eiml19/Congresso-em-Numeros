@@ -25,12 +25,33 @@ const RANKING_SUBITEMS = [
   },
 ];
 
+const GUIDE_SUBITEMS = [
+  {
+    href: '/como-funciona',
+    label: 'Como Funciona',
+    description: 'Guia cívico do Congresso Nacional',
+  },
+  {
+    href: '/metodologia',
+    label: 'Metodologia Aberta',
+    description: 'Fórmulas, pesos e dicionário de dados',
+  },
+  {
+    href: '/governanca',
+    label: 'Governança & Correções',
+    description: 'Independência e política de revisão',
+  },
+];
+
 export function Header() {
   const pathname = usePathname();
   const { compareIds, openQuiz, theme, toggleTheme } = useAppContext();
   const [rankingMenuOpen, setRankingMenuOpen] = useState(false);
+  const [guideMenuOpen, setGuideMenuOpen] = useState(false);
   const [mobileRankingOpen, setMobileRankingOpen] = useState(false);
+  const [mobileGuideOpen, setMobileGuideOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const guideDropdownRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const isRankingSectionActive =
@@ -39,17 +60,32 @@ export function Header() {
     pathname.startsWith('/partidos') ||
     pathname.startsWith('/estados');
 
+  const isGuideSectionActive =
+    pathname.startsWith('/como-funciona') ||
+    pathname.startsWith('/metodologia') ||
+    pathname.startsWith('/governanca');
+
   useEffect(() => {
     setRankingMenuOpen(false);
+    setGuideMenuOpen(false);
     setMobileRankingOpen(false);
+    setMobileGuideOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!rankingMenuOpen && !mobileRankingOpen) return;
+    if (
+      !rankingMenuOpen &&
+      !guideMenuOpen &&
+      !mobileRankingOpen &&
+      !mobileGuideOpen
+    )
+      return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setRankingMenuOpen(false);
+        setGuideMenuOpen(false);
         setMobileRankingOpen(false);
+        setMobileGuideOpen(false);
       }
     };
     const handleOutside = (e: MouseEvent) => {
@@ -60,10 +96,17 @@ export function Header() {
         setRankingMenuOpen(false);
       }
       if (
+        guideDropdownRef.current &&
+        !guideDropdownRef.current.contains(e.target as Node)
+      ) {
+        setGuideMenuOpen(false);
+      }
+      if (
         mobileMenuRef.current &&
         !mobileMenuRef.current.contains(e.target as Node)
       ) {
         setMobileRankingOpen(false);
+        setMobileGuideOpen(false);
       }
     };
     document.addEventListener('keydown', handleKey);
@@ -72,7 +115,7 @@ export function Header() {
       document.removeEventListener('keydown', handleKey);
       document.removeEventListener('mousedown', handleOutside);
     };
-  }, [rankingMenuOpen, mobileRankingOpen]);
+  }, [rankingMenuOpen, guideMenuOpen, mobileRankingOpen, mobileGuideOpen]);
 
   const mobileNavItems = [
     { href: '/', label: 'Início', isActive: pathname === '/' },
@@ -96,11 +139,6 @@ export function Header() {
       label:
         compareIds.length > 0 ? `Comparar (${compareIds.length})` : 'Comparar',
       isActive: pathname.startsWith('/comparar'),
-    },
-    {
-      href: '/metodologia',
-      label: 'Metodologia',
-      isActive: pathname.startsWith('/metodologia'),
     },
   ];
 
@@ -265,19 +303,74 @@ export function Header() {
               : 'Comparar'}
           </Link>
 
-          <Link
-            href="/metodologia"
-            aria-current={
-              pathname.startsWith('/metodologia') ? 'page' : undefined
-            }
-            className={`inline-flex h-full items-center border-b-2 text-sm transition-colors ${
-              pathname.startsWith('/metodologia')
-                ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
-                : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
-            }`}
+          {/* Dropdown Guia (Como Funciona, Metodologia Aberta e Governança) */}
+          <div
+            ref={guideDropdownRef}
+            className="relative flex h-full items-center"
+            onMouseEnter={() => setGuideMenuOpen(true)}
+            onMouseLeave={() => setGuideMenuOpen(false)}
           >
-            Metodologia Aberta
-          </Link>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={guideMenuOpen}
+              onClick={() => setGuideMenuOpen((prev) => !prev)}
+              className={`inline-flex h-full cursor-pointer items-center gap-1 border-b-2 text-sm transition-colors ${
+                isGuideSectionActive
+                  ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
+                  : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
+              }`}
+            >
+              <span>Guia</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  guideMenuOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {guideMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Guia e Metodologia"
+                className="absolute top-full right-0 z-50 w-64 pt-1.5"
+              >
+                <div className="rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] py-1.5 shadow-md dark:border-[#273649] dark:bg-[#151F2B]">
+                  {GUIDE_SUBITEMS.map((sub) => {
+                    const subActive = pathname.startsWith(sub.href);
+                    return (
+                      <Link
+                        key={sub.href}
+                        href={sub.href}
+                        role="menuitem"
+                        aria-current={subActive ? 'page' : undefined}
+                        onClick={() => setGuideMenuOpen(false)}
+                        className={`block border-l-2 px-3.5 py-2 transition-colors ${
+                          subActive
+                            ? 'border-l-[#1A6B70] bg-[#E2EFEF]/70 dark:border-l-[#3DA5AC] dark:bg-[#1D2A3A]'
+                            : 'border-l-transparent hover:bg-[#F2EDE2] dark:hover:bg-[#1D2A3A]'
+                        }`}
+                      >
+                        <span
+                          className={`block text-xs font-semibold ${
+                            subActive
+                              ? 'text-[#16324F] dark:text-[#3DA5AC]'
+                              : 'text-[#1B2430] dark:text-[#E8EDF2]'
+                          }`}
+                        >
+                          {sub.label}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                          {sub.description}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="flex items-center gap-2.5">
@@ -333,7 +426,10 @@ export function Header() {
             type="button"
             aria-haspopup="menu"
             aria-expanded={mobileRankingOpen}
-            onClick={() => setMobileRankingOpen((prev) => !prev)}
+            onClick={() => {
+              setMobileGuideOpen(false);
+              setMobileRankingOpen((prev) => !prev);
+            }}
             className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border-b-2 py-2.5 text-xs whitespace-nowrap transition-colors ${
               isRankingSectionActive || mobileRankingOpen
                 ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
@@ -363,7 +459,71 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={mobileGuideOpen}
+            onClick={() => {
+              setMobileRankingOpen(false);
+              setMobileGuideOpen((prev) => !prev);
+            }}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border-b-2 py-2.5 text-xs whitespace-nowrap transition-colors ${
+              isGuideSectionActive || mobileGuideOpen
+                ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
+                : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
+            }`}
+          >
+            <span>Guia</span>
+            <ChevronDown
+              className={`h-3 w-3 transition-transform duration-150 ${
+                mobileGuideOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
         </nav>
+
+        {mobileGuideOpen && (
+          <div
+            role="menu"
+            aria-label="Guia e Metodologia"
+            className="divide-y divide-[#DDD6C7] border-t border-white/15 bg-[#FAF8F3] shadow-md dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]"
+          >
+            {GUIDE_SUBITEMS.map((sub) => {
+              const subActive = pathname.startsWith(sub.href);
+              return (
+                <Link
+                  key={sub.href}
+                  href={sub.href}
+                  role="menuitem"
+                  aria-current={subActive ? 'page' : undefined}
+                  onClick={() => setMobileGuideOpen(false)}
+                  className={`flex items-center justify-between border-l-4 px-4 py-3 transition-colors ${
+                    subActive
+                      ? 'border-l-[#1A6B70] bg-[#E2EFEF]/70 dark:border-l-[#3DA5AC] dark:bg-[#1D2A3A]'
+                      : 'border-l-transparent hover:bg-[#F2EDE2] dark:hover:bg-[#1D2A3A]'
+                  }`}
+                >
+                  <div>
+                    <span
+                      className={`block text-xs font-semibold ${
+                        subActive
+                          ? 'text-[#16324F] dark:text-[#3DA5AC]'
+                          : 'text-[#1B2430] dark:text-[#E8EDF2]'
+                      }`}
+                    >
+                      {sub.label}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      {sub.description}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
 
         {mobileRankingOpen && (
           <div

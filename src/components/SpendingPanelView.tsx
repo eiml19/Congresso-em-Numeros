@@ -24,6 +24,7 @@ import {
   downloadParliamentariansCsv,
   downloadParliamentariansJson,
 } from '@/lib/exportData';
+import type { SpendingInitialData } from '@/lib/snapshotServer';
 import type { HouseType } from '@/types/parliament';
 
 const SpendingYearlyChart = dynamic(
@@ -53,7 +54,13 @@ function formatCompactBrl(value: number): string {
   return formatCurrency(value);
 }
 
-export function SpendingPanelView() {
+interface SpendingPanelViewProps {
+  initialData?: SpendingInitialData | null;
+}
+
+export function SpendingPanelView({
+  initialData = null,
+}: SpendingPanelViewProps) {
   const {
     parliamentarians,
     catalogMeta,
@@ -69,7 +76,15 @@ export function SpendingPanelView() {
   const [signalSearch, setSignalSearch] = useState('');
   const [page, setPage] = useState(1);
 
+  const hasLiveCatalog = parliamentarians.length > 50;
+  const effectiveMeta = catalogMeta ?? initialData?.meta ?? null;
+  const effectiveUpdatedAt =
+    updatedAt ?? initialData?.updatedAt ?? effectiveMeta?.syncedAt ?? undefined;
+
   const filterOptions = useMemo(() => {
+    if (!hasLiveCatalog && initialData?.filterOptions) {
+      return initialData.filterOptions;
+    }
     const active = parliamentarians.filter(
       (p) => !p.id.startsWith('tse2026-') && !p.isHistorical
     );
@@ -77,12 +92,27 @@ export function SpendingPanelView() {
       ufs: Array.from(new Set(active.map((p) => p.uf))).sort(),
       partidos: Array.from(new Set(active.map((p) => p.partido))).sort(),
     };
-  }, [parliamentarians]);
+  }, [parliamentarians, hasLiveCatalog, initialData]);
 
-  const overview = useMemo(
-    () => buildSpendingOverview(parliamentarians, { casa, uf, partido }),
-    [parliamentarians, casa, uf, partido]
-  );
+  const overview = useMemo(() => {
+    if (
+      !hasLiveCatalog &&
+      initialData?.overview &&
+      casa === 'todas' &&
+      uf === 'TODOS' &&
+      partido === 'TODOS'
+    ) {
+      return initialData.overview;
+    }
+    return buildSpendingOverview(parliamentarians, { casa, uf, partido });
+  }, [parliamentarians, hasLiveCatalog, initialData, casa, uf, partido]);
+
+  const activeCasaLabel =
+    casa === 'todas'
+      ? 'Câmara e Senado'
+      : casa === 'camara'
+        ? 'Somente Câmara'
+        : 'Somente Senado';
 
   const filteredCohort = useMemo(() => {
     return parliamentarians.filter((p) => {
@@ -129,8 +159,8 @@ export function SpendingPanelView() {
       <section className="space-y-3 border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
         <p className="font-mono text-[11px] font-medium tracking-wider text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
           Painel Financeiro · CEAP, CEAPS e Emendas CGU ·{' '}
-          {formatPeriodLabel(catalogMeta)} · Atualizado em{' '}
-          {formatUpdatedAtPtBr(updatedAt ?? catalogMeta?.syncedAt)}
+          {formatPeriodLabel(effectiveMeta)} · Atualizado em{' '}
+          {formatUpdatedAtPtBr(effectiveUpdatedAt)}
         </p>
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1A3A5C] sm:text-4xl dark:text-[#E8EDF2]">
           Painel Financeiro do Congresso
@@ -143,6 +173,30 @@ export function SpendingPanelView() {
           ), composição por rubrica, emendas registradas na CGU e sinais
           estatísticos para investigação pública.
         </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-[#DDD6C7] bg-[#F4F1EA]/70 px-3.5 py-2 font-mono text-[11px] text-[#57606A] dark:border-[#273649] dark:bg-[#0E151D]/60 dark:text-[#94A3B8]">
+          <span>
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              Universo ativo:
+            </strong>{' '}
+            {overview.totalParlamentares} parlamentares ({activeCasaLabel}
+            {uf !== 'TODOS' ? ` · UF ${uf}` : ''}
+            {partido !== 'TODOS' ? ` · ${partido}` : ''})
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              Período:
+            </strong>{' '}
+            {formatPeriodLabel(effectiveMeta)}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              Data de corte:
+            </strong>{' '}
+            {formatUpdatedAtPtBr(effectiveUpdatedAt)}
+          </span>
+        </div>
         <p className="rounded-sm border border-[#DDD6C7] border-l-[3px] border-l-[#1A6B70] bg-[#FAF8F3] px-3.5 py-2 text-xs text-[#57606A] dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B] dark:text-[#94A3B8]">
           <strong>Escopo dos dados:</strong> este painel exibe a série anual
           consolidada (2023–2026), rubricas agregadas e concentração no maior

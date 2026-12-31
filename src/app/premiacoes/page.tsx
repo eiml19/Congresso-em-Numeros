@@ -6,16 +6,16 @@ import { getServerSnapshot } from '@/lib/snapshotServer';
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: 'Premiações — Melhores Parlamentares do Ano e da Legislatura',
+  title: 'Premiações do Congresso em Números — Desempenho Parlamentar',
   description:
-    'Premiação 100% automatizada dos parlamentares com maior Nota de Desempenho (Metodologia v2.0) na Câmara e no Senado, por ano e por legislatura, entre parlamentares sem condenação enquadrada.',
+    'Prêmios de Desempenho Parlamentar do Congresso em Números: reconhecimento 100% automatizado dos melhores parlamentares, partidos, coligações e estados por ano e por legislatura (Metodologia v2.0).',
   alternates: {
     canonical: '/premiacoes',
   },
   openGraph: {
-    title: 'Premiações — Congresso em Números',
+    title: 'Premiações do Congresso em Números',
     description:
-      'Melhores Deputados(as) e Senadores(as) do Ano e da 57.ª Legislatura com base em dados oficiais auditáveis.',
+      'Prêmios de Desempenho Parlamentar (Câmara, Senado, Partidos, Coligações e Estados) com base em dados oficiais auditáveis.',
   },
 };
 

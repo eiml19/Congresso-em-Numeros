@@ -543,18 +543,18 @@ export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
       {/* Cabeçalho editorial */}
       <section className="space-y-3 border-b border-[#DDD6C7] pb-6 dark:border-[#273649]">
         <p className="font-mono text-[11px] font-medium tracking-wider text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
-          Premiações Oficiais · {summary.periodLabel}
+          Premiações do Congresso em Números · {summary.periodLabel}
           {updatedAt ? ` · Atualizado em ${formatUpdatedAtPtBr(updatedAt)}` : ''}
         </p>
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1A3A5C] sm:text-4xl dark:text-[#E8EDF2]">
-          Premiações do Congresso Nacional
+          Premiações do Congresso em Números
         </h1>
         <p className="max-w-3xl text-sm leading-relaxed text-[#57606A] sm:text-[15px] dark:text-[#94A3B8]">
-          Reconhecimento{' '}
+          Prêmios de Desempenho Parlamentar de iniciativa independente e{' '}
           <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
-            100% automatizado e determinístico
+            100% automatizada e determinística
           </strong>
-          , calculado diretamente a partir da maior Nota de Desempenho
+          , calculados diretamente a partir da maior Nota de Desempenho
           (Metodologia v2.0) entre parlamentares com cobertura plena (5/5
           pilares) e status{' '}
           <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
@@ -647,12 +647,20 @@ export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
         </div>
 
         {selectedYear === 2026 && (
-          <p className="rounded-sm border border-[#B4761C]/30 border-l-[3px] border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2 text-xs text-[#78350F] dark:border-[#DF9F45]/30 dark:border-l-[#DF9F45] dark:bg-[#451A03]/40 dark:text-[#FDE68A]">
-            <strong>Exercício de 2026 em fechamento:</strong> parlamentares
-            possuem prazo regimental de até 90 dias para protocolar pedidos de
-            reembolso, portanto os dados financeiros de 2026 ainda podem receber
-            lançamentos retroativos.
-          </p>
+          <div className="flex flex-wrap items-start gap-2.5 rounded-sm border border-[#B4761C]/35 border-l-[3px] border-l-[#B4761C] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#78350F] dark:border-[#DF9F45]/35 dark:border-l-[#DF9F45] dark:bg-[#451A03]/40 dark:text-[#FDE68A]">
+            <span className="inline-flex shrink-0 items-center rounded-sm border border-[#B4761C]/40 bg-[#FEF3C7] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#92400E] dark:border-[#DF9F45]/40 dark:bg-[#451A03]/70 dark:text-[#FDE68A]">
+              Edição provisória
+            </span>
+            <p className="leading-relaxed">
+              <strong>
+                Edição provisória (base de 20/12/2026 — sujeita a revisão após o
+                fechamento do prazo regimental de 90 dias para reembolsos):
+              </strong>{' '}
+              os valores financeiros de 2026 ainda podem receber lançamentos
+              retroativos na CEAP/CEAPS, o que pode alterar o resultado
+              definitivo da edição anual de 2026.
+            </p>
+          </div>
         )}
 
         {selectedAnnual && (

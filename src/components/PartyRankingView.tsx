@@ -12,6 +12,7 @@ import {
   RankingYearScope,
 } from '@/lib/partyRankings';
 import { formatScore, getObjectiveScoreColor } from '@/lib/scoring';
+import type { PartiesInitialData } from '@/lib/snapshotServer';
 import { HouseType } from '@/types/parliament';
 
 const AVAILABLE_YEARS = [2023, 2024, 2025, 2026] as const;
@@ -81,7 +82,13 @@ function sortRows(
   });
 }
 
-export function PartyRankingView() {
+interface PartyRankingViewProps {
+  initialData?: PartiesInitialData | null;
+}
+
+export function PartyRankingView({
+  initialData = null,
+}: PartyRankingViewProps) {
   const { parliamentarians, ignoreConvictions, setIgnoreConvictions } =
     useAppContext();
   const [activeTab, setActiveTab] = useState<RankingTab>('partidos');
@@ -90,6 +97,8 @@ export function PartyRankingView() {
   const [selectedYear, setSelectedYear] = useState<RankingYearScope>('mandato');
   // Corte padrão >= 5 elegíveis para evitar distorção estatística de microbancadas
   const [minBench, setMinBench] = useState<number>(5);
+
+  const hasLiveCatalog = parliamentarians.length > 50;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -116,12 +125,18 @@ export function PartyRankingView() {
   };
 
   const { rankedPartyRows, excludedPartyRows } = useMemo(() => {
-    const raw = buildPartyRankings(
-      parliamentarians,
-      casa,
-      ignoreConvictions,
-      selectedYear
-    );
+    const raw =
+      !hasLiveCatalog &&
+      initialData?.partyRows.length &&
+      casa === 'todas' &&
+      selectedYear === 'mandato'
+        ? initialData.partyRows
+        : buildPartyRankings(
+            parliamentarians,
+            casa,
+            ignoreConvictions,
+            selectedYear
+          );
     const ranked: PartyRankingRow[] = [];
     const excluded: PartyRankingRow[] = [];
 
@@ -139,17 +154,40 @@ export function PartyRankingView() {
       rankedPartyRows: sortRows(ranked, sortBy),
       excludedPartyRows: sortRows(excluded, sortBy),
     };
-  }, [parliamentarians, casa, ignoreConvictions, minBench, sortBy, selectedYear]);
+  }, [
+    parliamentarians,
+    hasLiveCatalog,
+    initialData,
+    casa,
+    ignoreConvictions,
+    minBench,
+    sortBy,
+    selectedYear,
+  ]);
 
   const coalitionRows = useMemo(() => {
-    const raw = buildCoalitionRankings(
-      parliamentarians,
-      casa,
-      ignoreConvictions,
-      selectedYear
-    );
+    const raw =
+      !hasLiveCatalog &&
+      initialData?.coalitionRows.length &&
+      casa === 'todas' &&
+      selectedYear === 'mandato'
+        ? initialData.coalitionRows
+        : buildCoalitionRankings(
+            parliamentarians,
+            casa,
+            ignoreConvictions,
+            selectedYear
+          );
     return sortRows(raw, sortBy);
-  }, [parliamentarians, casa, ignoreConvictions, sortBy, selectedYear]);
+  }, [
+    parliamentarians,
+    hasLiveCatalog,
+    initialData,
+    casa,
+    ignoreConvictions,
+    sortBy,
+    selectedYear,
+  ]);
 
   const visibleRows = activeTab === 'partidos' ? rankedPartyRows : coalitionRows;
   const leaderRow = visibleRows[0] ?? null;

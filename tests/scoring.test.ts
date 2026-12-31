@@ -290,8 +290,8 @@ test('Match híbrido diferencia parlamentares do mesmo partido conforme votos re
     KEY_BILLS
   );
   assert.ok(
-    matchA > matchB + 25,
-    `Esperado match muito maior para alinhado (${matchA}%) vs dissidente (${matchB}%)`
+    matchA >= matchB + 20,
+    `Esperado match significativamente maior para alinhado (${matchA}%) vs dissidente (${matchB}%)`
   );
 
   // Posição explícita do leitor nos Projetos-Chave tem precedência sobre o eixo neutro (Centro)
@@ -713,6 +713,62 @@ test('Match v2.0 não dá crédito 0,5 para abstenção, separa obstrução e re
   assert.equal(onlyAbstAndObstr.obstrucoesCount, 1);
   assert.equal(onlyAbstAndObstr.votesMatchPct, null);
   assert.equal(onlyAbstAndObstr.coverageLevel, 'sem-votos');
+
+  // Nova fórmula proporcional por Casa: w = 0.50 * (validVotes / eligibleBillsCount)
+  const camaraEligible = KEY_BILLS.filter((b) => Boolean(b.camaraVotacaoId));
+  const senadoEligible = KEY_BILLS.filter(
+    (b) => b.senadoVotacaoCodigo !== undefined
+  );
+  assert.ok(camaraEligible.length > 4);
+  assert.ok(senadoEligible.length >= 4);
+
+  // Com 4 votos na Câmara (onde há mais de 4 projetos elegíveis), w deve ser estritamente < 0.50
+  const fourCamaraVotes = camaraEligible.slice(0, 4).map((b) => ({
+    billId: b.id,
+    voto: 'SIM' as const,
+  }));
+  const cam4 = calculateIdeologicalMatchBreakdown(
+    IDEOLOGY_PRESETS.direita,
+    IDEOLOGY_PRESETS.direita,
+    fourCamaraVotes,
+    KEY_BILLS,
+    undefined,
+    'camara'
+  );
+  assert.equal(cam4.eligibleBillsCount, camaraEligible.length);
+  assert.ok(
+    Math.abs(cam4.voteWeight - 0.5 * (4 / camaraEligible.length)) < 1e-6,
+    `Esperado w proporcional (${0.5 * (4 / camaraEligible.length)}), obtido ${cam4.voteWeight}`
+  );
+  assert.ok(cam4.voteWeight < 0.5);
+
+  // Com 100% dos projetos elegíveis da Casa votados, w atinge exatamente o teto 0.50
+  const allSenadoVotes = senadoEligible.map((b) => ({
+    billId: b.id,
+    voto: 'SIM' as const,
+  }));
+  const senFull = calculateIdeologicalMatchBreakdown(
+    IDEOLOGY_PRESETS.direita,
+    IDEOLOGY_PRESETS.direita,
+    allSenadoVotes,
+    KEY_BILLS,
+    undefined,
+    'senado'
+  );
+  assert.equal(senFull.eligibleBillsCount, senadoEligible.length);
+  assert.equal(senFull.voteWeight, 0.5);
+
+  // Quando eligibleBillsCount === 0, w = 0 sem erro de divisão por zero
+  const emptyBills = calculateIdeologicalMatchBreakdown(
+    IDEOLOGY_PRESETS.direita,
+    IDEOLOGY_PRESETS.direita,
+    fourCamaraVotes,
+    [],
+    undefined,
+    'camara'
+  );
+  assert.equal(emptyBills.eligibleBillsCount, 0);
+  assert.equal(emptyBills.voteWeight, 0);
 });
 
 test('computeCatalogSummary padroniza cadastrados, ativos, elegíveis, novos 2027 e cobertura', () => {

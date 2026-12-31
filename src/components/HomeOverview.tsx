@@ -27,7 +27,7 @@ import { MathFormula } from '@/components/MathFormula';
 import { IntegrityBadge } from '@/components/IntegrityBadge';
 import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 
-const SAMPLE_IDS = ['erika-hilton', 'nikolas-ferreira', 'alessandro-vieira'];
+const SAMPLE_IDS = ['erika-hilton', 'camara-204374', 'alessandro-vieira'];
 
 const BRAZILIAN_UFS: ReadonlyArray<{ uf: string; name: string }> = [
   { uf: 'AC', name: 'Acre' },
@@ -265,6 +265,33 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
             </div>
 
             <p className="mt-4 border-t border-[#DDD6C7] pt-3 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+              <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                Base da 57.ª Legislatura:
+              </strong>{' '}
+              <span className="font-mono text-[11px] text-[#1B2430] dark:text-[#E8EDF2]">
+                {catalogSummary.activeInLegislature}
+              </span>{' '}
+              parlamentares em exercício ·{' '}
+              <span className="font-mono text-[11px] text-[#1B2430] dark:text-[#E8EDF2]">
+                {catalogSummary.eligibleForRanking}
+              </span>{' '}
+              elegíveis no ranking comparativo ·{' '}
+              <span className="font-mono text-[11px] text-[#1B2430] dark:text-[#E8EDF2]">
+                {catalogSummary.excludedActive}
+              </span>{' '}
+              fora do ranking (&lt; 90 dias de exercício).
+              {storyStats.incoming2027Count > 0 && (
+                <>
+                  {' '}
+                  Os{' '}
+                  <span className="font-mono text-[11px]">
+                    {storyStats.incoming2027Count}
+                  </span>{' '}
+                  novos eleitos para 2027 ficam em cadastro separado de transição.
+                </>
+              )}
+            </p>
+            <p className="mt-2.5 text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
               Régua calibrada sem inflação: 50% dos parlamentares elegíveis
               concentram-se entre{' '}
               <strong className="font-serif text-sm text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">

@@ -19,6 +19,7 @@ import {
   ChevronRight,
   ChevronUp,
   Download,
+  Info,
   Scale,
   Search,
   SlidersHorizontal,
@@ -76,6 +77,43 @@ import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
 import { MathFormula } from '@/components/MathFormula';
 
 const PAGE_SIZE = 25;
+
+function ColumnInfoTooltip({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="group/tip relative inline-flex items-center align-middle">
+      <button
+        type="button"
+        aria-label={`Explicação sobre ${label}`}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        onBlur={() => setOpen(false)}
+        className="ml-1 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-current opacity-70 transition-opacity hover:opacity-100 focus:opacity-100 focus:ring-1 focus:ring-[#1A6B70] focus:outline-none"
+      >
+        <Info className="h-3 w-3" aria-hidden="true" />
+      </button>
+      <span
+        role="tooltip"
+        className={`pointer-events-none absolute top-full right-0 z-40 mt-1.5 w-64 rounded-sm border border-[#DDD6C7] bg-[#16324F] px-2.5 py-2 text-left font-sans text-[11px] font-normal tracking-normal text-[#F4F7FA] normal-case shadow-md transition-opacity dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2] ${
+          open
+            ? 'opacity-100'
+            : 'opacity-0 group-focus-within/tip:opacity-100 group-hover/tip:opacity-100'
+        }`}
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
 const PILLAR_SORT_MAP: Partial<
   Record<SortOption, { key: PillarKey; label: string; title: string }>
 > = {
@@ -360,7 +398,8 @@ export function RankingDashboard({
         p.ideology,
         p.votes,
         bills,
-        deferredBillPositions
+        deferredBillPositions,
+        p.casa
       );
       return {
         ...p,
@@ -1210,13 +1249,25 @@ export function RankingDashboard({
                             : ''
                         }`}
                       >
-                        {activeSortPillar ? activeSortPillar.label : 'Desempenho'}
+                        <span className="inline-flex items-center justify-end">
+                          {activeSortPillar ? activeSortPillar.label : 'Desempenho'}
+                          <ColumnInfoTooltip
+                            label="Nota de Desempenho"
+                            text="Nota técnica fixa (0–10) baseada nos 5 pilares objetivos (Atuação, Produção, Gastos, Transparência e Mordomias), independente de ideologia."
+                          />
+                        </span>
                       </th>
                       <th
                         scope="col"
                         className="w-24 px-3 py-3 text-right text-[#1A6B70] dark:text-[#3DA5AC]"
                       >
-                        Match
+                        <span className="inline-flex items-center justify-end">
+                          Match
+                          <ColumnInfoTooltip
+                            label="Match Ideológico"
+                            text="Afinidade (0–100%) calculada conforme o perfil ideológico que você selecionou no topo ou no Quiz, combinando os 8 eixos e os votos nos Projetos-Chave."
+                          />
+                        </span>
                       </th>
                       <th
                         scope="col"
@@ -1227,7 +1278,13 @@ export function RankingDashboard({
                             : 'text-[#1A3A5C] dark:text-[#7DA6D2]'
                         }`}
                       >
-                        Alinh. Gov.
+                        <span className="inline-flex items-center justify-end">
+                          Alinh. Gov.
+                          <ColumnInfoTooltip
+                            label="Alinhamento ao Governo"
+                            text="Percentual de votos em plenário aderentes à orientação formal registrada pela liderança do Governo (disponível para deputados da Câmara)."
+                          />
+                        </span>
                       </th>
                       <th
                         scope="col"
@@ -1238,7 +1295,13 @@ export function RankingDashboard({
                             : 'text-[#9A4D10] dark:text-[#E39652]'
                         }`}
                       >
-                        Fidelidade
+                        <span className="inline-flex items-center justify-end">
+                          Fidelidade
+                          <ColumnInfoTooltip
+                            label="Fidelidade Partidária"
+                            text="Percentual de votos em plenário aderentes à orientação formal registrada pelo próprio partido, federação ou bloco na Câmara."
+                          />
+                        </span>
                       </th>
                       <th scope="col" className="w-24 px-3 py-3">
                         Integridade
@@ -1325,6 +1388,14 @@ export function RankingDashboard({
                                       p.mandateStatus2027 ===
                                         'NOVO_MANDATO') && (
                                       <span
+                                        title={
+                                          p.mandateStatus2027 ===
+                                            'ELEITO_SENADOR' ||
+                                          p.mandateStatus2027 ===
+                                            'ELEITO_DEPUTADO'
+                                            ? `Cargo avaliado (57.ª Leg.): ${p.cargo} · Situação eleitoral (58.ª Leg. · 2027): ${mandateTag}`
+                                            : undefined
+                                        }
                                         className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-medium ${
                                           p.mandateStatus2027 === 'NAO_CONTINUA'
                                             ? 'border-[#DDD6C7] bg-[#E8EDF2] text-[#57606A] dark:border-[#273649] dark:bg-[#1D2A3A]/70 dark:text-[#94A3B8]'
@@ -1489,14 +1560,14 @@ export function RankingDashboard({
                                 <div
                                   title={
                                     p.matchBreakdown.totalVotesCast === 0
-                                      ? 'Sem votos nos Projetos-Chave · estimado pela linha partidária'
-                                      : `${p.matchBreakdown.totalVotesCast} votação(ões) avaliada(s) nos Projetos-Chave`
+                                      ? `0/${p.matchBreakdown.eligibleBillsCount} votações elegíveis na Casa · estimado pela linha partidária`
+                                      : `${p.matchBreakdown.totalVotesCast}/${p.matchBreakdown.eligibleBillsCount} votações elegíveis na Casa (peso dos votos: ${Math.round(p.matchBreakdown.voteWeight * 100)}%)`
                                   }
                                   className="mt-1 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]"
                                 >
                                   {p.matchBreakdown.totalVotesCast === 0
-                                    ? 'base part.'
-                                    : `${p.matchBreakdown.totalVotesCast} v.`}
+                                    ? `0/${p.matchBreakdown.eligibleBillsCount} v.`
+                                    : `${p.matchBreakdown.totalVotesCast}/${p.matchBreakdown.eligibleBillsCount} v.`}
                                 </div>
                               </>
                             )}

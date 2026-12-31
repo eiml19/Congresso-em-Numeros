@@ -188,9 +188,10 @@ export function ParliamentarianProfileView({
         p.ideology,
         p.votes,
         bills,
-        userBillPositions
+        userBillPositions,
+        p.casa
       ),
-    [ideologyProfile, p.ideology, p.votes, bills, userBillPositions]
+    [ideologyProfile, p.ideology, p.votes, bills, userBillPositions, p.casa]
   );
   const matchPct = matchBreakdown.totalPct;
   const availablePillarsCount = p.availablePillarsCount ?? 5;
@@ -650,6 +651,25 @@ export function ParliamentarianProfileView({
               <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1B2430] dark:text-[#E8EDF2]">
                 {p.nome}
               </h1>
+              {(p.mandateStatus2027 === 'ELEITO_SENADOR' ||
+                p.mandateStatus2027 === 'ELEITO_DEPUTADO') &&
+                transitionLabel && (
+                  <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm border border-[#1A6B70]/25 bg-[#1A6B70]/[0.06] px-2.5 py-1 text-[11px] text-[#57606A] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/[0.08] dark:text-[#94A3B8]">
+                    <span>
+                      <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                        Cargo avaliado (57.ª Leg.):
+                      </strong>{' '}
+                      {p.cargo}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      <strong className="font-medium text-[#1A6B70] dark:text-[#3DA5AC]">
+                        Situação eleitoral (58.ª Leg. · 2027):
+                      </strong>{' '}
+                      {transitionLabel}
+                    </span>
+                  </p>
+                )}
               <p className="max-w-xl text-sm leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
                 {p.biografiaCurta}
               </p>
@@ -721,8 +741,8 @@ export function ParliamentarianProfileView({
                 </p>
                 <p className="mt-0.5 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
                   {matchBreakdown.totalVotesCast === 0
-                    ? '0 votos · base partidária'
-                    : `${matchBreakdown.totalVotesCast} voto(s) avaliado(s)`}
+                    ? `0/${matchBreakdown.eligibleBillsCount} votações elegíveis · base partidária`
+                    : `${matchBreakdown.totalVotesCast}/${matchBreakdown.eligibleBillsCount} votações elegíveis`}
                 </p>
                 <button
                   type="button"
@@ -1890,8 +1910,8 @@ export function ParliamentarianProfileView({
               </h2>
               <p className="mt-0.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
                 {matchBreakdown.totalVotesCast === 0
-                  ? 'Baixa cobertura: sem votos nominais nos Projetos-Chave — Match estimado apenas pela linha partidária.'
-                  : `${matchBreakdown.totalVotesCast} votação(ões) posicionada(s) avaliada(s)${matchBreakdown.abstencoesCount > 0 ? ` · ${matchBreakdown.abstencoesCount} abstenção(ões)` : ''}${matchBreakdown.obstrucoesCount > 0 ? ` · ${matchBreakdown.obstrucoesCount} obstrução(ões)` : ''}.`}
+                  ? `Baixa cobertura (0/${matchBreakdown.eligibleBillsCount} votações elegíveis na Casa): sem votos nominais nos Projetos-Chave — Match estimado apenas pela linha partidária.`
+                  : `${matchBreakdown.totalVotesCast}/${matchBreakdown.eligibleBillsCount} votações elegíveis na Casa (peso dos votos no Match: ${Math.round(matchBreakdown.voteWeight * 100)}%)${matchBreakdown.abstencoesCount > 0 ? ` · ${matchBreakdown.abstencoesCount} abstenção(ões)` : ''}${matchBreakdown.obstrucoesCount > 0 ? ` · ${matchBreakdown.obstrucoesCount} obstrução(ões)` : ''}.`}
               </p>
             </div>
             <select

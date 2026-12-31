@@ -1,11 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  PartyRankingRow,
+  buildCoalitionRankings,
+  buildPartyRankings,
+} from '@/lib/partyRankings';
+import {
   CatalogSummary,
   DistributionStats,
   calculateDistributionStats,
   computeCatalogSummary,
 } from '@/lib/scoring';
+import {
+  SpendingOverview,
+  buildSpendingOverview,
+} from '@/lib/spendingAnalytics';
 import { StateRankingRow, buildStateRankings } from '@/lib/stateRankings';
 import { getFilterOptions } from '@/services/parliamentApi';
 import type { CongressCatalogMeta, Parliamentarian } from '@/types/parliament';
@@ -53,7 +62,21 @@ export interface StatesInitialData {
   partidos: string[];
 }
 
-const SAMPLE_IDS = ['erika-hilton', 'nikolas-ferreira', 'alessandro-vieira'];
+export interface PartiesInitialData {
+  meta: CongressCatalogMeta;
+  updatedAt: string;
+  partyRows: PartyRankingRow[];
+  coalitionRows: PartyRankingRow[];
+}
+
+export interface SpendingInitialData {
+  meta: CongressCatalogMeta;
+  updatedAt: string;
+  overview: SpendingOverview;
+  filterOptions: { ufs: string[]; partidos: string[] };
+}
+
+const SAMPLE_IDS = ['erika-hilton', 'camara-204374', 'alessandro-vieira'];
 const RANKING_INITIAL_PAGE_SIZE = 25;
 
 let cachedSnapshot: ServerSnapshot | null = null;
@@ -181,4 +204,40 @@ export function getStatesInitialData(): StatesInitialData | null {
   ).sort();
 
   return { rows, partidos };
+}
+
+export function getPartiesInitialData(): PartiesInitialData | null {
+  const snap = getServerSnapshot();
+  if (!snap) return null;
+
+  const { items, meta, updatedAt } = snap;
+  return {
+    meta,
+    updatedAt: updatedAt || meta.syncedAt,
+    partyRows: buildPartyRankings(items, 'todas', false, 'mandato'),
+    coalitionRows: buildCoalitionRankings(items, 'todas', false, 'mandato'),
+  };
+}
+
+export function getSpendingInitialData(): SpendingInitialData | null {
+  const snap = getServerSnapshot();
+  if (!snap) return null;
+
+  const { items, meta, updatedAt } = snap;
+  const active = items.filter(
+    (p) => !p.id.startsWith('tse2026-') && !p.isHistorical
+  );
+  return {
+    meta,
+    updatedAt: updatedAt || meta.syncedAt,
+    overview: buildSpendingOverview(items, {
+      casa: 'todas',
+      uf: 'TODOS',
+      partido: 'TODOS',
+    }),
+    filterOptions: {
+      ufs: Array.from(new Set(active.map((p) => p.uf))).sort(),
+      partidos: Array.from(new Set(active.map((p) => p.partido))).sort(),
+    },
+  };
 }

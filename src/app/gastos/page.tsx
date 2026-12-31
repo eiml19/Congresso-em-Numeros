@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { SpendingPanelView } from '@/components/SpendingPanelView';
+import { getSpendingInitialData } from '@/lib/snapshotServer';
 
 export const metadata: Metadata = {
   title: 'Painel Financeiro',
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function SpendingPage() {
-  return <SpendingPanelView />;
+  const initialData = getSpendingInitialData();
+  return <SpendingPanelView initialData={initialData} />;
 }

@@ -135,7 +135,8 @@ export function CompareView() {
           p.ideology,
           p.votes,
           bills,
-          userBillPositions
+          userBillPositions,
+          p.casa
         );
         return {
           ...p,
@@ -556,8 +557,8 @@ export function CompareView() {
                         </div>
                         <p className="mt-0.5 font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
                           {mb.totalVotesCast === 0
-                            ? '0 votos · base partidária'
-                            : `${mb.totalVotesCast} voto(s) avaliado(s)${mb.abstencoesCount > 0 ? ` · ${mb.abstencoesCount} abst.` : ''}${mb.obstrucoesCount > 0 ? ` · ${mb.obstrucoesCount} obstr.` : ''}`}
+                            ? `0/${mb.eligibleBillsCount} votações elegíveis · base partidária`
+                            : `${mb.totalVotesCast}/${mb.eligibleBillsCount} votações elegíveis${mb.abstencoesCount > 0 ? ` · ${mb.abstencoesCount} abst.` : ''}${mb.obstrucoesCount > 0 ? ` · ${mb.obstrucoesCount} obstr.` : ''}`}
                         </p>
                       </td>
                     );

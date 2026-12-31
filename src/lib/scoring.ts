@@ -1,6 +1,7 @@
 import {
   AdvancedIdeologyPresetKey,
   ExclusionReason,
+  HouseType,
   IdeologyAxis,
   IdeologyPresetKey,
   IdeologyProfile,
@@ -2096,12 +2097,29 @@ export interface IdeologicalMatchBreakdown {
   axisMatchPct: number;
   votesMatchPct: number | null;
   evaluableBills: number;
+  eligibleBillsCount: number;
   totalVotesCast: number;
   abstencoesCount: number;
   obstrucoesCount: number;
   ausenciasCount: number;
   voteWeight: number;
   coverageLevel: 'alta' | 'media' | 'baixa' | 'sem-votos';
+}
+
+export function countEligibleKeyBillsForHouse(
+  keyBills: KeyBill[] | undefined,
+  casa?: HouseType
+): number {
+  if (!keyBills || keyBills.length === 0) return 0;
+  if (!casa) return keyBills.length;
+  const hasHouseMetadata = keyBills.some(
+    (b) => Boolean(b.camaraVotacaoId) || b.senadoVotacaoCodigo !== undefined
+  );
+  if (!hasHouseMetadata) return keyBills.length;
+  if (casa === 'camara') {
+    return keyBills.filter((b) => Boolean(b.camaraVotacaoId)).length;
+  }
+  return keyBills.filter((b) => b.senadoVotacaoCodigo !== undefined).length;
 }
 
 /**
@@ -2160,7 +2178,8 @@ export function calculateIdeologicalMatchBreakdown(
   parliamentarian: IdeologyProfile,
   votes?: ParliamentarianVote[],
   keyBills?: KeyBill[],
-  userBillPositions?: UserBillPositions
+  userBillPositions?: UserBillPositions,
+  casa?: HouseType
 ): IdeologicalMatchBreakdown {
   const dist = IDEOLOGY_AXES.reduce(
     (sum, axis) => sum + Math.abs(user[axis] - parliamentarian[axis]),
@@ -2172,6 +2191,7 @@ export function calculateIdeologicalMatchBreakdown(
     100
   );
   const axisMatchPct = Math.round(axisMatchRaw);
+  const eligibleBillsCount = countEligibleKeyBillsForHouse(keyBills, casa);
 
   if (!votes || votes.length === 0 || !keyBills || keyBills.length === 0) {
     return {
@@ -2179,6 +2199,7 @@ export function calculateIdeologicalMatchBreakdown(
       axisMatchPct,
       votesMatchPct: null,
       evaluableBills: 0,
+      eligibleBillsCount,
       totalVotesCast: 0,
       abstencoesCount: 0,
       obstrucoesCount: 0,
@@ -2188,7 +2209,19 @@ export function calculateIdeologicalMatchBreakdown(
     };
   }
 
-  const billById = new Map(keyBills.map((b) => [b.id, b]));
+  const eligibleBills =
+    casa &&
+    keyBills.some(
+      (b) => Boolean(b.camaraVotacaoId) || b.senadoVotacaoCodigo !== undefined
+    )
+      ? keyBills.filter((b) =>
+          casa === 'camara'
+            ? Boolean(b.camaraVotacaoId)
+            : b.senadoVotacaoCodigo !== undefined
+        )
+      : keyBills;
+
+  const billById = new Map(eligibleBills.map((b) => [b.id, b]));
   let evaluableBills = 0;
   let alignedScore = 0;
   let totalVotesCast = 0;
@@ -2223,21 +2256,24 @@ export function calculateIdeologicalMatchBreakdown(
     }
   }
 
+  const coverageRatio =
+    eligibleBillsCount > 0 ? totalVotesCast / eligibleBillsCount : 0;
   const coverageLevel: IdeologicalMatchBreakdown['coverageLevel'] =
     totalVotesCast === 0
       ? 'sem-votos'
-      : totalVotesCast >= 5
+      : coverageRatio >= 0.65
         ? 'alta'
-        : totalVotesCast >= 3
+        : coverageRatio >= 0.35
           ? 'media'
           : 'baixa';
 
-  if (evaluableBills === 0) {
+  if (evaluableBills === 0 || eligibleBillsCount === 0) {
     return {
       totalPct: axisMatchPct,
       axisMatchPct,
       votesMatchPct: null,
       evaluableBills: 0,
+      eligibleBillsCount,
       totalVotesCast,
       abstencoesCount,
       obstrucoesCount,
@@ -2248,7 +2284,7 @@ export function calculateIdeologicalMatchBreakdown(
   }
 
   const votesMatchRaw = (alignedScore / evaluableBills) * 100;
-  const voteWeight = Math.min(0.5, evaluableBills * 0.125);
+  const voteWeight = clamp(0.5 * (evaluableBills / eligibleBillsCount), 0, 0.5);
   const totalPct = Math.round(
     clamp((1 - voteWeight) * axisMatchRaw + voteWeight * votesMatchRaw, 0, 100)
   );
@@ -2258,6 +2294,7 @@ export function calculateIdeologicalMatchBreakdown(
     axisMatchPct,
     votesMatchPct: Math.round(votesMatchRaw),
     evaluableBills,
+    eligibleBillsCount,
     totalVotesCast,
     abstencoesCount,
     obstrucoesCount,
@@ -2269,7 +2306,7 @@ export function calculateIdeologicalMatchBreakdown(
 
 /**
  * Match Ideológico (0% a 100%) híbrido: combina afinidade nos 8 eixos (-3 a +3)
- * com os votos nominais reais nos Projetos-Chave (até 50% votos + 50% eixos).
+ * com os votos nominais reais nos Projetos-Chave (peso proporcional w = 0,50 × votos/elegíveis, teto 50%).
  * Posições explícitas do leitor nos projetos-chave têm precedência sobre a inferência por eixo.
  * Totalmente independente da Nota Objetiva.
  */
@@ -2278,14 +2315,16 @@ export function calculateIdeologicalMatch(
   parliamentarian: IdeologyProfile,
   votes?: ParliamentarianVote[],
   keyBills?: KeyBill[],
-  userBillPositions?: UserBillPositions
+  userBillPositions?: UserBillPositions,
+  casa?: HouseType
 ): number {
   return calculateIdeologicalMatchBreakdown(
     user,
     parliamentarian,
     votes,
     keyBills,
-    userBillPositions
+    userBillPositions,
+    casa
   ).totalPct;
 }
 

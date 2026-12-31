@@ -301,6 +301,114 @@ export function MethodologyView() {
           </p>
         </div>
 
+        {/* Dicionário de Variáveis */}
+        <div className="space-y-2 pt-2">
+          <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Dicionário de variáveis das equações
+          </h3>
+          <p className="text-xs leading-relaxed text-[#57606A] dark:text-[#94A3B8]">
+            Cada símbolo usado nas fórmulas dos 5 pilares acima corresponde a um
+            indicador oficial reproduzível com unidade, período e limites
+            explícitos:
+          </p>
+          <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#1B2430] text-[11px] font-semibold text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
+                  <th className="py-2 pr-3 pl-3">Símbolo</th>
+                  <th className="px-3 py-2">Indicador</th>
+                  <th className="px-3 py-2">Unidade</th>
+                  <th className="px-3 py-2">Período</th>
+                  <th className="px-3 py-2">Limites / Cortes</th>
+                  <th className="py-2 pr-3 pl-3">Fonte oficial</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] text-[11px] text-[#57606A] dark:divide-[#273649] dark:text-[#94A3B8]">
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">e</td>
+                  <td className="px-3 py-2">Eventos deliberativos com presença (Câmara)</td>
+                  <td className="px-3 py-2">eventos/ano</td>
+                  <td className="px-3 py-2">2023–2026 (anualizado)</td>
+                  <td className="px-3 py-2">Teto 340; faixas de penalidade se e &lt; 180</td>
+                  <td className="py-2 pr-3 pl-3">API Câmara (/eventos)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">v</td>
+                  <td className="px-3 py-2">Votações nominais com voto registrado</td>
+                  <td className="px-3 py-2">votos/ano</td>
+                  <td className="px-3 py-2">2023–2026 (anualizado)</td>
+                  <td className="px-3 py-2">Câmara: teto +1,2 pt · Senado: teto 110; faixa se v &lt; 95</td>
+                  <td className="py-2 pr-3 pl-3">API Câmara / API Senado</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">a</td>
+                  <td className="px-3 py-2">Ausências reiteradas / faltas não compensadas</td>
+                  <td className="px-3 py-2">ocorrências/ano</td>
+                  <td className="px-3 py-2">2023–2026 (anualizado)</td>
+                  <td className="px-3 py-2">Desconto máx. −1,2 (Câm.) / −1,5 (Sen.)</td>
+                  <td className="py-2 pr-3 pl-3">API Câmara / API Senado</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">p</td>
+                  <td className="px-3 py-2">Proposições legislativas protocoladas (Câmara)</td>
+                  <td className="px-3 py-2">proposições/ano</td>
+                  <td className="px-3 py-2">2023–2026 (anualizado)</td>
+                  <td className="px-3 py-2">Curva côncava 0,34√p; teto +7,6 pts</td>
+                  <td className="py-2 pr-3 pl-3">API Câmara (/proposicoes)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">r, u</td>
+                  <td className="px-3 py-2">Relatorias (r) e autorias legislativas (u) no Senado</td>
+                  <td className="px-3 py-2">itens/ano</td>
+                  <td className="px-3 py-2">2023–2026 (anualizado)</td>
+                  <td className="px-3 py-2">Teto +3,6 pts (r) e +3,8 pts (u)</td>
+                  <td className="py-2 pr-3 pl-3">API Senado (/relatorias, /autorias)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">g, m̃</td>
+                  <td className="px-3 py-2">Gasto anualizado CEAP/CEAPS (g) e mediana estadual de referência (m̃)</td>
+                  <td className="px-3 py-2">R$/ano</td>
+                  <td className="px-3 py-2">2023–2026 (e intra-ano)</td>
+                  <td className="px-3 py-2">Penalidade progressiva somente se g &gt; m̃; shrinkage 65/35 no Senado</td>
+                  <td className="py-2 pr-3 pl-3">CEAP (Câmara) / CEAPS (Senado)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">r (gastos), d</td>
+                  <td className="px-3 py-2">% em rubricas de alto risco (r) e divulgação parlamentar (d)</td>
+                  <td className="px-3 py-2">% da cota</td>
+                  <td className="px-3 py-2">2023–2026</td>
+                  <td className="px-3 py-2">Penalidade se r &gt; 15% (máx. −4,2) e d &gt; 20% (máx. −1,5)</td>
+                  <td className="py-2 pr-3 pl-3">CEAP / CEAPS (rubricas oficiais)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">Δ_glosas, Δ_doc, Δ_forn</td>
+                  <td className="px-3 py-2">Ajustes de glosas (% do gasto), documentação fiscal e concentração no 1.º fornecedor</td>
+                  <td className="px-3 py-2">pontos [−, +]</td>
+                  <td className="px-3 py-2">2023–2026</td>
+                  <td className="px-3 py-2">Tolerância de micro-glosas &lt; 0,5%; concentração &gt; 35% penalizada</td>
+                  <td className="py-2 pr-3 pl-3">CEAP (Câmara) / CEAPS (Senado)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">Δ_emendas, Δ_gab</td>
+                  <td className="px-3 py-2">Rastreabilidade de emendas (% Transferência Especial/Pix) e lotação de gabinete/escritórios</td>
+                  <td className="px-3 py-2">pontos [−, +]</td>
+                  <td className="px-3 py-2">2023–2026</td>
+                  <td className="px-3 py-2">Penaliza concentração excessiva em Emendas Pix; neutro se indisponível</td>
+                  <td className="py-2 pr-3 pl-3">Portal da Transparência (CGU) / Adm. Câmara e Senado</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 pl-3 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">pen_fret, pen_loc, pen_ipc</td>
+                  <td className="px-3 py-2">Penalidades por fretamento aéreo/náutico, locação excessiva de veículos e aposentadoria IPC</td>
+                  <td className="px-3 py-2">pontos (base 10)</td>
+                  <td className="px-3 py-2">2023–2026</td>
+                  <td className="px-3 py-2">Fretamento (−4,0 a −6,0), locação anômala (até −2,5), IPC (Senado)</td>
+                  <td className="py-2 pr-3 pl-3">CEAP / CEAPS / Adm. Senado</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div className="space-y-2 pt-2">
           <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
             Justificativa provisória dos pesos e análise de sensibilidade
@@ -684,11 +792,13 @@ export function MethodologyView() {
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
             50% dos votos nominais posicionados (SIM/NÃO) nos Projetos-Chave
           </strong>{' '}
-          (<MathFormula tex="w = \min(0{,}50,\; 0{,}125 \cdot |V|)" />) com{' '}
+          (<MathFormula tex="w = \min\!\left(0{,}50,\; 0{,}50 \cdot \frac{|V|}{|E_{\text{Casa}}|}\right)" />, onde{' '}
+          <MathFormula tex="|E_{\text{Casa}}|" /> é o total de projetos-chave elegíveis na Casa do parlamentar) com{' '}
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
             50% de afinidade nos 8 eixos
           </strong>
-          . <strong className="text-[#1B2430] dark:text-[#E8EDF2]">Abstenções</strong>,{' '}
+          . Se <MathFormula tex="|E_{\text{Casa}}| = 0" /> ou o parlamentar não tiver votos posicionados, <MathFormula tex="w = 0" />.{' '}
+          <strong className="text-[#1B2430] dark:text-[#E8EDF2]">Abstenções</strong>,{' '}
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">obstruções</strong> e{' '}
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">ausências</strong> são
           contabilizadas separadamente e <strong>não</strong> recebem crédito
@@ -815,6 +925,84 @@ export function MethodologyView() {
               bloco.
             </li>
           </ul>
+        </div>
+
+        {/* Exemplo prático de Alinhamento ao Governo e Fidelidade Partidária */}
+        <div className="mt-4 space-y-3 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+          <div>
+            <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Exemplo prático: como funcionam o Alinhamento ao Governo e a Fidelidade Partidária
+            </h3>
+            <p className="mt-1">
+              Suponha que uma deputada tenha participado de 5 votações nominais
+              na Câmara com as orientações formais abaixo:
+            </p>
+          </div>
+          <div className="overflow-x-auto border-y border-[#DDD6C7] dark:border-[#273649]">
+            <table className="w-full min-w-[600px] border-collapse text-left text-[11px]">
+              <thead>
+                <tr className="border-b border-[#1B2430] font-semibold text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
+                  <th className="py-2 pr-2 pl-2">Votação</th>
+                  <th className="px-2 py-2">Orient. Governo</th>
+                  <th className="px-2 py-2">Orient. Partido</th>
+                  <th className="px-2 py-2">Voto da deputada</th>
+                  <th className="px-2 py-2">Alinh. Governo</th>
+                  <th className="py-2 pr-2 pl-2">Fidelidade</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                <tr>
+                  <td className="py-2 pr-2 pl-2 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">#1</td>
+                  <td className="px-2 py-2">Sim</td>
+                  <td className="px-2 py-2">Sim</td>
+                  <td className="px-2 py-2 font-semibold text-[#1B2430] dark:text-[#E8EDF2]">Sim</td>
+                  <td className="px-2 py-2 text-[#1B6B4A] dark:text-[#3FB984]">Alinhada (+1)</td>
+                  <td className="py-2 pr-2 pl-2 text-[#1B6B4A] dark:text-[#3FB984]">Fiel (+1)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-2 pl-2 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">#2</td>
+                  <td className="px-2 py-2">Sim</td>
+                  <td className="px-2 py-2">Não</td>
+                  <td className="px-2 py-2 font-semibold text-[#1B2430] dark:text-[#E8EDF2]">Não</td>
+                  <td className="px-2 py-2 text-[#B33A3A] dark:text-[#DF6A6A]">Divergente (0)</td>
+                  <td className="py-2 pr-2 pl-2 text-[#1B6B4A] dark:text-[#3FB984]">Fiel (+1)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-2 pl-2 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">#3</td>
+                  <td className="px-2 py-2">Não</td>
+                  <td className="px-2 py-2">Obstrução</td>
+                  <td className="px-2 py-2 font-semibold text-[#1B2430] dark:text-[#E8EDF2]">Obstrução</td>
+                  <td className="px-2 py-2 text-[#B33A3A] dark:text-[#DF6A6A]">Divergente (Obstr. ≠ Não)</td>
+                  <td className="py-2 pr-2 pl-2 text-[#1B6B4A] dark:text-[#3FB984]">Fiel (+1)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-2 pl-2 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">#4</td>
+                  <td className="px-2 py-2">Liberado</td>
+                  <td className="px-2 py-2">Sim</td>
+                  <td className="px-2 py-2 font-semibold text-[#1B2430] dark:text-[#E8EDF2]">Sim</td>
+                  <td className="px-2 py-2">Excluída (Liberado)</td>
+                  <td className="py-2 pr-2 pl-2 text-[#1B6B4A] dark:text-[#3FB984]">Fiel (+1)</td>
+                </tr>
+                <tr>
+                  <td className="py-2 pr-2 pl-2 font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">#5</td>
+                  <td className="px-2 py-2">Sim</td>
+                  <td className="px-2 py-2">Não</td>
+                  <td className="px-2 py-2 font-semibold text-[#1B2430] dark:text-[#E8EDF2]">Abstenção</td>
+                  <td className="px-2 py-2">Fora do denominador</td>
+                  <td className="py-2 pr-2 pl-2">Fora do denominador</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              Resultado calculado:
+            </strong>{' '}
+            <strong>Alinhamento ao Governo</strong> = 1 de 3 votações avaliáveis
+            (<strong>33,3%</strong>, pois #4 foi <code className="font-mono">Liberado</code> e #5 foi <code className="font-mono">Abstenção</code>) ·{' '}
+            <strong>Fidelidade Partidária</strong> = 4 de 4 votações avaliáveis
+            (<strong>100,0%</strong>, pois seguiu o partido inclusive na orientação formal de <code className="font-mono">Obstrução</code> em #3).
+          </p>
         </div>
 
         <div className="mt-4 flex flex-col justify-between gap-3 border border-[#DDD6C7] border-l-4 border-l-[#1A6B70] bg-[#FAF8F3] px-4 py-3.5 sm:flex-row sm:items-center dark:border-[#273649] dark:border-l-[#3DA5AC] dark:bg-[#151F2B]">

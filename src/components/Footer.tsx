@@ -132,6 +132,12 @@ export function Footer() {
               Comparador
             </Link>
             <Link
+              href="/como-funciona"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Como Funciona
+            </Link>
+            <Link
               href="/metodologia"
               className="hover:text-[#1B2430] dark:hover:text-white"
             >
