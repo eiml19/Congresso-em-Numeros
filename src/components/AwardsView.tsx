@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type {
   AwardCategoryResult,
+  AwardLeaderboardCategory,
   AwardsSummary,
   CollectiveAwardCategoryResult,
 } from '@/lib/awards';
@@ -516,12 +517,26 @@ function CollectiveAwardCard({
   );
 }
 
+const LEADERBOARD_TABS: Array<{
+  key: AwardLeaderboardCategory;
+  label: string;
+}> = [
+  { key: 'camara', label: 'Deputados' },
+  { key: 'senado', label: 'Senadores' },
+  { key: 'partido', label: 'Partidos' },
+  { key: 'coligacao', label: 'Coligações' },
+  { key: 'estado', label: 'Estados' },
+];
+
 export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
   const [selectedYear, setSelectedYear] = useState<number>(
     summary.annualYears[0] ?? 2026
   );
+  const [leaderboardTab, setLeaderboardTab] =
+    useState<AwardLeaderboardCategory>('camara');
 
   const selectedAnnual = summary.annualAwardsByYear[selectedYear];
+  const activeLeaderboard = summary.leaderboards[leaderboardTab];
 
   return (
     <div className="space-y-10">
@@ -662,7 +677,155 @@ export function AwardsView({ summary, updatedAt }: AwardsViewProps) {
         )}
       </section>
 
-      {/* Seção 3 — Regras e Transparência */}
+      {/* Seção 3 — Ranking de Premiados por Categoria */}
+      <section className="space-y-4 border-t border-[#DDD6C7] pt-8 dark:border-[#273649]">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div>
+            <p className="font-mono text-[10px] font-semibold tracking-widest text-[#1A6B70] uppercase dark:text-[#3DA5AC]">
+              Quadro Acumulado · Edições Publicadas
+            </p>
+            <h2 className="mt-0.5 font-serif text-2xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Ranking de Premiados por Categoria
+            </h2>
+            <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+              Contabiliza todos os títulos oficiais já publicados em cada
+              categoria (edições anuais + legislatura), ordenados por total de
+              premiações e maior nota média nos títulos.
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Categoria do ranking de premiados"
+            className="flex flex-wrap gap-1.5"
+          >
+            {LEADERBOARD_TABS.map((tab) => {
+              const active = leaderboardTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setLeaderboardTab(tab.key)}
+                  className={`min-h-9 cursor-pointer rounded border px-3 py-1 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                      : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:border-[#1A6B70] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {activeLeaderboard && activeLeaderboard.entries.length > 0 ? (
+          <div className="overflow-x-auto rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] shadow-xs dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[560px] border-collapse text-left text-xs">
+              <thead className="bg-[#E2EFEF] dark:bg-[#1D2A3A]">
+                <tr className="border-b-2 border-[#1A6B70] text-[11px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
+                  <th scope="col" className="w-12 py-3 pr-2 pl-4 text-right">
+                    #
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    {activeLeaderboard.label}
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center">
+                    Títulos
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    Edições vencidas
+                  </th>
+                  <th scope="col" className="py-3 pr-4 pl-3 text-right">
+                    Média nos títulos
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
+                {activeLeaderboard.entries.map((entry, idx) => {
+                  const scoreColor = getObjectiveScoreColor(entry.averageScore);
+                  const isIndividual =
+                    leaderboardTab === 'camara' || leaderboardTab === 'senado';
+                  return (
+                    <tr
+                      key={entry.id}
+                      className="transition-colors even:bg-[#F7F4EC] hover:bg-[#F2EDE2] dark:even:bg-[#182330]/50 dark:hover:bg-[#1D2A3A]"
+                    >
+                      <td className="py-3 pr-2 pl-4 text-right font-serif text-sm font-semibold text-[#57606A] tabular-nums dark:text-[#94A3B8]">
+                        {idx + 1}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          {isIndividual && (
+                            <ParliamentarianAvatar
+                              nome={entry.nome}
+                              avatarUrl={entry.avatarUrl}
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <Link
+                              href={entry.href}
+                              className="block truncate font-serif text-sm font-semibold text-[#1B2430] hover:text-[#1A6B70] hover:underline dark:text-[#E8EDF2] dark:hover:text-[#3DA5AC]"
+                            >
+                              {entry.nome}
+                            </Link>
+                            {entry.subtitle && (
+                              <p className="truncate font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                                {entry.subtitle}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        <span className="inline-flex items-center gap-1 rounded-sm border border-[#D9923B] bg-[#FDECC8] px-2 py-0.5 font-serif text-sm font-bold text-[#8A4B08] tabular-nums dark:border-[#E39652]/45 dark:bg-[#E39652]/14 dark:text-[#F0B27A]">
+                          <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                          {entry.titlesCount}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {entry.editions.map((ed) => (
+                            <span
+                              key={`${entry.id}-${ed.label}`}
+                              className="inline-flex items-center gap-1 rounded-sm border border-[#DDD6C7] bg-[#F4F1EA] px-2 py-0.5 font-mono text-[11px] text-[#1B2430] tabular-nums dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#E8EDF2]"
+                            >
+                              <strong>{ed.label}</strong>
+                              <span className="text-[#57606A] dark:text-[#94A3B8]">
+                                ({formatScore(ed.score)})
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-3 pr-4 pl-3 text-right">
+                        <span
+                          className={`font-serif text-base font-bold tabular-nums ${scoreColor.textClass}`}
+                        >
+                          {formatScore(entry.averageScore)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="border-t border-[#DDD6C7] px-4 py-2 font-mono text-[10px] text-[#57606A] dark:border-[#273649] dark:text-[#94A3B8]">
+              {activeLeaderboard.publishedEditionsCount} edição(ões) já
+              publicada(s) contabilizada(s) nesta categoria · Edições sob
+              embargo entram automaticamente após a data oficial de divulgação.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-5 text-xs text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+            Nenhuma edição foi publicada nesta categoria até o momento.
+          </div>
+        )}
+      </section>
+
+      {/* Seção 4 — Regras e Transparência */}
       <section className="space-y-4 border-t border-[#DDD6C7] pt-8 dark:border-[#273649]">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">

@@ -1780,36 +1780,100 @@ export function ParliamentarianProfileView({
       {/* Real Senate Votes */}
       {hasRealVotes && (
         <section className="space-y-3 border-b border-[#DDD6C7] pb-8 dark:border-[#273649]">
-          <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-            Votações nominais recentes em plenário ({periodYearsShort})
-          </h2>
+          <div>
+            <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+              Votações nominais recentes em plenário ({periodYearsShort})
+            </h2>
+            <p className="mt-0.5 text-xs text-[#57606A] dark:text-[#94A3B8]">
+              Últimas votações nominais registradas na API oficial, com o resumo
+              e a ementa explicando o assunto específico de cada matéria.
+            </p>
+          </div>
           <div className="overflow-x-auto border-y border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
-            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[660px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b-2 border-[#1B2430] text-[11px] font-semibold tracking-wider text-[#57606A] uppercase dark:border-[#E8EDF2] dark:text-[#94A3B8]">
                   <th className="py-2.5 pr-3 pl-4">Data</th>
                   <th className="px-3 py-2.5">Matéria</th>
-                  <th className="px-3 py-2.5">Descrição</th>
+                  <th className="px-3 py-2.5">O que trata a matéria</th>
                   <th className="py-2.5 pr-4 pl-3 text-right">Voto</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD6C7] dark:divide-[#273649]">
-                {official!.votacoesReaisRecentes!.map((rv, idx) => (
-                  <tr key={`${rv.materia}-${idx}`}>
-                    <td className="py-2.5 pr-3 pl-4 font-mono whitespace-nowrap text-[#57606A] dark:text-[#94A3B8]">
-                      {rv.data}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono font-semibold whitespace-nowrap text-[#1B2430] dark:text-[#E8EDF2]">
-                      {rv.materia}
-                    </td>
-                    <td className="px-3 py-2.5 text-[#57606A] dark:text-[#94A3B8]">
-                      {rv.descricao}
-                    </td>
-                    <td className="py-2.5 pr-4 pl-3 text-right font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
-                      {rv.voto}
-                    </td>
-                  </tr>
-                ))}
+                {official!.votacoesReaisRecentes!.map((rv, idx) => {
+                  const mainExplanation = rv.ementa || rv.descricao;
+                  const showProceduralDetail =
+                    Boolean(rv.ementa) &&
+                    Boolean(rv.descricao) &&
+                    rv.descricao.toLowerCase() !== rv.ementa!.toLowerCase();
+                  const votoUpper = rv.voto.trim().toUpperCase();
+                  const voteBadgeClass =
+                    votoUpper === 'SIM'
+                      ? 'border-[#1F7A54]/35 bg-[#E6F4EE] text-[#14593C] dark:border-[#3FB984]/40 dark:bg-[#1F7A54]/20 dark:text-[#6EE7B7]'
+                      : votoUpper === 'NÃO' || votoUpper === 'NAO'
+                        ? 'border-[#B33A3A]/35 bg-[#FCEAEA] text-[#8E2626] dark:border-[#DF6A6A]/40 dark:bg-[#B33A3A]/20 dark:text-[#FCA5A5]'
+                        : 'border-[#DDD6C7] bg-[#ECE7DC] text-[#1B2430] dark:border-[#273649] dark:bg-[#1D2A3A] dark:text-[#E8EDF2]';
+
+                  return (
+                    <tr
+                      key={`${rv.materia}-${idx}`}
+                      className="align-top transition-colors hover:bg-[#F2EDE2]/70 dark:hover:bg-[#1D2A3A]/60"
+                    >
+                      <td className="py-3 pr-3 pl-4 font-mono whitespace-nowrap text-[#57606A] dark:text-[#94A3B8]">
+                        {rv.data}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        {rv.materiaUrl ? (
+                          <a
+                            href={rv.materiaUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#1A6B70] hover:underline dark:text-[#3DA5AC]"
+                          >
+                            {rv.materia}
+                            <ExternalLink
+                              className="h-3 w-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          </a>
+                        ) : (
+                          <span className="font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                            {rv.materia}
+                          </span>
+                        )}
+                        {rv.resultado && (
+                          <span className="mt-0.5 block text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                            {rv.resultado}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        {rv.apelido && (
+                          <p className="font-serif text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                            {rv.apelido}
+                          </p>
+                        )}
+                        <p
+                          className={`${rv.apelido ? 'mt-0.5' : ''} leading-relaxed text-[#1B2430]/90 dark:text-[#E8EDF2]/90`}
+                        >
+                          {mainExplanation}
+                        </p>
+                        {showProceduralDetail && (
+                          <p className="mt-1 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                            Deliberação: {rv.descricao}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 pl-3 text-right whitespace-nowrap">
+                        <span
+                          className={`inline-block rounded-sm border px-2 py-0.5 font-mono text-[11px] font-semibold ${voteBadgeClass}`}
+                        >
+                          {rv.voto}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

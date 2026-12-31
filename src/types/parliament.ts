@@ -228,8 +228,12 @@ export interface OfficialParliamentarianDetails {
   votacoesReaisRecentes?: {
     data: string;
     materia: string;
+    apelido?: string;
+    ementa?: string;
     descricao: string;
     voto: string;
+    resultado?: string;
+    materiaUrl?: string;
   }[];
   ideologyNote?: string;
 }

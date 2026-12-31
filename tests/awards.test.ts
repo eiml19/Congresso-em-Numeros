@@ -476,4 +476,15 @@ test('Notas anuais no Ranking Partidário e dos Estados + Premiações coletivas
       }
     ) < 0
   );
+
+  // Ranking de Premiados por Categoria contabiliza apenas edições já liberadas
+  assert.equal(summary.leaderboards.partido.publishedEditionsCount, 2); // 2024 + 57.ª Leg.
+  assert.equal(summary.leaderboards.partido.entries.length, 2); // PT (2024) e PL (57.ª Leg.)
+  assert.equal(summary.leaderboards.estado.entries[0]?.id, 'SC');
+  assert.equal(summary.leaderboards.estado.entries[0]?.titlesCount, 2); // 2024 + 57.ª Leg.
+
+  // Sob embargo (30/12/2026), legislatura não entra no ranking de premiados
+  assert.equal(embargoed.leaderboards.partido.publishedEditionsCount, 1); // apenas 2024
+  assert.equal(embargoed.leaderboards.partido.entries[0]?.id, 'PT');
+  assert.equal(embargoed.leaderboards.partido.entries[0]?.titlesCount, 1);
 });

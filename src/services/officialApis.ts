@@ -1,4 +1,5 @@
 import { findOngoingProceedings } from '@/data/ongoingProceedings';
+import { buildBillShortSubject } from '@/lib/liveVotesClient';
 import {
   getSnapshotParliamentarianById,
   readParliamentariansSnapshot,
@@ -236,12 +237,14 @@ interface SenadoVotacoesRes {
         Votacao?: {
           SessaoPlenaria?: { DataSessao?: string };
           Materia?: {
+            Codigo?: string;
             Sigla?: string;
             Numero?: string;
             Ano?: string;
             Ementa?: string;
           };
           DescricaoVotacao?: string;
+          DescricaoResultado?: string;
           SiglaDescricaoVoto?: string;
         }[];
       };
@@ -469,14 +472,29 @@ export async function fetchLiveParliamentarianDetail(
           // mantém vazio se o fallback também falhar
         }
       }
-      nextOfficial.votacoesReaisRecentes = votes.slice(0, 8).map((v) => ({
-        data: v.SessaoPlenaria?.DataSessao ?? '',
-        materia: v.Materia
+      nextOfficial.votacoesReaisRecentes = votes.slice(0, 8).map((v) => {
+        const materia = v.Materia
           ? `${v.Materia.Sigla ?? ''} ${v.Materia.Numero ?? ''}/${v.Materia.Ano ?? ''}`.trim()
-          : 'Sessão Plenária',
-        descricao: v.DescricaoVotacao ?? v.Materia?.Ementa ?? 'Votação nominal',
-        voto: v.SiglaDescricaoVoto ?? '—',
-      }));
+          : 'Sessão Plenária';
+        const ementa = v.Materia?.Ementa?.replace(/\s+/g, ' ').trim() || undefined;
+        const descricaoVotacao =
+          v.DescricaoVotacao?.replace(/\s+/g, ' ').trim() || undefined;
+        const apelido = buildBillShortSubject(materia, ementa);
+        const codigoMateria = v.Materia?.Codigo?.trim();
+
+        return {
+          data: v.SessaoPlenaria?.DataSessao ?? '',
+          materia,
+          apelido,
+          ementa,
+          descricao: descricaoVotacao ?? ementa ?? 'Votação nominal',
+          voto: v.SiglaDescricaoVoto ?? '—',
+          resultado: v.DescricaoResultado?.trim() || undefined,
+          materiaUrl: codigoMateria
+            ? `https://www25.senado.leg.br/web/atividade/materias/-/materia/${encodeURIComponent(codigoMateria)}`
+            : undefined,
+        };
+      });
     }
 
     if (autRes.status === 'fulfilled') {

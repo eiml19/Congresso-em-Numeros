@@ -82,6 +82,39 @@ export interface CollectiveAwardsSet {
   estado: CollectiveAwardCategoryResult;
 }
 
+export type AwardLeaderboardCategory =
+  | 'camara'
+  | 'senado'
+  | 'partido'
+  | 'coligacao'
+  | 'estado';
+
+export interface AwardLeaderboardEdition {
+  label: string;
+  scope: AwardScope;
+  year?: number;
+  score: number;
+}
+
+export interface AwardLeaderboardEntry {
+  id: string;
+  nome: string;
+  subtitle?: string;
+  avatarUrl?: string;
+  href: string;
+  titlesCount: number;
+  averageScore: number;
+  latestYearOrder: number;
+  editions: AwardLeaderboardEdition[];
+}
+
+export interface AwardCategoryLeaderboard {
+  category: AwardLeaderboardCategory;
+  label: string;
+  publishedEditionsCount: number;
+  entries: AwardLeaderboardEntry[];
+}
+
 export interface AwardsSummary {
   computedAtIso: string;
   legislatura: number;
@@ -100,6 +133,7 @@ export interface AwardsSummary {
       collective: CollectiveAwardsSet;
     }
   >;
+  leaderboards: Record<AwardLeaderboardCategory, AwardCategoryLeaderboard>;
 }
 
 export interface ParliamentarianAwardBadge {
@@ -710,6 +744,263 @@ export function computeAwardsSummary(
     };
   }
 
+  const buildLeaderboard = (
+    category: AwardLeaderboardCategory,
+    label: string,
+    batches: Array<{
+      released: boolean;
+      editionLabel: string;
+      scope: AwardScope;
+      year?: number;
+      yearOrder: number;
+      winners: Array<{
+        id: string;
+        nome: string;
+        subtitle?: string;
+        avatarUrl?: string;
+        href: string;
+        score: number;
+      }>;
+    }>
+  ): AwardCategoryLeaderboard => {
+    const map = new Map<
+      string,
+      {
+        id: string;
+        nome: string;
+        subtitle?: string;
+        avatarUrl?: string;
+        href: string;
+        scoreSum: number;
+        latestYearOrder: number;
+        editions: AwardLeaderboardEdition[];
+      }
+    >();
+
+    let publishedEditionsCount = 0;
+
+    for (const batch of batches) {
+      if (!batch.released) continue;
+      publishedEditionsCount++;
+      for (const w of batch.winners) {
+        const existing = map.get(w.id);
+        const edition: AwardLeaderboardEdition = {
+          label: batch.editionLabel,
+          scope: batch.scope,
+          year: batch.year,
+          score: w.score,
+        };
+        if (existing) {
+          existing.scoreSum += w.score;
+          existing.editions.push(edition);
+          if (batch.yearOrder > existing.latestYearOrder) {
+            existing.latestYearOrder = batch.yearOrder;
+            existing.subtitle = w.subtitle ?? existing.subtitle;
+            existing.avatarUrl = w.avatarUrl ?? existing.avatarUrl;
+          }
+        } else {
+          map.set(w.id, {
+            id: w.id,
+            nome: w.nome,
+            subtitle: w.subtitle,
+            avatarUrl: w.avatarUrl,
+            href: w.href,
+            scoreSum: w.score,
+            latestYearOrder: batch.yearOrder,
+            editions: [edition],
+          });
+        }
+      }
+    }
+
+    const entries: AwardLeaderboardEntry[] = Array.from(map.values())
+      .map((item) => ({
+        id: item.id,
+        nome: item.nome,
+        subtitle: item.subtitle,
+        avatarUrl: item.avatarUrl,
+        href: item.href,
+        titlesCount: item.editions.length,
+        averageScore: round2(item.scoreSum / item.editions.length),
+        latestYearOrder: item.latestYearOrder,
+        editions: item.editions,
+      }))
+      .sort((a, b) => {
+        if (b.titlesCount !== a.titlesCount) {
+          return b.titlesCount - a.titlesCount;
+        }
+        if (b.averageScore !== a.averageScore) {
+          return b.averageScore - a.averageScore;
+        }
+        if (b.latestYearOrder !== a.latestYearOrder) {
+          return b.latestYearOrder - a.latestYearOrder;
+        }
+        return a.nome.localeCompare(b.nome, 'pt-BR');
+      });
+
+    return {
+      category,
+      label,
+      publishedEditionsCount,
+      entries,
+    };
+  };
+
+  const legEditionLabel = `${legislatura}.ª Leg.`;
+  const legYearOrder = legislatureEndYear + 1;
+
+  const leaderboards: Record<AwardLeaderboardCategory, AwardCategoryLeaderboard> = {
+    camara: buildLeaderboard('camara', 'Deputados Federais', [
+      {
+        released: legislatureAwards.camara.released,
+        editionLabel: legEditionLabel,
+        scope: 'legislature',
+        yearOrder: legYearOrder,
+        winners: legislatureAwards.camara.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: `${w.partido}-${w.uf}`,
+          avatarUrl: w.avatarUrl,
+          href: `/parlamentar/${w.id}`,
+          score: w.score,
+        })),
+      },
+      ...years.map((y) => ({
+        released: annualAwardsByYear[y].camara.released,
+        editionLabel: String(y),
+        scope: 'annual' as const,
+        year: y,
+        yearOrder: y,
+        winners: annualAwardsByYear[y].camara.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: `${w.partido}-${w.uf}`,
+          avatarUrl: w.avatarUrl,
+          href: `/parlamentar/${w.id}`,
+          score: w.score,
+        })),
+      })),
+    ]),
+    senado: buildLeaderboard('senado', 'Senadores', [
+      {
+        released: legislatureAwards.senado.released,
+        editionLabel: legEditionLabel,
+        scope: 'legislature',
+        yearOrder: legYearOrder,
+        winners: legislatureAwards.senado.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: `${w.partido}-${w.uf}`,
+          avatarUrl: w.avatarUrl,
+          href: `/parlamentar/${w.id}`,
+          score: w.score,
+        })),
+      },
+      ...years.map((y) => ({
+        released: annualAwardsByYear[y].senado.released,
+        editionLabel: String(y),
+        scope: 'annual' as const,
+        year: y,
+        yearOrder: y,
+        winners: annualAwardsByYear[y].senado.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: `${w.partido}-${w.uf}`,
+          avatarUrl: w.avatarUrl,
+          href: `/parlamentar/${w.id}`,
+          score: w.score,
+        })),
+      })),
+    ]),
+    partido: buildLeaderboard('partido', 'Partidos', [
+      {
+        released: legislatureCollective.partido.released,
+        editionLabel: legEditionLabel,
+        scope: 'legislature',
+        yearOrder: legYearOrder,
+        winners: legislatureCollective.partido.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: w.subtitle,
+          href: '/partidos',
+          score: w.score,
+        })),
+      },
+      ...years.map((y) => ({
+        released: annualAwardsByYear[y].collective.partido.released,
+        editionLabel: String(y),
+        scope: 'annual' as const,
+        year: y,
+        yearOrder: y,
+        winners: annualAwardsByYear[y].collective.partido.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: w.subtitle,
+          href: `/partidos?ano=${y}`,
+          score: w.score,
+        })),
+      })),
+    ]),
+    coligacao: buildLeaderboard('coligacao', 'Coligações', [
+      {
+        released: legislatureCollective.coligacao.released,
+        editionLabel: legEditionLabel,
+        scope: 'legislature',
+        yearOrder: legYearOrder,
+        winners: legislatureCollective.coligacao.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: w.subtitle,
+          href: '/partidos',
+          score: w.score,
+        })),
+      },
+      ...years.map((y) => ({
+        released: annualAwardsByYear[y].collective.coligacao.released,
+        editionLabel: String(y),
+        scope: 'annual' as const,
+        year: y,
+        yearOrder: y,
+        winners: annualAwardsByYear[y].collective.coligacao.winners.map((w) => ({
+          id: w.id,
+          nome: w.nome,
+          subtitle: w.subtitle,
+          href: `/partidos?ano=${y}`,
+          score: w.score,
+        })),
+      })),
+    ]),
+    estado: buildLeaderboard('estado', 'Estados', [
+      {
+        released: legislatureCollective.estado.released,
+        editionLabel: legEditionLabel,
+        scope: 'legislature',
+        yearOrder: legYearOrder,
+        winners: legislatureCollective.estado.winners.map((w) => ({
+          id: w.id,
+          nome: `${w.nome}${w.badge ? ` (${w.badge})` : ''}`,
+          subtitle: w.subtitle,
+          href: '/estados',
+          score: w.score,
+        })),
+      },
+      ...years.map((y) => ({
+        released: annualAwardsByYear[y].collective.estado.released,
+        editionLabel: String(y),
+        scope: 'annual' as const,
+        year: y,
+        yearOrder: y,
+        winners: annualAwardsByYear[y].collective.estado.winners.map((w) => ({
+          id: w.id,
+          nome: `${w.nome}${w.badge ? ` (${w.badge})` : ''}`,
+          subtitle: w.subtitle,
+          href: `/estados?ano=${y}`,
+          score: w.score,
+        })),
+      })),
+    ]),
+  };
+
   return {
     computedAtIso: now.toISOString(),
     legislatura,
@@ -718,6 +1009,7 @@ export function computeAwardsSummary(
     legislatureCollective,
     annualYears: years,
     annualAwardsByYear,
+    leaderboards,
   };
 }
 
