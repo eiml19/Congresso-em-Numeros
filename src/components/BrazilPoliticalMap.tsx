@@ -612,8 +612,9 @@ export function BrazilPoliticalMap({ rows }: BrazilPoliticalMapProps) {
                     Selos de mérito
                   </dt>
                   <dd className="font-mono text-sm font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
-                    {activeRow.ouroCount}O · {activeRow.prataCount}P ·{' '}
-                    {activeRow.bronzeCount}B ({activeRow.selosPct}%)
+                    {activeRow.diamanteCount}D · {activeRow.ouroCount}O ·{' '}
+                    {activeRow.prataCount}P · {activeRow.bronzeCount}B (
+                    {activeRow.selosPct}%)
                   </dd>
                 </div>
               </dl>

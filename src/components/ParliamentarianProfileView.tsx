@@ -464,7 +464,7 @@ export function ParliamentarianProfileView({
             </p>
             <p>{p.integritySummary}</p>
             <p className="font-mono text-[11px]">
-              Exibida separadamente da Nota de Desempenho ({formatScore(p.objectiveScore)}); bloqueia Selos Ouro, Prata e Bronze.
+              Exibida separadamente da Nota de Desempenho ({formatScore(p.objectiveScore)}); bloqueia Selos Diamante, Ouro, Prata e Bronze.
             </p>
           </div>
         </div>
@@ -481,7 +481,7 @@ export function ParliamentarianProfileView({
             </p>
             <p>{p.integritySummary}</p>
             <p className="font-mono text-[11px]">
-              Exibida separadamente da Nota de Desempenho ({formatScore(p.objectiveScore)}); bloqueia Selos Ouro, Prata e Bronze.
+              Exibida separadamente da Nota de Desempenho ({formatScore(p.objectiveScore)}); bloqueia Selos Diamante, Ouro, Prata e Bronze.
             </p>
           </div>
         </div>

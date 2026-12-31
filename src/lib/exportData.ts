@@ -17,7 +17,7 @@ export const EXPORT_FIELD_DICTIONARY: ReadonlyArray<ExportFieldDoc> = [
   { campo: 'partido', tipo: 'texto', descricao: 'Sigla partidária atualizada conforme as APIs oficiais.' },
   { campo: 'uf', tipo: 'texto', descricao: 'Unidade da Federação representada pelo parlamentar.' },
   { campo: 'nota_objetiva', tipo: 'número (0–10)', descricao: 'Nota técnica de desempenho calculada pelos 5 pilares (sem multiplicador judicial).' },
-  { campo: 'selo', tipo: 'texto', descricao: 'Selo Ouro (≥ 8,00), Prata (7,50–7,99) ou Bronze (7,00–7,49); bloqueado se houver condenação colegiada ou definitiva.' },
+  { campo: 'selo', tipo: 'texto', descricao: 'Selo Diamante (≥ 8,50), Ouro (8,00–8,49), Prata (7,50–7,99) ou Bronze (7,00–7,49); bloqueado se houver condenação colegiada ou definitiva.' },
   { campo: 'integridade', tipo: 'texto', descricao: 'Situação de integridade pública em fonte oficial (Sem condenação enquadrada, 2.ª instância ou Trânsito em julgado).' },
   { campo: 'presenca', tipo: 'número (0–10)', descricao: 'Pilar Atuação em Plenário e Comissões (peso base 25%).' },
   { campo: 'producao', tipo: 'número (0–10)', descricao: 'Pilar Produção e Fiscalização Técnica (peso base 25%).' },
@@ -42,7 +42,10 @@ export const OFFICIAL_EXPORT_SOURCES = [
   'https://dadosabertos.tse.jus.br',
 ] as const;
 
-function formatAwardTier(tier: 'ouro' | 'prata' | 'bronze' | null): string {
+function formatAwardTier(
+  tier: 'diamante' | 'ouro' | 'prata' | 'bronze' | null
+): string {
+  if (tier === 'diamante') return 'Selo Diamante';
   if (tier === 'ouro') return 'Selo Ouro';
   if (tier === 'prata') return 'Selo Prata';
   if (tier === 'bronze') return 'Selo Bronze';

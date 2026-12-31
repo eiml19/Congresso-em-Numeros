@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Link } from 'next-view-transitions';
-import { Award, Scale } from 'lucide-react';
+import { Award, Gem, Scale } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
 import {
   BRAZIL_REGIONS,
@@ -23,7 +23,12 @@ function formatEligibleLabel(count: number): string {
 }
 
 function getAwardPoints(row: StateRankingRow): number {
-  return row.ouroCount * 3 + row.prataCount * 2 + row.bronzeCount;
+  return (
+    row.diamanteCount * 4 +
+    row.ouroCount * 3 +
+    row.prataCount * 2 +
+    row.bronzeCount
+  );
 }
 
 function sortRows(
@@ -46,6 +51,8 @@ function sortRows(
         const ptsA = getAwardPoints(a);
         const ptsB = getAwardPoints(b);
         if (ptsB !== ptsA) return ptsB - ptsA;
+        if (b.diamanteCount !== a.diamanteCount)
+          return b.diamanteCount - a.diamanteCount;
         if (b.ouroCount !== a.ouroCount) return b.ouroCount - a.ouroCount;
         if (b.prataCount !== a.prataCount) return b.prataCount - a.prataCount;
         if (b.bronzeCount !== a.bronzeCount)
@@ -174,8 +181,8 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
                 <p className="mt-0.5 font-serif text-2xl font-semibold text-[#1A6B70] tabular-nums dark:text-[#3DA5AC]">
                   {getAwardPoints(leaderRow)} pts{' '}
                   <span className="font-sans text-xs font-normal text-[#57606A] dark:text-[#94A3B8]">
-                    em selos ({leaderRow.ouroCount}O · {leaderRow.prataCount}P ·{' '}
-                    {leaderRow.bronzeCount}B)
+                    em selos ({leaderRow.diamanteCount}D · {leaderRow.ouroCount}O ·{' '}
+                    {leaderRow.prataCount}P · {leaderRow.bronzeCount}B)
                   </span>
                 </p>
               )}
@@ -278,7 +285,7 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
             <option value="media">Ordenar: Média (↓)</option>
             <option value="mediana">Ordenar: Mediana (↓)</option>
             <option value="selos">
-              Ordenar: Selos (Ouro ×3 · Prata ×2 · Bronze ×1)
+              Ordenar: Selos (Diamante ×4 · Ouro ×3 · Prata ×2 · Bronze ×1)
             </option>
             <option value="bancada">Ordenar: Tamanho da bancada</option>
           </select>
@@ -331,7 +338,7 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
                         : ''
                     }`}
                   >
-                    Selos (O · P · B)
+                    Selos (D · O · P · B)
                   </th>
                   <th
                     className={`px-4 py-3 text-right ${
@@ -447,7 +454,14 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
                         )}
                         <div className="flex items-center justify-center gap-1.5 font-mono text-xs tabular-nums">
                           <span
-                            title={`Selo Ouro (≥ 8,00): ${row.ouroCount} · peso 3 pts`}
+                            title={`Selo Diamante (≥ 8,50): ${row.diamanteCount} · peso 4 pts`}
+                            className="inline-flex items-center gap-1 rounded-sm border border-[#1A6B70]/50 bg-[#E0F2F4] px-1.5 py-0.5 text-[#0E4A50] dark:border-[#52B8BF]/50 dark:bg-[#1A6B70]/28 dark:text-[#8EE1E6]"
+                          >
+                            <Gem className="h-3 w-3" aria-hidden="true" />
+                            {row.diamanteCount}
+                          </span>
+                          <span
+                            title={`Selo Ouro (8,00–8,49): ${row.ouroCount} · peso 3 pts`}
                             className="inline-flex items-center gap-1 rounded-sm border border-[#B4761C]/35 bg-[#FEF3C7] px-1.5 py-0.5 text-[#92400E] dark:border-[#E39652]/40 dark:bg-[#451A03]/70 dark:text-[#E39652]"
                           >
                             <Award className="h-3 w-3" aria-hidden="true" />
@@ -597,6 +611,9 @@ export function StateRankingView({ initialData = null }: StateRankingViewProps) 
                         : ''}
                     </span>
                     <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                      <span className="text-[#0E4A50] dark:text-[#8EE1E6]">
+                        D:{row.diamanteCount}
+                      </span>
                       <span className="text-[#92400E] dark:text-[#E39652]">
                         O:{row.ouroCount}
                       </span>

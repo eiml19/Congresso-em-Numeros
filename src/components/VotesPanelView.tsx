@@ -26,7 +26,12 @@ import type {
   IdeologyAxis,
   VotePosition,
 } from '@/types/parliament';
+import type { LiveVoteListItem } from '@/lib/liveVotesClient';
 import { ParliamentarianAvatar } from '@/components/ParliamentarianAvatar';
+import { LiveVotesExplorer } from '@/components/LiveVotesExplorer';
+import { VoteDetailModal } from '@/components/VoteDetailModal';
+
+type VotesTabKey = 'projetos-chave' | 'ao-vivo' | 'historico';
 
 const PAGE_SIZE = 25;
 
@@ -102,6 +107,13 @@ export function VotesPanelView() {
     () => buildBillRollCallSummaries(bills, parliamentarians),
     [bills, parliamentarians]
   );
+
+  const [activeTab, setActiveTab] = useState<VotesTabKey>('projetos-chave');
+  const [selectedLiveVote, setSelectedLiveVote] = useState<{
+    casa: HouseType;
+    id: string;
+    preview?: LiveVoteListItem;
+  } | null>(null);
 
   const [axisFilter, setAxisFilter] = useState<IdeologyAxis | 'todos'>('todos');
   const [houseFilter, setHouseFilter] = useState<HouseType | 'todas'>('todas');
@@ -202,9 +214,77 @@ export function VotesPanelView() {
           efetivos. A API do Senado Federal não disponibiliza orientações
           formais — para o Senado, exibimos apenas os votos efetivos.
         </p>
+
+        {/* 3 Abas Principais */}
+        <div
+          role="tablist"
+          aria-label="Seções do painel de votações"
+          className="flex flex-wrap gap-1.5 pt-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'projetos-chave'}
+            onClick={() => setActiveTab('projetos-chave')}
+            className={`min-h-9 cursor-pointer rounded border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === 'projetos-chave'
+                ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+            }`}
+          >
+            Projetos-Chave (Match Ideológico)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'ao-vivo'}
+            onClick={() => setActiveTab('ao-vivo')}
+            className={`min-h-9 cursor-pointer rounded border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === 'ao-vivo'
+                ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+            }`}
+          >
+            Pauta &amp; Ao Vivo
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'historico'}
+            onClick={() => setActiveTab('historico')}
+            className={`min-h-9 cursor-pointer rounded border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === 'historico'
+                ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+            }`}
+          >
+            Histórico Completo
+          </button>
+        </div>
       </section>
 
-      {/* Bill Filters */}
+      {activeTab === 'ao-vivo' && (
+        <LiveVotesExplorer
+          mode="ao-vivo"
+          onSelectVote={(t) => setSelectedLiveVote(t)}
+        />
+      )}
+
+      {activeTab === 'historico' && (
+        <LiveVotesExplorer
+          mode="historico"
+          onSelectVote={(t) => setSelectedLiveVote(t)}
+        />
+      )}
+
+      {activeTab === 'projetos-chave' && (
+        <>
+          <div className="inline-flex items-center gap-2 rounded-sm border border-[#1A6B70]/30 bg-[#1A6B70]/[0.07] px-3 py-1.5 text-xs font-medium text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#52B8BF]">
+            Apenas estes {bills.length} projetos-chave entram no cálculo do
+            Match Ideológico.
+          </div>
+
+          {/* Bill Filters */}
       <section
         aria-label="Filtrar projetos-chave"
         className="flex flex-wrap items-center gap-3"
@@ -692,6 +772,13 @@ export function VotesPanelView() {
           )}
         </section>
       </div>
+        </>
+      )}
+
+      <VoteDetailModal
+        target={selectedLiveVote}
+        onClose={() => setSelectedLiveVote(null)}
+      />
     </div>
   );
 }

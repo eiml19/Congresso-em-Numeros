@@ -531,16 +531,9 @@ export function RankingDashboard({
               {catalogLoading && !effectiveMeta
                 ? 'Carregando base pré-processada do Congresso...'
                 : effectiveMeta?.liveConnected
-                  ? `${catalogSummary.activeInLegislature} ativos · ${catalogSummary.eligibleForRanking} elegíveis · ${catalogSummary.excludedActive} fora do ranking comparativo (${catalogSummary.activeCamara} Câmara, ${catalogSummary.activeSenado} Senado) · ${formatPeriodLabel(effectiveMeta)} · Atualizado em ${formatUpdatedAtPtBr(effectiveUpdatedAt)}`
+                  ? `Atualizado em ${formatUpdatedAtPtBr(effectiveUpdatedAt)}`
                   : 'Base local de contingência'}
             </p>
-            {catalogSummary.incomingNextLeg > 0 && (
-              <p className="font-mono text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-                Transição 58.ª Legislatura: {catalogSummary.incomingNextLeg}{' '}
-                novos eleitos para 2027 cadastrados separadamente (fora do
-                denominador da 57.ª).
-              </p>
-            )}
 
             <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1A3A5C] sm:text-4xl dark:text-[#E8EDF2]">
               Ranking do Congresso Nacional
@@ -613,7 +606,7 @@ export function RankingDashboard({
               </strong>
             </span>
             <span className="text-[#57606A] dark:text-[#94A3B8]">
-              Selo Ouro (≥ 8,00):{' '}
+              Diamante + Ouro (≥ 8,00):{' '}
               <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
                 {distribution.acimaDe8Count} ({distribution.acimaDe8Pct.toString().replace('.', ',')}%)
               </strong>
@@ -641,7 +634,8 @@ export function RankingDashboard({
             vista de cada cidadão. Os selos de mérito representam um critério
             combinado de <strong>Desempenho + Integridade</strong> (nota na
             faixa e status <em>Sem condenação enquadrada</em>):{' '}
-            <strong>Ouro</strong> (≥ 8,00), <strong>Prata</strong> (7,50–7,99) e{' '}
+            <strong>Diamante</strong> (≥ 8,50), <strong>Ouro</strong>{' '}
+            (8,00–8,49), <strong>Prata</strong> (7,50–7,99) e{' '}
             <strong>Bronze</strong> (7,00–7,49).
           </p>
         </div>

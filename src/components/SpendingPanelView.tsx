@@ -386,8 +386,8 @@ export function SpendingPanelView() {
             Sinais estatísticos no recorte ({filteredSignals.length})
           </h2>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <div className="relative flex-1 sm:flex-initial">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#57606A]"
@@ -401,7 +401,7 @@ export function SpendingPanelView() {
                   setPage(1);
                 }}
                 placeholder="Buscar nome, UF ou fornecedor..."
-                className="w-60 rounded border border-[#DDD6C7] bg-[#FAF8F3] py-1.5 pr-3 pl-8 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
+                className="w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] py-1.5 pr-3 pl-8 text-xs text-[#1B2430] focus:border-[#1A6B70] focus:outline-none sm:w-60 dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#E8EDF2]"
               />
             </div>
 
@@ -433,7 +433,8 @@ export function SpendingPanelView() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+        {/* Desktop Table */}
+        <div className="hidden overflow-x-auto rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] md:block dark:border-[#273649] dark:bg-[#151F2B]">
           <table className="w-full min-w-[780px] border-collapse text-left text-xs">
             <thead className="bg-[#E2EFEF] dark:bg-[#1D2A3A]">
               <tr className="border-b-2 border-[#1A6B70] text-[11px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
@@ -532,6 +533,96 @@ export function SpendingPanelView() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile Cards */}
+        <div className="divide-y divide-[#DDD6C7] rounded-sm border border-[#D5CEC0] bg-[#FAF8F3] md:hidden dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]">
+          {pageSignals.length === 0 ? (
+            <div className="px-4 py-8 text-center text-xs text-[#57606A] dark:text-[#94A3B8]">
+              Nenhum sinal estatístico acionado para os filtros atuais.
+            </div>
+          ) : (
+            pageSignals.map((s) => {
+              const link = buildOfficialParliamentarianLinks(
+                s.casa,
+                s.officialId
+              ).eficienciaGastos;
+              return (
+                <article key={s.id} className="space-y-2.5 p-3.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/parlamentar/${s.id}`}
+                        className="block truncate font-semibold text-[#1B2430] hover:underline dark:text-[#E8EDF2]"
+                      >
+                        {s.nome}
+                      </Link>
+                      <p className="mt-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                        {s.partido}-{s.uf} · {getHouseLabel(s.casa)}
+                      </p>
+                    </div>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${link.label} de ${s.nome} (abre em nova aba)`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-[#DDD6C7] bg-[#ECE7DC] px-2 py-1 text-[11px] font-medium text-[#1A6B70] dark:border-[#273649] dark:bg-[#0E151D] dark:text-[#3DA5AC]"
+                    >
+                      <span>{s.casa === 'camara' ? 'CEAP' : 'CEAPS'}</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 rounded-sm bg-[#ECE7DC]/55 p-2.5 dark:bg-[#0E151D]/60">
+                    <div>
+                      <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
+                        Gasto/ano
+                      </span>
+                      <span className="font-mono text-xs font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                        {formatCurrency(s.gastoAnual)}
+                      </span>
+                      <span className="block font-mono text-[10px] text-[#57606A] tabular-nums dark:text-[#94A3B8]">
+                        med. {formatCurrency(s.medianaEstado)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] tracking-wide text-[#57606A] uppercase dark:text-[#94A3B8]">
+                        Alto risco
+                      </span>
+                      <span className="font-mono text-xs font-semibold text-[#1B2430] tabular-nums dark:text-[#E8EDF2]">
+                        {s.percentualAltoRisco}%
+                      </span>
+                      {s.topSupplierName && (
+                        <span className="block truncate font-mono text-[10px] text-[#57606A] dark:text-[#94A3B8]">
+                          1.º forn.: {s.topSupplierPct}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {s.topSupplierName && (
+                    <p className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      <strong className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                        Maior fornecedor:
+                      </strong>{' '}
+                      {s.topSupplierName} ({s.topSupplierPct}%)
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-1">
+                    {s.reasons.map((r, i) => (
+                      <span
+                        key={i}
+                        className="rounded-sm border border-[#B4761C]/30 bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-medium text-[#92400E] dark:border-[#DF9F45]/30 dark:bg-[#451A03]/50 dark:text-[#FDE68A]"
+                      >
+                        {r}
+                      </span>
+                    ))}
+                  </div>
+                </article>
+              );
+            })
+          )}
         </div>
       </section>
     </div>

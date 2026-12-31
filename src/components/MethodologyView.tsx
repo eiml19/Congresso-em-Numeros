@@ -66,7 +66,7 @@ export function MethodologyView() {
           </strong>{' '}
           é exibida em coluna e selo separados — sem multiplicador dentro da
           nota — e condenações colegiadas ou definitivas bloqueiam os Selos
-          Ouro, Prata e Bronze.
+          Diamante, Ouro, Prata e Bronze.
         </p>
 
         <div className="rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] px-4 py-5 dark:border-[#273649] dark:bg-[#151F2B]">
@@ -493,8 +493,8 @@ export function MethodologyView() {
           </strong>{' '}
           sobre a Nota de Desempenho técnica. Em vez disso, o status de
           Integridade Pública é exibido em coluna e selo destacados lado a lado,
-          bloqueando os Selos Ouro, Prata e Bronze em caso de condenação
-          colegiada ou definitiva:
+          bloqueando os Selos Diamante, Ouro, Prata e Bronze em caso de
+          condenação colegiada ou definitiva:
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -556,7 +556,8 @@ export function MethodologyView() {
           histórico judicial sem misturar os dois conceitos em uma única nota.
           Os{' '}
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-            Selos de mérito (Ouro ≥ 8,00 · Prata 7,50–7,99 · Bronze 7,00–7,49)
+            Selos de mérito (Diamante ≥ 8,50 · Ouro 8,00–8,49 · Prata 7,50–7,99
+            · Bronze 7,00–7,49)
           </strong>{' '}
           representam explicitamente um critério combinado de{' '}
           <strong className="text-[#1B2430] dark:text-[#E8EDF2]">

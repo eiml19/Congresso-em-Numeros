@@ -229,7 +229,7 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
                 <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
                   {distribution.acimaDe8Count}
                 </strong>{' '}
-                Selo Ouro (
+                Diamante / Ouro (
                 {distribution.acimaDe8Pct.toString().replace('.', ',')}%)
               </div>
             </div>
@@ -279,8 +279,9 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
                 Desempenho + Integridade
               </strong>
               , exigindo nota na faixa e ausência de condenação enquadrada):{' '}
-              <strong>Ouro</strong> (≥ 8,00), <strong>Prata</strong> (7,50–7,99)
-              e <strong>Bronze</strong> (7,00–7,49).
+              <strong>Diamante</strong> (≥ 8,50), <strong>Ouro</strong>{' '}
+              (8,00–8,49), <strong>Prata</strong> (7,50–7,99) e{' '}
+              <strong>Bronze</strong> (7,00–7,49).
             </p>
           </div>
         </div>
@@ -870,8 +871,8 @@ export function HomeOverview({ initialData = null }: HomeOverviewProps) {
               <div className="flex items-center justify-between gap-2">
                 <IntegrityBadge factor={1.0} compact />
                 <span className="text-[#57606A] dark:text-[#94A3B8]">
-                  Elegível aos Selos Ouro, Prata e Bronze (Desempenho +
-                  Integridade)
+                  Elegível aos Selos Diamante, Ouro, Prata e Bronze (Desempenho
+                  + Integridade)
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">

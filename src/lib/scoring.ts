@@ -2420,11 +2420,12 @@ export function getHouseLabel(house: 'camara' | 'senado'): string {
   return house === 'camara' ? 'Câmara' : 'Senado';
 }
 
-export type AwardTier = 'ouro' | 'prata' | 'bronze';
+export type AwardTier = 'diamante' | 'ouro' | 'prata' | 'bronze';
 
 /**
- * Selos de premiação para parlamentares elegíveis e ficha limpa:
- * - Selo Ouro: nota >= 8,00
+ * Selos de premiação para parlamentares elegíveis e sem condenação enquadrada:
+ * - Selo Diamante: nota >= 8,50
+ * - Selo Ouro: nota de 8,00 até 8,49
  * - Selo Prata: nota de 7,50 até 7,99
  * - Selo Bronze: nota de 7,00 até 7,49
  */
@@ -2437,6 +2438,7 @@ export function getAwardTier(
     return null;
   }
   const rounded = round2(score);
+  if (rounded >= 8.5) return 'diamante';
   if (rounded >= 8.0) return 'ouro';
   if (rounded >= 7.5) return 'prata';
   if (rounded >= 7.0) return 'bronze';

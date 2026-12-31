@@ -17,7 +17,7 @@ export const METHODOLOGY_HISTORY: ReadonlyArray<MethodologyVersionEntry> = [
     summary:
       'Separação definitiva entre desempenho técnico e integridade pública, regra híbrida de cobertura de pilares, refinamento do Match e rastreabilidade por fonte oficial.',
     changes: [
-      'Remoção do multiplicador judicial de dentro da Nota de Desempenho; condenações colegiadas ou definitivas seguem exibidas em coluna própria e bloqueiam os Selos Ouro, Prata e Bronze.',
+      'Remoção do multiplicador judicial de dentro da Nota de Desempenho; condenações colegiadas ou definitivas seguem exibidas em coluna própria e bloqueiam os Selos Diamante, Ouro, Prata e Bronze.',
       'Regra híbrida de cobertura de pilares: menos de 4/5 pilares (< 80%) exclui do ranking comparativo (COBERTURA_INSUFICIENTE); 4/5 pilares mantém redistribuição proporcional com selo explícito "Parcial (4/5 pilares)".',
       'Match ideológico: remoção do crédito de 0,5 para abstenções, separação explícita de obstrução e exibição da cobertura/quantidade de votações avaliadas.',
       'Produção legislativa na Câmara: detalhamento descritivo de PL/PEC/PLP, requerimentos, autoria principal vs. coautoria, aprovações e normas jurídicas sem alterar a fórmula do pilar.',

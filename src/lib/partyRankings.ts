@@ -85,6 +85,7 @@ export interface PartyRankingRow {
   medianaObjetiva: number;
   p25: number;
   p75: number;
+  diamanteCount: number;
   ouroCount: number;
   prataCount: number;
   bronzeCount: number;
@@ -108,6 +109,7 @@ function summarizeGroup(
   );
   const stats = calculateDistributionStats(scores);
 
+  let diamanteCount = 0;
   let ouroCount = 0;
   let prataCount = 0;
   let bronzeCount = 0;
@@ -138,7 +140,8 @@ function summarizeGroup(
   for (const p of eligible) {
     const score = ignoreConvictions ? p.baseObjectiveScore : p.objectiveScore;
     const tier = getAwardTier(p.objectiveScore, p.excludedFromRanking, p.integrityFactor);
-    if (tier === 'ouro') ouroCount++;
+    if (tier === 'diamante') diamanteCount++;
+    else if (tier === 'ouro') ouroCount++;
     else if (tier === 'prata') prataCount++;
     else if (tier === 'bronze') bronzeCount++;
 
@@ -161,6 +164,7 @@ function summarizeGroup(
     medianaObjetiva: stats.mediana,
     p25: stats.p25,
     p75: stats.p75,
+    diamanteCount,
     ouroCount,
     prataCount,
     bronzeCount,

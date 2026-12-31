@@ -210,9 +210,11 @@ test('serializeJsonLd escapa < para impedir quebra de tag script', () => {
   assert.equal(out.includes('\\u003c/script>'), true);
 });
 
-test('Selos Ouro, Prata e Bronze seguem faixas exatas e exigem ficha limpa', () => {
+test('Selos Diamante, Ouro, Prata e Bronze seguem faixas exatas e exigem integridade sem condenação', () => {
+  assert.equal(getAwardTier(8.5, false, 1.0), 'diamante');
+  assert.equal(getAwardTier(8.75, false, 1.0), 'diamante');
+  assert.equal(getAwardTier(8.49, false, 1.0), 'ouro');
   assert.equal(getAwardTier(8.0, false, 1.0), 'ouro');
-  assert.equal(getAwardTier(8.75, false, 1.0), 'ouro');
   assert.equal(getAwardTier(7.99, false, 1.0), 'prata');
   assert.equal(getAwardTier(7.5, false, 1.0), 'prata');
   assert.equal(getAwardTier(7.49, false, 1.0), 'bronze');

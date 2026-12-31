@@ -64,6 +64,7 @@ export interface StateRankingRow {
   medianaObjetiva: number;
   p25: number;
   p75: number;
+  diamanteCount: number;
   ouroCount: number;
   prataCount: number;
   bronzeCount: number;
@@ -120,6 +121,7 @@ export function buildStateRankings(
       );
       const stats = calculateDistributionStats(scores);
 
+      let diamanteCount = 0;
       let ouroCount = 0;
       let prataCount = 0;
       let bronzeCount = 0;
@@ -142,7 +144,8 @@ export function buildStateRankings(
           p.excludedFromRanking,
           p.integrityFactor
         );
-        if (tier === 'ouro') ouroCount++;
+        if (tier === 'diamante') diamanteCount++;
+        else if (tier === 'ouro') ouroCount++;
         else if (tier === 'prata') prataCount++;
         else if (tier === 'bronze') bronzeCount++;
 
@@ -175,7 +178,9 @@ export function buildStateRankings(
       const selosPct =
         eligible.length > 0
           ? Math.round(
-              ((ouroCount + prataCount + bronzeCount) / eligible.length) * 1000
+              ((diamanteCount + ouroCount + prataCount + bronzeCount) /
+                eligible.length) *
+                1000
             ) / 10
           : 0;
 
@@ -191,6 +196,7 @@ export function buildStateRankings(
         medianaObjetiva: stats.mediana,
         p25: stats.p25,
         p75: stats.p75,
+        diamanteCount,
         ouroCount,
         prataCount,
         bronzeCount,

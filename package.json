@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/scoring.test.ts",
+    "test": "tsx --test tests/scoring.test.ts tests/liveVotes.test.ts",
     "test:e2e": "tsx scripts/e2eSmokeTest.ts",
     "sync": "tsx scripts/syncCongressData.ts",
     "sync:transition2027": "tsx scripts/populateTransition2027.ts",

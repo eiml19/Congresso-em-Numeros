@@ -29,7 +29,9 @@ export function Header() {
   const pathname = usePathname();
   const { compareIds, openQuiz, theme, toggleTheme } = useAppContext();
   const [rankingMenuOpen, setRankingMenuOpen] = useState(false);
+  const [mobileRankingOpen, setMobileRankingOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const isRankingSectionActive =
     pathname.startsWith('/ranking') ||
@@ -39,12 +41,16 @@ export function Header() {
 
   useEffect(() => {
     setRankingMenuOpen(false);
+    setMobileRankingOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!rankingMenuOpen) return;
+    if (!rankingMenuOpen && !mobileRankingOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setRankingMenuOpen(false);
+      if (e.key === 'Escape') {
+        setRankingMenuOpen(false);
+        setMobileRankingOpen(false);
+      }
     };
     const handleOutside = (e: MouseEvent) => {
       if (
@@ -53,6 +59,12 @@ export function Header() {
       ) {
         setRankingMenuOpen(false);
       }
+      if (
+        mobileMenuRef.current &&
+        !mobileMenuRef.current.contains(e.target as Node)
+      ) {
+        setMobileRankingOpen(false);
+      }
     };
     document.addEventListener('keydown', handleKey);
     document.addEventListener('mousedown', handleOutside);
@@ -60,26 +72,10 @@ export function Header() {
       document.removeEventListener('keydown', handleKey);
       document.removeEventListener('mousedown', handleOutside);
     };
-  }, [rankingMenuOpen]);
+  }, [rankingMenuOpen, mobileRankingOpen]);
 
   const mobileNavItems = [
     { href: '/', label: 'Início', isActive: pathname === '/' },
-    {
-      href: '/ranking',
-      label: 'Ranking',
-      isActive:
-        pathname.startsWith('/ranking') || pathname.startsWith('/parlamentar'),
-    },
-    {
-      href: '/partidos',
-      label: 'Partidos',
-      isActive: pathname.startsWith('/partidos'),
-    },
-    {
-      href: '/estados',
-      label: 'Estados',
-      isActive: pathname.startsWith('/estados'),
-    },
     {
       href: '/votacoes',
       label: 'Votações',
@@ -296,26 +292,105 @@ export function Header() {
         </div>
       </div>
 
-      {/* Navegação móvel limpa */}
-      <nav
-        aria-label="Navegação móvel"
-        className="flex items-center gap-5 overflow-x-auto border-t border-white/15 bg-[#16324F] px-4 md:hidden dark:border-[#273649] dark:bg-[#151F2B]"
-      >
-        {mobileNavItems.map((item) => (
+      {/* Navegação móvel limpa com submenu agrupado de Ranking */}
+      <div ref={mobileMenuRef} className="md:hidden">
+        <nav
+          aria-label="Navegação móvel"
+          className="flex items-center gap-5 overflow-x-auto border-t border-white/15 bg-[#16324F] px-4 dark:border-[#273649] dark:bg-[#151F2B]"
+        >
           <Link
-            key={item.href}
-            href={item.href}
-            aria-current={item.isActive ? 'page' : undefined}
+            href="/"
+            aria-current={pathname === '/' ? 'page' : undefined}
             className={`shrink-0 border-b-2 py-2.5 text-xs whitespace-nowrap transition-colors ${
-              item.isActive
+              pathname === '/'
                 ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
                 : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
             }`}
           >
-            {item.label}
+            Início
           </Link>
-        ))}
-      </nav>
+
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={mobileRankingOpen}
+            onClick={() => setMobileRankingOpen((prev) => !prev)}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border-b-2 py-2.5 text-xs whitespace-nowrap transition-colors ${
+              isRankingSectionActive || mobileRankingOpen
+                ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
+                : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
+            }`}
+          >
+            <span>Ranking</span>
+            <ChevronDown
+              className={`h-3 w-3 transition-transform duration-150 ${
+                mobileRankingOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {mobileNavItems.slice(1).map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={item.isActive ? 'page' : undefined}
+              className={`shrink-0 border-b-2 py-2.5 text-xs whitespace-nowrap transition-colors ${
+                item.isActive
+                  ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
+                  : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        {mobileRankingOpen && (
+          <div
+            role="menu"
+            aria-label="Opções de Ranking"
+            className="divide-y divide-[#DDD6C7] border-t border-white/15 bg-[#FAF8F3] shadow-md dark:divide-[#273649] dark:border-[#273649] dark:bg-[#151F2B]"
+          >
+            {RANKING_SUBITEMS.map((sub) => {
+              const subActive =
+                sub.href === '/ranking'
+                  ? pathname.startsWith('/ranking') ||
+                    pathname.startsWith('/parlamentar')
+                  : pathname.startsWith(sub.href);
+              return (
+                <Link
+                  key={sub.href}
+                  href={sub.href}
+                  role="menuitem"
+                  aria-current={subActive ? 'page' : undefined}
+                  onClick={() => setMobileRankingOpen(false)}
+                  className={`flex items-center justify-between border-l-4 px-4 py-3 transition-colors ${
+                    subActive
+                      ? 'border-l-[#1A6B70] bg-[#E2EFEF]/70 dark:border-l-[#3DA5AC] dark:bg-[#1D2A3A]'
+                      : 'border-l-transparent hover:bg-[#F2EDE2] dark:hover:bg-[#1D2A3A]'
+                  }`}
+                >
+                  <div>
+                    <span
+                      className={`block text-xs font-semibold ${
+                        subActive
+                          ? 'text-[#16324F] dark:text-[#3DA5AC]'
+                          : 'text-[#1B2430] dark:text-[#E8EDF2]'
+                      }`}
+                    >
+                      {sub.label}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                      {sub.description}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </header>
   );
 }

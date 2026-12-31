@@ -1,4 +1,4 @@
-import { Award } from 'lucide-react';
+import { Award, Gem } from 'lucide-react';
 import { AwardTier, getAwardTier } from '@/lib/scoring';
 
 interface AwardBadgeProps {
@@ -12,13 +12,21 @@ const AWARD_STYLES: Record<
   AwardTier,
   { label: string; shortLabel: string; classes: string; title: string }
 > = {
+  diamante: {
+    label: 'Selo Diamante',
+    shortLabel: 'Diamante',
+    classes:
+      'border-[#1A6B70]/55 bg-[#E0F2F4] text-[#0E4A50] dark:border-[#52B8BF]/55 dark:bg-[#1A6B70]/28 dark:text-[#8EE1E6]',
+    title:
+      'Selo Diamante (Desempenho + Integridade): Nota de Desempenho igual ou superior a 8,50 e sem condenação enquadrada.',
+  },
   ouro: {
     label: 'Selo Ouro',
     shortLabel: 'Ouro',
     classes:
       'border-[#D9923B] bg-[#FDECC8] text-[#8A4B08] dark:border-[#E39652]/45 dark:bg-[#E39652]/14 dark:text-[#F0B27A]',
     title:
-      'Selo Ouro (Desempenho + Integridade): Nota de Desempenho igual ou superior a 8,00 e sem condenação enquadrada.',
+      'Selo Ouro (Desempenho + Integridade): Nota de Desempenho entre 8,00 e 8,49 e sem condenação enquadrada.',
   },
   prata: {
     label: 'Selo Prata',
@@ -48,6 +56,7 @@ export function AwardBadge({
   if (!tier) return null;
 
   const style = AWARD_STYLES[tier];
+  const Icon = tier === 'diamante' ? Gem : Award;
 
   return (
     <span
@@ -56,7 +65,7 @@ export function AwardBadge({
         compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
       }`}
     >
-      <Award
+      <Icon
         aria-hidden="true"
         className={compact ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
       />
