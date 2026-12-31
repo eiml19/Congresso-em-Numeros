@@ -2218,14 +2218,31 @@ export function ParliamentarianProfileView({
                         colSpan={6}
                         className="px-2 py-2 font-sans text-[#57606A] italic dark:text-[#94A3B8]"
                       >
-                        Sem exercício
-                        {ys.reason ? ` (${ys.reason})` : ''}
+                        <strong className="font-medium not-italic text-[#1B2430] dark:text-[#E8EDF2]">
+                          {ys.leaveReason ||
+                          ys.reason?.toLowerCase().includes('afastamento') ||
+                          ys.reason?.toLowerCase().includes('licença')
+                            ? 'Afastado / Licença'
+                            : 'Sem exercício suficiente'}
+                        </strong>
+                        {ys.reason ? ` — ${ys.reason}` : ''}
+                        {ys.activeDaysInYear !== undefined
+                          ? ` (${ys.activeDaysInYear}d)`
+                          : ''}
                       </td>
                     ) : (
                       <>
                         <td className="px-2 py-2 text-right font-serif text-xs font-bold text-[#1A6B70] dark:text-[#3DA5AC]">
                           {formatScore(ys.score)}
                           {ys.isPartial ? ' (4/5)' : ''}
+                          {ys.isPartialYear && ys.activeDaysInYear !== undefined && (
+                            <span
+                              title={`Exercício parcial: ${ys.activeDaysInYear} dias efetivos no ano (normalização pro-rata aplicada)`}
+                              className="ml-1 inline-block rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 align-middle font-mono text-[9px] font-normal text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
+                            >
+                              Parcial ({ys.activeDaysInYear}d)
+                            </span>
+                          )}
                         </td>
                         <td className="px-2 py-2 text-right">
                           {ys.pillars.atuacao !== null
@@ -2321,10 +2338,27 @@ export function ParliamentarianProfileView({
                 <p className="font-mono text-[11px] font-semibold text-[#1A3A5C] dark:text-[#7DA6D2]">
                   {pt.year}
                 </p>
-                {!pt.emExercicio ? (
-                  <p className="mt-1 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
-                    Sem exercício
-                  </p>
+                {!pt.emExercicio ||
+                (pt.activeDaysInYear !== undefined &&
+                  pt.activeDaysInYear < 90) ? (
+                  <div className="mt-1 space-y-0.5 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                    <p className="font-medium text-[#1B2430] dark:text-[#E8EDF2]">
+                      {pt.leaveReason ||
+                      (pt.activeDaysInYear !== undefined &&
+                        pt.activeDaysInYear < 90 &&
+                        pt.emExercicio)
+                        ? 'Afastado / Licença'
+                        : 'Sem exercício'}
+                    </p>
+                    {pt.leaveReason && (
+                      <p className="text-[10px]">{pt.leaveReason}</p>
+                    )}
+                    {pt.activeDaysInYear !== undefined && (
+                      <p className="font-mono text-[10px]">
+                        {pt.activeDaysInYear} dias ativos
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <div className="mt-1 space-y-0.5 tabular-nums">
                     <p className="font-mono font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
@@ -2337,7 +2371,9 @@ export function ParliamentarianProfileView({
                       {p.casa === 'camara' ? 'ev.' : 'vot.'})
                     </p>
                     <p className="text-[10px] text-[#57606A] dark:text-[#94A3B8]">
-                      {pt.mesesAtivos}/12 meses ativos
+                      {pt.activeDaysInYear !== undefined
+                        ? `${pt.activeDaysInYear} dias ativos${pt.isPartialYear ? ' (parcial)' : ''}`
+                        : `${pt.mesesAtivos}/12 meses ativos`}
                     </p>
                   </div>
                 )}

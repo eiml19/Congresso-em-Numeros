@@ -318,6 +318,9 @@ export interface YearlyMandatePoint {
   emExercicio: boolean;
   presencaPct: number | null;
   participacoes: number;
+  activeDaysInYear?: number;
+  leaveReason?: string;
+  isPartialYear?: boolean;
 }
 
 export interface YearlyScorePillars {
@@ -336,6 +339,9 @@ export interface YearlyScoreRecord {
   coverageCount: number;
   isPartial: boolean;
   isClosingYear: boolean;
+  activeDaysInYear?: number;
+  leaveReason?: string;
+  isPartialYear?: boolean;
   reason?: string;
 }
 

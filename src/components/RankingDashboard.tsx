@@ -407,6 +407,8 @@ export function RankingDashboard({
         displayScore,
         isAnnualExcluded: isAnnual && !yearRec?.eligible,
         isAnnualPartial: isAnnual && Boolean(yearRec?.isPartial),
+        isAnnualPartialYear: isAnnual && Boolean(yearRec?.isPartialYear),
+        annualActiveDays: yearRec?.activeDaysInYear,
         annualCoverageCount: yearRec?.coverageCount,
         annualReason: yearRec?.reason,
         effectiveExcluded,
@@ -1536,6 +1538,16 @@ export function RankingDashboard({
                                       : 'Parcial'}
                                   </div>
                                 )}
+                                {selectedYear !== 'mandato' &&
+                                  p.isAnnualPartialYear &&
+                                  p.annualActiveDays !== undefined && (
+                                    <div
+                                      title={`Exercício parcial em ${selectedYear}: ${p.annualActiveDays} dias efetivos (normalização proporcional pro-rata aplicada).`}
+                                      className="mt-1 inline-block rounded-sm border border-[#1A6B70]/35 bg-[#E3F1F1] px-1 py-0.5 font-mono text-[9px] text-[#145357] dark:border-[#3DA5AC]/35 dark:bg-[#1A6B70]/25 dark:text-[#8EE1E6]"
+                                    >
+                                      Ano parcial ({p.annualActiveDays}d)
+                                    </div>
+                                  )}
                               </>
                             )}
                           </td>
@@ -1917,6 +1929,16 @@ export function RankingDashboard({
                                       : 'Parcial'}
                                   </span>
                                 )}
+                                {selectedYear !== 'mandato' &&
+                                  p.isAnnualPartialYear &&
+                                  p.annualActiveDays !== undefined && (
+                                    <span
+                                      title={`Exercício parcial em ${selectedYear}: ${p.annualActiveDays} dias efetivos (normalização pro-rata).`}
+                                      className="ml-1.5 rounded-sm border border-[#1A6B70]/35 bg-[#E3F1F1] px-1 py-0.5 font-mono text-[9px] text-[#145357] dark:border-[#3DA5AC]/35 dark:bg-[#1A6B70]/25 dark:text-[#8EE1E6]"
+                                    >
+                                      {p.annualActiveDays}d
+                                    </span>
+                                  )}
                               </>
                             )}
                           </div>

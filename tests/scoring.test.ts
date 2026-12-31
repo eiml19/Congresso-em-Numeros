@@ -1504,3 +1504,108 @@ test('validateSnapshotPayload rejeita notas anuais inválidas', () => {
   assert.ok(badRes.stats.invalidYearlyScores >= 1);
   assert.ok(badRes.errors.some((e) => e.includes('notas anuais')));
 });
+
+test('computeAnnualParliamentarianScore trata licença ministerial (< 90d) e normalização pro-rata (150d)', () => {
+  // 1. Parlamentar licenciado para Ministério com apenas 69 dias ativos no ano
+  const licenciado = computeAnnualParliamentarianScore({
+    year: 2025,
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    institutionalRole: null,
+    activeDays: 69,
+    activeMonths: 4, // mesmo que CEAP tenha reembolsos residuais em 4 meses
+    leaveReason: 'Ministro de Estado',
+    orientacoesBancada2025: 0,
+    eventos2025: 13,
+    votacoes2025: 25,
+    abstencoes2025: 0,
+    proposicoes2025: 20,
+    glosaQtd: 0,
+    glosaTotal: 0,
+    camaraGlosasAvailable: true,
+    auxilioMoradia: false,
+    camaraHousingAvailable: true,
+    camaraGabineteAberto: true,
+    topSupplierPct: 18,
+    gastoAnual: 91692,
+    medianaEstado: 450000,
+    percentualAltoRisco: 10,
+    divulgacaoPct: 12,
+  });
+
+  assert.equal(licenciado.eligible, false);
+  assert.equal(licenciado.score, null);
+  assert.equal(licenciado.activeDaysInYear, 69);
+  assert.equal(licenciado.leaveReason, 'Ministro de Estado');
+  assert.ok(licenciado.reason?.includes('Afastamento / Licença'));
+  assert.ok(licenciado.reason?.includes('Ministro de Estado'));
+
+  // 2. Comparação justa: ano inteiro (365d) vs exercício parcial (~150d) no mesmo ritmo
+  const fullYear = computeAnnualParliamentarianScore({
+    year: 2025,
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    institutionalRole: null,
+    activeDays: 365,
+    activeMonths: 12,
+    orientacoesBancada2025: 0,
+    eventos2025: 200,
+    votacoes2025: 260,
+    abstencoes2025: 0,
+    proposicoes2025: 180,
+    glosaQtd: 0,
+    glosaTotal: 0,
+    camaraGlosasAvailable: true,
+    auxilioMoradia: false,
+    camaraHousingAvailable: true,
+    camaraGabineteAberto: true,
+    topSupplierPct: 15,
+    gastoAnual: 400000,
+    medianaEstado: 450000,
+    percentualAltoRisco: 8,
+    divulgacaoPct: 10,
+  });
+
+  const ratio150 = 150 / 365;
+  const partial150 = computeAnnualParliamentarianScore({
+    year: 2025,
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    institutionalRole: null,
+    activeDays: 150,
+    activeMonths: 5,
+    leaveReason: 'Licença para tratamento de saúde',
+    orientacoesBancada2025: 0,
+    eventos2025: Math.round(200 * ratio150),
+    votacoes2025: Math.round(260 * ratio150),
+    abstencoes2025: 0,
+    proposicoes2025: Math.round(180 * ratio150),
+    glosaQtd: 0,
+    glosaTotal: 0,
+    camaraGlosasAvailable: true,
+    auxilioMoradia: false,
+    camaraHousingAvailable: true,
+    camaraGabineteAberto: true,
+    topSupplierPct: 15,
+    gastoAnual: Math.round(400000 * ratio150),
+    medianaEstado: 450000,
+    percentualAltoRisco: 8,
+    divulgacaoPct: 10,
+  });
+
+  assert.equal(partial150.eligible, true);
+  assert.equal(partial150.isPartialYear, true);
+  assert.equal(partial150.activeDaysInYear, 150);
+  assert.ok(partial150.score !== null && fullYear.score !== null);
+  assert.ok(
+    Math.abs((partial150.pillars.atuacao ?? 0) - (fullYear.pillars.atuacao ?? 0)) < 0.35,
+    `Esperado Atuação pro-rata próxima ao ano cheio (${partial150.pillars.atuacao} vs ${fullYear.pillars.atuacao})`
+  );
+  assert.ok(
+    Math.abs((partial150.pillars.producao ?? 0) - (fullYear.pillars.producao ?? 0)) < 0.35,
+    `Esperado Produção pro-rata próxima ao ano cheio (${partial150.pillars.producao} vs ${fullYear.pillars.producao})`
+  );
+});

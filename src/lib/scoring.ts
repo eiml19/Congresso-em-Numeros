@@ -2569,6 +2569,7 @@ export interface AnnualScoringInput
   extends Omit<UnifiedScoringInput, 'periodYears' | 'periodLabel'> {
   year: number;
   benchmarks?: AnnualNormalizationBenchmarks;
+  leaveReason?: string;
 }
 
 function clampAnnualScale(value: number | undefined): number {
@@ -2587,24 +2588,41 @@ function clampAnnualScale(value: number | undefined): number {
 export function computeAnnualParliamentarianScore(
   input: AnnualScoringInput
 ): import('@/types/parliament').YearlyScoreRecord {
-  const { year, benchmarks, ...rest } = input;
+  const { year, benchmarks, leaveReason, ...rest } = input;
   const isClosingYear = year === 2026;
+  const daysInYear = year % 4 === 0 ? 366 : 365;
   const activeMonths = Math.max(0, Math.min(12, rest.activeMonths ?? 0));
-  const activeDays =
-    rest.activeDays > 0 ? Math.min(365, Math.round(rest.activeDays)) : Math.round(activeMonths * 30.4375);
+  const activeDaysInYear =
+    rest.activeDays !== undefined && rest.activeDays >= 0
+      ? Math.min(daysInYear, Math.round(rest.activeDays))
+      : Math.round(activeMonths * 30.4375);
 
+  const isPresident = isHousePresident(rest.institutionalRole);
+  const shortMandate = activeDaysInYear < MIN_MANDATE_DAYS_COMPLETE;
+  const isPartialYear = !shortMandate && activeDaysInYear < 300;
+
+  // Nota: computeUnifiedParliamentarianScores já aplica normalização proporcional
+  // (pro-rata) sobre eventos, votações, proposições, relatorias, autorias
+  // (via activeDays / 30.4375 -> * 12) e sobre a mediana estadual de gastos
+  // (via activeDays / 365) quando 90 <= activeDays < 330.
+  // Aqui aplicamos apenas os fatores de escala intra-ano por Casa (benchmarks).
   const eventScale = clampAnnualScale(benchmarks?.eventScale);
   const voteScale = clampAnnualScale(benchmarks?.voteScale);
   const prodScale = clampAnnualScale(benchmarks?.prodScale);
   const relScale = clampAnnualScale(benchmarks?.relScale);
   const autScale = clampAnnualScale(benchmarks?.autScale);
 
+  const effectiveMonthsForScoring = shortMandate
+    ? activeMonths
+    : Math.max(3, Math.round((activeDaysInYear / daysInYear) * 12));
+
   const scaledInput: UnifiedScoringInput = {
     ...rest,
     periodYears: 1,
     periodLabel: String(year),
-    activeDays,
-    activeMonths,
+    activeDays: activeDaysInYear,
+    activeMonths: effectiveMonthsForScoring,
+    orientacoesBancada2025: rest.orientacoesBancada2025,
     eventos2025:
       rest.eventos2025 !== undefined
         ? Math.round(rest.eventos2025 * eventScale)
@@ -2613,6 +2631,7 @@ export function computeAnnualParliamentarianScore(
       rest.votacoes2025 !== undefined
         ? Math.round(rest.votacoes2025 * voteScale)
         : undefined,
+    abstencoes2025: rest.abstencoes2025,
     proposicoes2025:
       rest.proposicoes2025 !== undefined
         ? Math.round(rest.proposicoes2025 * prodScale)
@@ -2629,8 +2648,6 @@ export function computeAnnualParliamentarianScore(
 
   const result = computeUnifiedParliamentarianScores(scaledInput);
   const coverageCount = result.availablePillarsCount;
-  const shortMandate = activeDays < MIN_MANDATE_DAYS_COMPLETE || activeMonths < 3;
-  const isPresident = isHousePresident(rest.institutionalRole);
 
   let eligible = true;
   let reason: string | undefined;
@@ -2640,7 +2657,9 @@ export function computeAnnualParliamentarianScore(
     reason = 'Cargo institucional (Presidência da Casa)';
   } else if (shortMandate) {
     eligible = false;
-    reason = 'Sem exercício suficiente no ano';
+    reason = leaveReason
+      ? `Afastamento / Licença (${leaveReason} — menos de 90 dias de exercício no ano)`
+      : 'Afastamento / Licença (menos de 90 dias de exercício no ano)';
   } else if (coverageCount < 4) {
     eligible = false;
     reason = 'Cobertura insuficiente (< 4/5 pilares)';
@@ -2660,6 +2679,9 @@ export function computeAnnualParliamentarianScore(
     coverageCount,
     isPartial: eligible && coverageCount === 4,
     isClosingYear,
+    activeDaysInYear,
+    ...(leaveReason ? { leaveReason } : {}),
+    ...(eligible && isPartialYear ? { isPartialYear: true } : {}),
     ...(reason ? { reason } : {}),
   };
 }

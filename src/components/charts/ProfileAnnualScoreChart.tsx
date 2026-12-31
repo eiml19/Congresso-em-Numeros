@@ -60,9 +60,21 @@ function AnnualTooltip({
         {r.isClosingYear ? ' (em fechamento)' : ''}
       </p>
       {!r.eligible || r.score === null ? (
-        <p className="mt-1 text-[#57606A] dark:text-[#94A3B8]">
-          {r.reason || 'Sem exercício suficiente no ano'}
-        </p>
+        <div className="mt-1 space-y-0.5 text-[#57606A] dark:text-[#94A3B8]">
+          <p className="font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            {r.leaveReason ||
+            r.reason?.toLowerCase().includes('afastamento') ||
+            r.reason?.toLowerCase().includes('licença')
+              ? 'Afastado / Licença'
+              : 'Sem exercício suficiente'}
+          </p>
+          <p className="text-[11px]">
+            {r.reason || 'Sem exercício suficiente no ano'}
+            {r.activeDaysInYear !== undefined
+              ? ` (${r.activeDaysInYear} dias ativos)`
+              : ''}
+          </p>
+        </div>
       ) : (
         <div className="mt-1.5 space-y-1">
           <p className="flex items-center justify-between gap-4 font-medium">
@@ -71,6 +83,12 @@ function AnnualTooltip({
               {formatScore(r.score)}
             </span>
           </p>
+          {r.isPartialYear && r.activeDaysInYear !== undefined && (
+            <p className="text-[10px] text-[#92400E] dark:text-[#FDE68A]">
+              Exercício parcial: {r.activeDaysInYear} dias efetivos no ano
+              (normalização pro-rata)
+            </p>
+          )}
           {d.houseAvg !== null && (
             <p className="flex items-center justify-between gap-4 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
               <span>Média {casa === 'camara' ? 'Câmara' : 'Senado'}:</span>

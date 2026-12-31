@@ -505,12 +505,29 @@ export function MethodologyView() {
             </li>
             <li>
               <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
-                Corte mínimo de 90 dias no ano:
+                Desconto de licenças e afastamentos (&lt; 90 dias no ano):
               </strong>{' '}
-              parlamentares com menos de 90 dias de exercício efetivo no ano (ou
-              cobertura inferior a 4/5 pilares) recebem{' '}
-              <code className="font-mono">eligible: false</code> e não entram no
-              recorte daquele ano.
+              consultamos o histórico oficial de exercício e afastamento de cada
+              parlamentar (Câmara <code className="font-mono">/historico</code> e
+              Senado <code className="font-mono">/mandatos.json</code>). Quando há
+              licença ou afastamento (ex.: posse como Ministro de Estado ou
+              Secretário) reduzindo o exercício efetivo para menos de 90 dias no
+              ano civil — ou cobertura inferior a 4/5 pilares — o ano recebe{' '}
+              <code className="font-mono">eligible: false</code> e{' '}
+              <code className="font-mono">score: null</code>, evitando notas
+              artificialmente baixas e impedindo distorções no ranking e nas
+              premiações anuais.
+            </li>
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Normalização proporcional (pro-rata) para exercício parcial (90 a 299 dias):
+              </strong>{' '}
+              para parlamentares que exerceram parte do ano (antes ou depois de
+              um afastamento/licença ou como suplentes), os indicadores de volume
+              (eventos, votações, proposições, relatorias, autorias e despesas)
+              são ajustados proporcionalmente pela fração efetiva em exercício (
+              <code className="font-mono">diasNoAno / diasAtivos</code>) e o ano é
+              sinalizado com <code className="font-mono">isPartialYear: true</code>.
             </li>
             <li>
               <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
