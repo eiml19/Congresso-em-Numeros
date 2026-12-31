@@ -239,8 +239,8 @@ function SessionCard({
                   className="rounded-sm bg-[#ECE7DC]/55 px-3 py-2 dark:bg-[#0E151D]/60"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-[#1A3A5C] dark:text-[#7DA6D2]">
-                      {it.codigo}
+                    <span className="font-medium text-[#1A3A5C] dark:text-[#7DA6D2]">
+                      {it.titulo}
                     </span>
                     {it.votacaoId && session.casa === 'camara' && (
                       <button
@@ -354,7 +354,7 @@ export function LiveVotesExplorer({
       .trim();
     if (!q) return list;
     return list.filter((v) => {
-      const hay = `${v.titulo} ${v.codigo ?? ''} ${v.descricao} ${v.ementa ?? ''}`
+      const hay = `${v.titulo} ${v.codigo ?? ''} ${v.apelido ?? ''} ${v.descricao} ${v.ementa ?? ''}`
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();

@@ -6,6 +6,7 @@ interface AwardBadgeProps {
   excludedFromRanking?: boolean;
   integrityFactor: number;
   compact?: boolean;
+  mandateNote?: boolean;
 }
 
 const AWARD_STYLES: Record<
@@ -51,16 +52,20 @@ export function AwardBadge({
   excludedFromRanking = false,
   integrityFactor,
   compact = false,
+  mandateNote = false,
 }: AwardBadgeProps) {
   const tier = getAwardTier(score, excludedFromRanking, integrityFactor);
   if (!tier) return null;
 
   const style = AWARD_STYLES[tier];
   const Icon = tier === 'diamante' ? Gem : Award;
+  const titleText = mandateNote
+    ? `${style.title} Selo referente ao mandato completo 2023–2026.`
+    : style.title;
 
   return (
     <span
-      title={style.title}
+      title={titleText}
       className={`inline-flex items-center gap-1 rounded-sm border font-medium whitespace-nowrap ${style.classes} ${
         compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
       }`}

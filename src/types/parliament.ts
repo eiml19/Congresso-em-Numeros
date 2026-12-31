@@ -316,6 +316,25 @@ export interface YearlyMandatePoint {
   participacoes: number;
 }
 
+export interface YearlyScorePillars {
+  atuacao: number | null;
+  producao: number | null;
+  gastos: number | null;
+  transparencia: number | null;
+  mordomias: number | null;
+}
+
+export interface YearlyScoreRecord {
+  year: number;
+  eligible: boolean;
+  score: number | null;
+  pillars: YearlyScorePillars;
+  coverageCount: number;
+  isPartial: boolean;
+  isClosingYear: boolean;
+  reason?: string;
+}
+
 export interface ParliamentarianVote {
   billId: string;
   voto: VotePosition;
@@ -371,6 +390,7 @@ export interface ParliamentarianRaw {
   pillarCoveragePct?: number;
   officialDetails?: OfficialParliamentarianDetails;
   yearlyHistory?: YearlyMandatePoint[];
+  yearlyScores?: YearlyScoreRecord[];
   ideology: IdeologyProfile;
   votes: ParliamentarianVote[];
   voteAlignment?: ParliamentarianVoteAlignment;
@@ -388,6 +408,10 @@ export interface CongressCatalogMeta {
   curatedCount: number;
   penalizedCount: number;
   ceapsLoaded: boolean;
+  yearlyHouseAverages?: {
+    camara: Record<number, number>;
+    senado: Record<number, number>;
+  };
   liveConnected: boolean;
   syncedAt: string;
   spendingYear: number;

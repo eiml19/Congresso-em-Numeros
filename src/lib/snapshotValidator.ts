@@ -17,6 +17,7 @@ export interface SnapshotValidationResult {
     incomingNextLeg: number;
     duplicateIds: number;
     invalidScores: number;
+    invalidYearlyScores: number;
     invalidAlignments: number;
     staleDays: number | null;
   };
@@ -103,6 +104,7 @@ export function validateSnapshotPayload(
         incomingNextLeg: 0,
         duplicateIds: 0,
         invalidScores: 0,
+        invalidYearlyScores: 0,
         invalidAlignments: 0,
         staleDays,
       },
@@ -115,6 +117,7 @@ export function validateSnapshotPayload(
   let activeSenado = 0;
   let incomingNextLeg = 0;
   let invalidScores = 0;
+  let invalidYearlyScores = 0;
   let invalidAlignments = 0;
   let missingFieldsCount = 0;
   let integrityMultiplierLeakCount = 0;
@@ -167,6 +170,37 @@ export function validateSnapshotPayload(
         invalidAlignments++;
       }
     }
+
+    if (Array.isArray(p.yearlyScores)) {
+      for (const ys of p.yearlyScores) {
+        if (!ys || typeof ys.year !== 'number') {
+          invalidYearlyScores++;
+          continue;
+        }
+        if (ys.eligible) {
+          if (
+            typeof ys.score !== 'number' ||
+            Number.isNaN(ys.score) ||
+            ys.score < 0 ||
+            ys.score > 10
+          ) {
+            invalidYearlyScores++;
+          }
+        } else if (ys.score !== null) {
+          invalidYearlyScores++;
+        }
+        if (ys.pillars) {
+          for (const val of Object.values(ys.pillars)) {
+            if (
+              val !== null &&
+              (typeof val !== 'number' || Number.isNaN(val) || val < 0 || val > 10)
+            ) {
+              invalidYearlyScores++;
+            }
+          }
+        }
+      }
+    }
   }
 
   if (duplicateIds > 0) {
@@ -180,6 +214,11 @@ export function validateSnapshotPayload(
   if (invalidScores > 0) {
     errors.push(
       `${invalidScores} registro(s) com objectiveScore inválido (NaN ou fora de [0, 10]).`
+    );
+  }
+  if (invalidYearlyScores > 0) {
+    errors.push(
+      `${invalidYearlyScores} registro(s) com notas anuais (yearlyScores) inválidas.`
     );
   }
   if (invalidAlignments > 0) {
@@ -235,6 +274,7 @@ export function validateSnapshotPayload(
       incomingNextLeg,
       duplicateIds,
       invalidScores,
+      invalidYearlyScores,
       invalidAlignments,
       staleDays,
     },

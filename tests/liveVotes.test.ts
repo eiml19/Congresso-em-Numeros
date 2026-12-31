@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildBillShortSubject,
+  extractPropositionIdFromVoteId,
   extractTallyFromCamaraDescription,
   fetchLiveVotesWindow,
+  formatVoteHeadline,
   getMonthDateRange,
   isValidIsoDate,
   isValidVoteId,
@@ -68,17 +71,32 @@ test('normalizadores da Câmara extraem placar, pauta e orientações formais', 
     total: 410,
   });
 
-  const listItem = normalizeCamaraVoteListItem({
-    id: '2357053-62',
-    data: '2025-12-10',
-    siglaOrgao: 'PLEN',
-    proposicaoObjeto: 'PLP 93/2023',
-    descricao: 'Aprovado. Sim: 300; Não: 100; Abstenção: 2; Total: 402.',
-    aprovacao: 1,
-  });
+  const listItem = normalizeCamaraVoteListItem(
+    {
+      id: '2234260-208',
+      data: '2025-12-10',
+      siglaOrgao: 'PLEN',
+      proposicaoObjeto: null,
+      descricao: 'Aprovada a Emenda. Sim: 300; Não: 100; Abstenção: 2; Total: 402.',
+      aprovacao: 1,
+    },
+    {
+      codigo: 'PL 6461/2019',
+      ementa: 'Institui o Estatuto do Aprendiz e dá outras providências.',
+    }
+  );
   assert.equal(listItem.aprovacao, true);
+  assert.equal(listItem.codigo, 'PL 6461/2019');
+  assert.equal(listItem.titulo, 'PL 6461/2019 — Estatuto do Aprendiz');
   assert.equal(listItem.tally?.sim, 300);
   assert.equal(listItem.tally?.nao, 100);
+
+  assert.equal(extractPropositionIdFromVoteId('2234260-208'), 2234260);
+  assert.equal(buildBillShortSubject('PL 2331/2022', 'Qualquer ementa'), 'PL do Streaming');
+  assert.equal(
+    formatVoteHeadline('PL 2331/2022', 'PL do Streaming', '2331-1'),
+    'PL 2331/2022 — PL do Streaming'
+  );
 
   const agenda = normalizeCamaraAgenda(
     [

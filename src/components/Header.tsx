@@ -87,6 +87,11 @@ export function Header() {
       isActive: pathname.startsWith('/gastos'),
     },
     {
+      href: '/premiacoes',
+      label: 'Premiações',
+      isActive: pathname.startsWith('/premiacoes'),
+    },
+    {
       href: '/comparar',
       label:
         compareIds.length > 0 ? `Comparar (${compareIds.length})` : 'Comparar',
@@ -230,6 +235,20 @@ export function Header() {
             }`}
           >
             Gastos
+          </Link>
+
+          <Link
+            href="/premiacoes"
+            aria-current={
+              pathname.startsWith('/premiacoes') ? 'page' : undefined
+            }
+            className={`inline-flex h-full items-center border-b-2 text-sm transition-colors ${
+              pathname.startsWith('/premiacoes')
+                ? 'border-[#E39652] font-semibold text-white dark:border-[#3DA5AC]'
+                : 'border-transparent text-[#F4F7FA]/80 hover:text-white'
+            }`}
+          >
+            Premiações
           </Link>
 
           <Link

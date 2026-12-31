@@ -48,6 +48,7 @@ export interface LiveVoteListItem {
   dataHoraRegistro?: string;
   orgao: string;
   codigo?: string;
+  apelido?: string;
   titulo: string;
   descricao: string;
   ementa?: string;
@@ -129,6 +130,127 @@ const SENADO_API_BASE = 'https://legis.senado.leg.br/dadosabertos';
 const DEFAULT_TIMEOUT_MS = 8000;
 const MAX_CONCURRENCY = 4;
 const USER_AGENT = 'CongressoEmNumeros/2.0';
+
+/**
+ * Nomes populares / editoriais conhecidos de proposições de grande repercussão,
+ * exibidos ao lado do código oficial (ex.: "PL 2331/2022 — PL do Streaming").
+ */
+const KNOWN_BILL_NICKNAMES: Record<string, string> = {
+  'PLP 93/2023': 'Novo Arcabouço Fiscal',
+  'PEC 45/2019': 'Reforma Tributária',
+  'PLP 68/2024': 'Regulamentação da Reforma Tributária',
+  'PLP 108/2024': 'Comitê Gestor do IBS (Reforma Tributária)',
+  'PL 4173/2023': 'Taxação de Offshores e Fundos Exclusivos',
+  'PL 1847/2024': 'Desoneração da Folha Salarial',
+  'PEC 45/2023': 'PEC das Drogas',
+  'PL 2630/2020': 'PL das Redes Sociais',
+  'PL 490/2007': 'Marco Temporal',
+  'PL 2159/2021': 'Lei Geral do Licenciamento Ambiental',
+  'PL 2253/2022': 'Restrição das Saídas Temporárias',
+  'PL 3780/2023': 'Penas para Furtos e Roubos',
+  'PL 914/2024': 'Programa Mover / Compras Internacionais',
+  'PL 2331/2022': 'PL do Streaming',
+  'PL 8889/2017': 'PL do Streaming',
+  'PL 2338/2023': 'Marco Legal da Inteligência Artificial',
+  'PL 6461/2019': 'Estatuto do Aprendiz',
+  'PL 1087/2025': 'Isenção do IR até R$ 5 mil',
+  'PEC 66/2023': 'PEC dos Precatórios e Dívidas Municipais',
+  'PLP 128/2025': 'Revisão de Benefícios Tributários',
+};
+
+function normalizeBillCodeKey(codigo?: string | null): string {
+  return String(codigo ?? '')
+    .toUpperCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractPropositionIdFromVoteId(voteId: string): number | null {
+  const match = String(voteId ?? '').match(/^(\d{4,10})-/);
+  if (!match) return null;
+  const n = Number(match[1]);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * Gera um nome curto e legível para a matéria a partir do apelido conhecido
+ * ou de uma simplificação limpa da ementa oficial.
+ */
+export function buildBillShortSubject(
+  codigo?: string | null,
+  ementa?: string | null
+): string | undefined {
+  const key = normalizeBillCodeKey(codigo);
+  if (key && KNOWN_BILL_NICKNAMES[key]) {
+    return KNOWN_BILL_NICKNAMES[key];
+  }
+  const raw = String(ementa ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw) return undefined;
+
+  let cleaned = raw
+    .replace(/\s*e dá outras providências\.?$/i, '')
+    .replace(/\s*; e dá outras providências\.?$/i, '')
+    .replace(/^Institui (?:o|a|os|as)\s+/i, '')
+    .replace(/^Dispõe sobre (?:o|a|os|as)?\s*/i, '')
+    .replace(/^Estabelece (?:o|a|os|as)?\s*/i, '')
+    .replace(/^Cria (?:o|a|os|as)\s+/i, '')
+    .replace(/^Autoriza (?:o|a)\s+/i, 'Autoriza ')
+    .replace(
+      /^Altera (?:a|o|as|os)\s+[^,;]+?(?:,\s*de\s+\d+[^,;]+)?,?\s+para\s+/i,
+      ''
+    )
+    .replace(/\.$/, '')
+    .trim();
+
+  if (!cleaned) cleaned = raw;
+  cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+
+  if (cleaned.length > 78) {
+    const cut = cleaned.slice(0, 78);
+    const lastSpace = cut.lastIndexOf(' ');
+    cleaned = `${(lastSpace > 45 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s]+$/, '')}…`;
+  }
+  return cleaned;
+}
+
+export function formatVoteHeadline(
+  codigo?: string | null,
+  apelido?: string | null,
+  fallbackId?: string
+): string {
+  const c = codigo?.trim();
+  const a = apelido?.trim();
+  if (c && a) return `${c} — ${a}`;
+  if (c) return c;
+  if (a) return a;
+  return fallbackId ? `Votação ${fallbackId}` : 'Votação Plenária';
+}
+
+function extractBillCodeFromDescription(descricao?: string | null): string | undefined {
+  const text = String(descricao ?? '');
+  if (!text) return undefined;
+  const patterns: Array<[RegExp, string]> = [
+    [/Projeto de Lei Complementar\s+n[º°.]?\s*([\d.]+),?\s*de\s*(\d{4})/i, 'PLP'],
+    [/Projeto de Lei\s+n[º°.]?\s*([\d.]+),?\s*de\s*(\d{4})/i, 'PL'],
+    [/Proposta de Emenda [àa] Constitui[çc][ãa]o\s+n[º°.]?\s*([\d.]+),?\s*de\s*(\d{4})/i, 'PEC'],
+    [/Medida Provis[óo]ria\s+n[º°.]?\s*([\d.]+),?\s*de\s*(\d{4})/i, 'MPV'],
+    [/Projeto de Decreto Legislativo\s+n[º°.]?\s*([\d.]+),?\s*de\s*(\d{4})/i, 'PDL'],
+    [/Projeto de Resolu[çc][ãa]o\s+n[º°.]?\s*([\d.]+),?\s*de\s*(\d{4})/i, 'PRC'],
+    [/Representa[çc][ãa]o\s+n[º°.]?\s*([\d.]+),?\s*de\s*(\d{4})/i, 'REP'],
+    [/\b(PLP|PEC|MPV|PDL|PRC|PL|REQ)\s+(\d{1,5})\/(\d{4})\b/i, '$1'],
+  ];
+  for (const [regex, prefix] of patterns) {
+    const m = text.match(regex);
+    if (m) {
+      if (prefix === '$1') {
+        return `${m[1].toUpperCase()} ${m[2]}/${m[3]}`;
+      }
+      const num = m[1].replace(/\./g, '');
+      return `${prefix} ${num}/${m[2]}`;
+    }
+  }
+  return undefined;
+}
 
 function asArray<T>(val: T | T[] | null | undefined): T[] {
   if (!val) return [];
@@ -547,8 +669,9 @@ export function normalizeCamaraAgenda(
       const relator = it.relator?.nome
         ? `${it.relator.nome}${it.relator.siglaPartido ? ` (${it.relator.siglaPartido}${it.relator.siglaUf ? `-${it.relator.siglaUf}` : ''})` : ''}`
         : undefined;
+      const apelido = buildBillShortSubject(codigo, ementa);
       return {
-        titulo: codigo,
+        titulo: formatVoteHeadline(codigo, apelido),
         codigo,
         ementa,
         regime: it.regime || undefined,
@@ -597,10 +720,12 @@ export function normalizeSenadoAgendaDay(
         m.Relator?.NomeParlamentar ||
         m.Relator?.IdentificacaoParlamentar?.NomeParlamentar ||
         undefined;
+      const ementa = m.Ementa?.trim() || '';
+      const apelido = buildBillShortSubject(codigo, ementa);
       return {
-        titulo: codigo,
+        titulo: formatVoteHeadline(codigo, apelido),
         codigo,
-        ementa: m.Ementa?.trim() || '',
+        ementa,
         relator,
         situacao:
           m.Apreciacao && m.Apreciacao !== '-'
@@ -633,10 +758,16 @@ export function normalizeSenadoAgendaDay(
 }
 
 export function normalizeCamaraVoteListItem(
-  row: RawCamaraVotacaoRow
+  row: RawCamaraVotacaoRow,
+  propInfo?: { codigo: string; ementa: string }
 ): LiveVoteListItem {
-  const codigo = row.proposicaoObjeto?.trim() || undefined;
   const descricao = row.descricao?.trim() || 'Votação registrada no Plenário.';
+  const codigo =
+    propInfo?.codigo ||
+    row.proposicaoObjeto?.trim() ||
+    extractBillCodeFromDescription(descricao);
+  const ementa = propInfo?.ementa?.trim() || undefined;
+  const apelido = buildBillShortSubject(codigo, ementa);
   const aprovacao =
     row.aprovacao === 1 ? true : row.aprovacao === 0 ? false : null;
 
@@ -647,8 +778,10 @@ export function normalizeCamaraVoteListItem(
     dataHoraRegistro: row.dataHoraRegistro || undefined,
     orgao: row.siglaOrgao || 'PLEN',
     codigo,
-    titulo: codigo ? `${codigo} · Votação em ${row.siglaOrgao || 'PLEN'}` : `Votação ${row.id}`,
+    apelido,
+    titulo: formatVoteHeadline(codigo, apelido, row.id),
     descricao,
+    ementa,
     aprovacao,
     tally: extractTallyFromCamaraDescription(descricao),
     officialUrl: `https://dadosabertos.camara.leg.br/api/v2/votacoes/${encodeURIComponent(row.id)}`,
@@ -662,6 +795,8 @@ export function normalizeSenadoVoteListItem(
   const code = String(row.codigoSessaoVotacao ?? '');
   const id = data && code ? `${data}_${code}` : code;
   const codigo = row.identificacao?.trim() || undefined;
+  const ementa = row.ementa?.trim() || undefined;
+  const apelido = buildBillShortSubject(codigo, ementa);
   const aprovacao =
     row.resultadoVotacao === 'A'
       ? true
@@ -680,12 +815,13 @@ export function normalizeSenadoVoteListItem(
     data,
     orgao: row.informeLegislativo?.siglaColegiado || 'PLEN',
     codigo,
-    titulo: codigo || `Votação Senado ${code}`,
+    apelido,
+    titulo: formatVoteHeadline(codigo, apelido, code),
     descricao:
       row.descricaoVotacao?.trim() ||
-      row.ementa?.trim() ||
+      ementa ||
       'Votação registrada no Plenário do Senado Federal.',
-    ementa: row.ementa?.trim() || undefined,
+    ementa,
     aprovacao,
     secreta,
     tally: hasTally
@@ -764,15 +900,16 @@ export function normalizeCamaraVoteDetail(
   });
 
   const firstProp = proposicoesAfetadas[0];
+  const resolvedCodigo = base.codigo || firstProp?.codigo;
+  const resolvedEmenta = firstProp?.ementa || base.ementa;
+  const resolvedApelido = buildBillShortSubject(resolvedCodigo, resolvedEmenta);
 
   return {
     ...base,
-    codigo: base.codigo || firstProp?.codigo,
-    titulo:
-      base.codigo || firstProp?.codigo
-        ? `${base.codigo || firstProp?.codigo} · ${base.orgao}`
-        : base.titulo,
-    ementa: firstProp?.ementa || base.ementa,
+    codigo: resolvedCodigo,
+    apelido: resolvedApelido,
+    titulo: formatVoteHeadline(resolvedCodigo, resolvedApelido, detail.id),
+    ementa: resolvedEmenta,
     proposicoesAfetadas,
     orientacoesDisponiveis: true,
     orientacoes,
@@ -962,12 +1099,55 @@ export async function fetchAgendaWindow(options: {
   };
 }
 
+async function fetchCamaraPropositionsBatch(
+  propIds: number[]
+): Promise<Map<number, { codigo: string; ementa: string }>> {
+  const map = new Map<number, { codigo: string; ementa: string }>();
+  if (propIds.length === 0) return map;
+
+  const CHUNK_SIZE = 40;
+  const chunks: number[][] = [];
+  for (let i = 0; i < propIds.length; i += CHUNK_SIZE) {
+    chunks.push(propIds.slice(i, i + CHUNK_SIZE));
+  }
+
+  await runWithConcurrency(chunks, 2, async (chunk) => {
+    try {
+      const qs = chunk.map((id) => `id=${id}`).join('&');
+      const url = `${CAMARA_API_BASE}/proposicoes?${qs}&itens=100`;
+      const payload = await fetchJsonWithTimeout<{
+        dados?: Array<{
+          id?: number;
+          siglaTipo?: string;
+          numero?: number | string;
+          ano?: number | string;
+          ementa?: string;
+        }>;
+      }>(url, 6000);
+      for (const p of payload.dados ?? []) {
+        if (!p.id) continue;
+        const codigo =
+          p.siglaTipo && p.numero && p.ano
+            ? `${p.siglaTipo} ${p.numero}/${p.ano}`
+            : '';
+        if (codigo) {
+          map.set(p.id, { codigo, ementa: p.ementa?.trim() || '' });
+        }
+      }
+    } catch {
+      // Fallback silencioso: mantém dados já disponíveis da votação
+    }
+  });
+
+  return map;
+}
+
 async function fetchCamaraVotesRange(
   dataInicio: string,
   dataFim: string,
   maxPages = 1
 ): Promise<LiveVoteListItem[]> {
-  const collected: LiveVoteListItem[] = [];
+  const rawRows: RawCamaraVotacaoRow[] = [];
   for (let page = 1; page <= maxPages; page++) {
     const url = `${CAMARA_API_BASE}/votacoes?dataInicio=${dataInicio}&dataFim=${dataFim}&idOrgao=180&ordem=DESC&ordenarPor=dataHoraRegistro&itens=100&pagina=${page}`;
     const payload = await fetchJsonWithTimeout<{
@@ -975,13 +1155,26 @@ async function fetchCamaraVotesRange(
       links?: Array<{ rel?: string }>;
     }>(url);
     const rows = payload.dados ?? [];
-    for (const r of rows) {
-      collected.push(normalizeCamaraVoteListItem(r));
-    }
+    rawRows.push(...rows);
     const hasNext = Boolean(payload.links?.some((l) => l.rel === 'next'));
     if (!hasNext || rows.length < 100) break;
   }
-  return collected;
+
+  const uniquePropIds = Array.from(
+    new Set(
+      rawRows
+        .map((r) => extractPropositionIdFromVoteId(r.id))
+        .filter((id): id is number => id !== null)
+    )
+  ).slice(0, 80);
+
+  const propMap = await fetchCamaraPropositionsBatch(uniquePropIds);
+
+  return rawRows.map((r) => {
+    const propId = extractPropositionIdFromVoteId(r.id);
+    const propInfo = propId !== null ? propMap.get(propId) : undefined;
+    return normalizeCamaraVoteListItem(r, propInfo);
+  });
 }
 
 async function fetchSenadoVotesRange(

@@ -372,6 +372,56 @@ export function MethodologyView() {
             hierarquia rígida de posição.
           </p>
         </div>
+
+        <div className="space-y-2 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#57606A] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8]">
+          <h3 className="text-sm font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+            Notas anuais (2023, 2024, 2025 e 2026)
+          </h3>
+          <p>
+            Além da nota consolidada do mandato (padrão do site), calculamos a
+            nota de cada ano civil da 57.ª Legislatura com a{' '}
+            <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+              mesma fórmula v2.0
+            </strong>{' '}
+            e quatro salvaguardas específicas:
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Normalização intra-ano por Casa:
+              </strong>{' '}
+              medianas estaduais de gastos e referenciais de presença/produção
+              são calculados dentro de cada ano, evitando que anos eleitorais
+              (como 2024, com menos sessões) penalizem artificialmente os
+              parlamentares.
+            </li>
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Corte mínimo de 90 dias no ano:
+              </strong>{' '}
+              parlamentares com menos de 90 dias de exercício efetivo no ano (ou
+              cobertura inferior a 4/5 pilares) recebem{' '}
+              <code className="font-mono">eligible: false</code> e não entram no
+              recorte daquele ano.
+            </li>
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Exercício de 2026 em fechamento:
+              </strong>{' '}
+              sinalizado com <code className="font-mono">isClosingYear: true</code>{' '}
+              em razão do prazo regimental de até 90 dias para reembolsos
+              retroativos.
+            </li>
+            <li>
+              <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                Selos exclusivamente pelo mandato consolidado:
+              </strong>{' '}
+              os Selos Diamante, Ouro, Prata e Bronze continuam sendo atribuídos
+              apenas sobre a média do mandato inteiro (2023–2026) e exigem
+              ausência de condenação enquadrada.
+            </li>
+          </ul>
+        </div>
       </section>
 
       {/* Institutional Roles, Leaders, Licenses & Proportionality */}

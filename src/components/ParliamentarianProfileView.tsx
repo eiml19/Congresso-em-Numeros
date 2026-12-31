@@ -13,9 +13,11 @@ import {
   ExternalLink,
   MinusCircle,
   Printer,
+  Trophy,
   XCircle,
 } from 'lucide-react';
 import { METHODOLOGY_VERSION } from '@/data/methodologyChangelog';
+import { getParliamentarianPublishedAwards } from '@/lib/awards';
 import { formatPeriodYearsShort } from '@/lib/legislature';
 import {
   buildOfficialParliamentarianLinks,
@@ -53,6 +55,18 @@ const ProfileSpendingChart = dynamic(
 
 const ProfileYearlyChart = dynamic(
   () => import('@/components/charts/ProfileYearlyChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <div className="h-40 w-full animate-pulse rounded bg-[#E8EDF2] dark:bg-[#1D2A3A]" />
+      </div>
+    ),
+  }
+);
+
+const ProfileAnnualScoreChart = dynamic(
+  () => import('@/components/charts/ProfileAnnualScoreChart'),
   {
     ssr: false,
     loading: () => (
@@ -114,6 +128,7 @@ export function ParliamentarianProfileView({
     compareIds,
     toggleCompare,
     isInCompare,
+    parliamentarians,
     catalogMeta,
   } = useAppContext();
   const periodYearsShort = formatPeriodYearsShort(catalogMeta);
@@ -376,6 +391,11 @@ export function ParliamentarianProfileView({
   const hasRealVotes =
     official?.votacoesReaisRecentes &&
     official.votacoesReaisRecentes.length > 0;
+
+  const publishedAwards = useMemo(
+    () => getParliamentarianPublishedAwards(p.id, parliamentarians),
+    [p.id, parliamentarians]
+  );
 
   return (
     <div className="space-y-8">
@@ -649,6 +669,17 @@ export function ParliamentarianProfileView({
                   factor={p.integrityFactor}
                   processLabel={p.integrityProcess}
                 />
+                {publishedAwards.map((aw) => (
+                  <Link
+                    key={`${aw.scope}-${aw.year ?? aw.legislatura}`}
+                    href="/premiacoes"
+                    title="Ver todas as premiações oficiais"
+                    className="inline-flex items-center gap-1 rounded-sm border border-[#D9923B] bg-[#FDECC8] px-2 py-0.5 text-xs font-medium text-[#8A4B08] transition-colors hover:bg-[#FDE2A8] dark:border-[#E39652]/45 dark:bg-[#E39652]/14 dark:text-[#F0B27A] dark:hover:bg-[#E39652]/25"
+                  >
+                    <Trophy className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{aw.label}</span>
+                  </Link>
+                ))}
               </div>
             </div>
           </div>
@@ -2025,6 +2056,131 @@ export function ParliamentarianProfileView({
           </div>
         </div>
       </section>
+
+      {/* Evolução anual da Nota de Desempenho (2023–2026) */}
+      {p.yearlyScores && p.yearlyScores.length > 0 && (
+        <section className="space-y-4 border-t border-[#DDD6C7] pt-8 dark:border-[#273649]">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                Evolução anual da Nota de Desempenho ({periodYearsShort})
+              </h2>
+              <p className="mt-1 text-xs text-[#57606A] dark:text-[#94A3B8]">
+                Nota calculada ano a ano com normalização intra-ano por Casa
+                (evita penalizar anos eleitorais). Os{' '}
+                <strong className="text-[#1B2430] dark:text-[#E8EDF2]">
+                  Selos de Mérito (Diamante, Ouro, Prata e Bronze)
+                </strong>{' '}
+                continuam atribuídos exclusivamente sobre o mandato consolidado.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-4 bg-[#1A6B70] dark:bg-[#3DA5AC]" />
+                <span>Nota anual</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-4 border-t-2 border-dashed border-[#1A3A5C] dark:border-[#7DA6D2]" />
+                <span>Média {p.casa === 'camara' ? 'Câmara' : 'Senado'}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-4 border-t-2 border-dashed border-[#C46D29] dark:border-[#E39652]" />
+                <span>Mandato ({formatScore(p.objectiveScore)})</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="h-[260px] w-full min-w-0 rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3 dark:border-[#273649] dark:bg-[#151F2B]">
+            <ProfileAnnualScoreChart
+              yearlyScores={p.yearlyScores}
+              houseAverages={catalogMeta?.yearlyHouseAverages?.[p.casa]}
+              mandateScore={p.objectiveScore}
+              casa={p.casa}
+              isDark={isDark}
+              gridColor={gridColor}
+              tickColor={tickColor}
+            />
+          </div>
+
+          {/* Mini-tabela acessível (WCAG 2.2) */}
+          <div className="overflow-x-auto rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] dark:border-[#273649] dark:bg-[#151F2B]">
+            <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+              <caption className="sr-only">
+                Notas anuais e pilares de {p.nome} entre 2023 e 2026
+              </caption>
+              <thead className="bg-[#E2EFEF] dark:bg-[#1D2A3A]">
+                <tr className="border-b border-[#1A6B70] text-[10px] font-semibold tracking-wider text-[#16324F] uppercase dark:border-[#273649] dark:text-[#94A3B8]">
+                  <th scope="col" className="py-2 pr-2 pl-3">Ano</th>
+                  <th scope="col" className="px-2 py-2 text-right">Nota</th>
+                  <th scope="col" className="px-2 py-2 text-right">Atuação</th>
+                  <th scope="col" className="px-2 py-2 text-right">Produção</th>
+                  <th scope="col" className="px-2 py-2 text-right">Gastos</th>
+                  <th scope="col" className="px-2 py-2 text-right">Transp.</th>
+                  <th scope="col" className="py-2 pr-3 pl-2 text-right">Mordom.</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD6C7] font-mono text-[11px] tabular-nums dark:divide-[#273649]">
+                {p.yearlyScores.map((ys) => (
+                  <tr key={ys.year}>
+                    <th
+                      scope="row"
+                      className="py-2 pr-2 pl-3 font-semibold text-[#1A3A5C] dark:text-[#7DA6D2]"
+                    >
+                      {ys.year}
+                      {ys.isClosingYear ? '*' : ''}
+                    </th>
+                    {!ys.eligible || ys.score === null ? (
+                      <td
+                        colSpan={6}
+                        className="px-2 py-2 font-sans text-[#57606A] italic dark:text-[#94A3B8]"
+                      >
+                        Sem exercício
+                        {ys.reason ? ` (${ys.reason})` : ''}
+                      </td>
+                    ) : (
+                      <>
+                        <td className="px-2 py-2 text-right font-serif text-xs font-bold text-[#1A6B70] dark:text-[#3DA5AC]">
+                          {formatScore(ys.score)}
+                          {ys.isPartial ? ' (4/5)' : ''}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {ys.pillars.atuacao !== null
+                            ? formatScore(ys.pillars.atuacao)
+                            : '—'}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {ys.pillars.producao !== null
+                            ? formatScore(ys.pillars.producao)
+                            : '—'}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {ys.pillars.gastos !== null
+                            ? formatScore(ys.pillars.gastos)
+                            : '—'}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {ys.pillars.transparencia !== null
+                            ? formatScore(ys.pillars.transparencia)
+                            : '—'}
+                        </td>
+                        <td className="py-2 pr-3 pl-2 text-right">
+                          {ys.pillars.mordomias !== null
+                            ? formatScore(ys.pillars.mordomias)
+                            : '—'}
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+            * Exercício de 2026 em fechamento (sujeito a lançamentos
+            retroativos no prazo regimental de até 90 dias).
+          </p>
+        </section>
+      )}
 
       {/* Evolução ano a ano no mandato */}
       {p.yearlyHistory && p.yearlyHistory.length > 0 && (

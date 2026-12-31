@@ -11,6 +11,8 @@ import type {
 const RANKING_STATE_KEY = 'cen_ranking_state_v1';
 const RANKING_RESTORE_KEY = 'cen_ranking_restore_v1';
 
+export type RankingYearFilter = 'mandato' | 2023 | 2024 | 2025 | 2026;
+
 export interface SavedRankingState {
   search: string;
   casa: HouseType | 'todas';
@@ -21,6 +23,7 @@ export interface SavedRankingState {
   integridade: IntegrityFilterOption;
   minPillar: PillarKey | 'todos';
   govAlignmentBand?: GovAlignmentBand;
+  selectedYear?: RankingYearFilter;
   showExcluded: boolean;
   showMoreFilters: boolean;
   sortBy: SortOption;

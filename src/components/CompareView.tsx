@@ -44,6 +44,18 @@ const CompareRadarChart = dynamic(
   }
 );
 
+const CompareAnnualScoreChart = dynamic(
+  () => import('@/components/charts/CompareAnnualScoreChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <div className="h-44 w-full animate-pulse rounded bg-[#ECE7DC] dark:bg-[#1D2A3A]" />
+      </div>
+    ),
+  }
+);
+
 const DEMO_TRIO = ['erika-hilton', 'nikolas-ferreira', 'arthur-lira'];
 
 function getAffinityColorClass(pct: number): string {
@@ -226,6 +238,11 @@ export function CompareView() {
     [selected]
   );
 
+  const hasYearlyScores = useMemo(
+    () => selected.some((p) => (p.yearlyScores?.length ?? 0) > 0),
+    [selected]
+  );
+
   const { visibleBills, divergenceCount } = useMemo(() => {
     let divCount = 0;
     const filtered = bills.filter((bill) => {
@@ -354,6 +371,29 @@ export function CompareView() {
               />
             </div>
           </section>
+
+          {/* Annual Score Evolution Overlay */}
+          {hasYearlyScores && (
+            <section className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-serif text-xl font-semibold text-[#1B2430] dark:text-[#E8EDF2]">
+                  Evolução anual das notas (2023–2026)
+                </h2>
+                <span className="text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                  * 2026 em fechamento · Selos permanecem pelo mandato completo
+                </span>
+              </div>
+              <div className="h-[260px] w-full min-w-0 overflow-hidden rounded-sm border border-[#DDD6C7] bg-[#FAF8F3] p-3 dark:border-[#273649] dark:bg-[#151F2B]">
+                <CompareAnnualScoreChart
+                  selected={selected}
+                  seriesColors={seriesColors}
+                  isDark={isDark}
+                  gridColor={isDark ? '#273649' : '#DDD6C7'}
+                  tickColor={isDark ? '#94A3B8' : '#57606A'}
+                />
+              </div>
+            </section>
+          )}
 
           {/* Equivalence Warnings */}
           {equivalenceWarnings.length > 0 && (

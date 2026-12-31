@@ -120,6 +120,12 @@ export function Footer() {
               Painel Financeiro
             </Link>
             <Link
+              href="/premiacoes"
+              className="hover:text-[#1B2430] dark:hover:text-white"
+            >
+              Premiações
+            </Link>
+            <Link
               href="/comparar"
               className="hover:text-[#1B2430] dark:hover:text-white"
             >

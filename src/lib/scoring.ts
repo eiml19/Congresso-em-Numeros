@@ -2512,3 +2512,115 @@ export function computeCatalogSummary(
     insufficientCoverageCount,
   };
 }
+
+export interface AnnualNormalizationBenchmarks {
+  /** Multiplicador intra-ano para eventos (Câmara) */
+  eventScale?: number;
+  /** Multiplicador intra-ano para votações nominais */
+  voteScale?: number;
+  /** Multiplicador intra-ano para proposições (Câmara) */
+  prodScale?: number;
+  /** Multiplicador intra-ano para relatorias (Senado) */
+  relScale?: number;
+  /** Multiplicador intra-ano para autorias (Senado) */
+  autScale?: number;
+}
+
+export interface AnnualScoringInput
+  extends Omit<UnifiedScoringInput, 'periodYears' | 'periodLabel'> {
+  year: number;
+  benchmarks?: AnnualNormalizationBenchmarks;
+}
+
+function clampAnnualScale(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value) || value <= 0) return 1;
+  return Math.max(0.55, Math.min(2.5, value));
+}
+
+/**
+ * Calcula a Nota Anual compacta (`YearlyScoreRecord`) de um parlamentar em um
+ * único ano civil (2023, 2024, 2025 ou 2026) usando exatamente a fórmula v2.0
+ * (0,25A + 0,25P + 0,25E + 0,20T + 0,05M, sem multiplicador judicial).
+ *
+ * Aplica normalização intra-ano por Casa (`benchmarks`) para evitar que anos
+ * eleitorais ou em fechamento penalizem artificialmente todos os parlamentares.
+ */
+export function computeAnnualParliamentarianScore(
+  input: AnnualScoringInput
+): import('@/types/parliament').YearlyScoreRecord {
+  const { year, benchmarks, ...rest } = input;
+  const isClosingYear = year === 2026;
+  const activeMonths = Math.max(0, Math.min(12, rest.activeMonths ?? 0));
+  const activeDays =
+    rest.activeDays > 0 ? Math.min(365, Math.round(rest.activeDays)) : Math.round(activeMonths * 30.4375);
+
+  const eventScale = clampAnnualScale(benchmarks?.eventScale);
+  const voteScale = clampAnnualScale(benchmarks?.voteScale);
+  const prodScale = clampAnnualScale(benchmarks?.prodScale);
+  const relScale = clampAnnualScale(benchmarks?.relScale);
+  const autScale = clampAnnualScale(benchmarks?.autScale);
+
+  const scaledInput: UnifiedScoringInput = {
+    ...rest,
+    periodYears: 1,
+    periodLabel: String(year),
+    activeDays,
+    activeMonths,
+    eventos2025:
+      rest.eventos2025 !== undefined
+        ? Math.round(rest.eventos2025 * eventScale)
+        : undefined,
+    votacoes2025:
+      rest.votacoes2025 !== undefined
+        ? Math.round(rest.votacoes2025 * voteScale)
+        : undefined,
+    proposicoes2025:
+      rest.proposicoes2025 !== undefined
+        ? Math.round(rest.proposicoes2025 * prodScale)
+        : undefined,
+    relatorias2025:
+      rest.relatorias2025 !== undefined
+        ? Math.round(rest.relatorias2025 * relScale)
+        : undefined,
+    autorias2025:
+      rest.autorias2025 !== undefined
+        ? Math.round(rest.autorias2025 * autScale)
+        : undefined,
+  };
+
+  const result = computeUnifiedParliamentarianScores(scaledInput);
+  const coverageCount = result.availablePillarsCount;
+  const shortMandate = activeDays < MIN_MANDATE_DAYS_COMPLETE || activeMonths < 3;
+  const isPresident = isHousePresident(rest.institutionalRole);
+
+  let eligible = true;
+  let reason: string | undefined;
+
+  if (isPresident) {
+    eligible = false;
+    reason = 'Cargo institucional (Presidência da Casa)';
+  } else if (shortMandate) {
+    eligible = false;
+    reason = 'Sem exercício suficiente no ano';
+  } else if (coverageCount < 4) {
+    eligible = false;
+    reason = 'Cobertura insuficiente (< 4/5 pilares)';
+  }
+
+  return {
+    year,
+    eligible,
+    score: eligible ? result.objectiveScore : null,
+    pillars: {
+      atuacao: result.pillars.atuacao,
+      producao: result.pillars.producao,
+      gastos: result.pillars.eficienciaGastos,
+      transparencia: result.pillars.transparencia,
+      mordomias: result.pillars.privilegios,
+    },
+    coverageCount,
+    isPartial: eligible && coverageCount === 4,
+    isClosingYear,
+    ...(reason ? { reason } : {}),
+  };
+}

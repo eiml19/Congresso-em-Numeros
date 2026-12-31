@@ -17,7 +17,12 @@ export const EXPORT_FIELD_DICTIONARY: ReadonlyArray<ExportFieldDoc> = [
   { campo: 'partido', tipo: 'texto', descricao: 'Sigla partidária atualizada conforme as APIs oficiais.' },
   { campo: 'uf', tipo: 'texto', descricao: 'Unidade da Federação representada pelo parlamentar.' },
   { campo: 'nota_objetiva', tipo: 'número (0–10)', descricao: 'Nota técnica de desempenho calculada pelos 5 pilares (sem multiplicador judicial).' },
-  { campo: 'selo', tipo: 'texto', descricao: 'Selo Diamante (≥ 8,50), Ouro (8,00–8,49), Prata (7,50–7,99) ou Bronze (7,00–7,49); bloqueado se houver condenação colegiada ou definitiva.' },
+  { campo: 'recorte', tipo: 'texto', descricao: 'Período temporal avaliado na exportação (Mandato 2023–2026 ou ano civil específico).' },
+  { campo: 'nota_2023', tipo: 'número (0–10) | vazio', descricao: 'Nota anual de desempenho de 2023 (normalização intra-ano; vazio se < 90 dias ativos).' },
+  { campo: 'nota_2024', tipo: 'número (0–10) | vazio', descricao: 'Nota anual de desempenho de 2024 (normalização intra-ano; vazio se < 90 dias ativos).' },
+  { campo: 'nota_2025', tipo: 'número (0–10) | vazio', descricao: 'Nota anual de desempenho de 2025 (normalização intra-ano; vazio se < 90 dias ativos).' },
+  { campo: 'nota_2026', tipo: 'número (0–10) | vazio', descricao: 'Nota anual de desempenho de 2026 (exercício em fechamento; vazio se < 90 dias ativos).' },
+  { campo: 'selo', tipo: 'texto', descricao: 'Selo Diamante (≥ 8,50), Ouro (8,00–8,49), Prata (7,50–7,99) ou Bronze (7,00–7,49), sempre referente ao mandato completo; bloqueado se houver condenação colegiada ou definitiva.' },
   { campo: 'integridade', tipo: 'texto', descricao: 'Situação de integridade pública em fonte oficial (Sem condenação enquadrada, 2.ª instância ou Trânsito em julgado).' },
   { campo: 'presenca', tipo: 'número (0–10)', descricao: 'Pilar Atuação em Plenário e Comissões (peso base 25%).' },
   { campo: 'producao', tipo: 'número (0–10)', descricao: 'Pilar Produção e Fiscalização Técnica (peso base 25%).' },
@@ -52,11 +57,12 @@ function formatAwardTier(
   return 'Sem selo';
 }
 
-const CSV_HEADERS = [
+const CSV_HEADERS_BASE = [
   'nome',
   'casa',
   'partido',
   'uf',
+  'recorte',
   'nota_objetiva',
   'selo',
   'integridade',
@@ -71,6 +77,18 @@ const CSV_HEADERS = [
   'alinhamento_governo_pct',
   'alinhamento_governo_votacoes',
 ] as const;
+
+const CSV_HEADERS_FULL_MANDATE = [
+  ...CSV_HEADERS_BASE,
+  'nota_2023',
+  'nota_2024',
+  'nota_2025',
+  'nota_2026',
+] as const;
+
+function getYearlyRecord(p: Parliamentarian, year: number) {
+  return p.yearlyScores?.find((ys) => ys.year === year);
+}
 
 function escapeCsvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
@@ -99,37 +117,57 @@ function formatPctOrEmpty(val: number | null | undefined): string {
 
 export function buildParliamentariansCsv(
   items: Parliamentarian[],
-  options?: { ignoreConvictions?: boolean }
+  options?: { ignoreConvictions?: boolean; periodYear?: 'mandato' | number }
 ): string {
   const ignoreConvictions = Boolean(options?.ignoreConvictions);
-  const lines: string[] = [CSV_HEADERS.join(',')];
+  const periodYear = options?.periodYear ?? 'mandato';
+  const isFullMandate = periodYear === 'mandato';
+  const headers = isFullMandate ? CSV_HEADERS_FULL_MANDATE : CSV_HEADERS_BASE;
+  const lines: string[] = [headers.join(',')];
 
   for (const p of items) {
-    const score = p.excludedFromRanking
-      ? null
-      : ignoreConvictions
-        ? p.baseObjectiveScore
-        : p.objectiveScore;
+    const yearRec = !isFullMandate ? getYearlyRecord(p, periodYear) : undefined;
+    const score = isFullMandate
+      ? p.excludedFromRanking
+        ? null
+        : ignoreConvictions
+          ? p.baseObjectiveScore
+          : p.objectiveScore
+      : yearRec?.eligible
+        ? yearRec.score
+        : null;
     const tier = getAwardTier(
       p.objectiveScore,
       Boolean(p.excludedFromRanking),
       p.integrityFactor
     );
     const selo = formatAwardTier(tier);
+    const presenca = isFullMandate ? p.pillars.atuacao : yearRec?.pillars.atuacao;
+    const producao = isFullMandate ? p.pillars.producao : yearRec?.pillars.producao;
+    const gastos = isFullMandate
+      ? p.pillars.eficienciaGastos
+      : yearRec?.pillars.gastos;
+    const transparencia = isFullMandate
+      ? p.pillars.transparencia
+      : yearRec?.pillars.transparencia;
+    const mordomias = isFullMandate
+      ? p.pillars.privilegios
+      : yearRec?.pillars.mordomias;
 
-    const row = [
+    const baseRow = [
       p.nome,
       p.casa === 'camara' ? 'Câmara dos Deputados' : 'Senado Federal',
       p.partido,
       p.uf,
+      isFullMandate ? 'Mandato 2023–2026' : String(periodYear),
       formatNumberOrEmpty(score),
       selo,
       formatIntegrityText(p.integrityFactor),
-      formatNumberOrEmpty(p.pillars.atuacao),
-      formatNumberOrEmpty(p.pillars.producao),
-      formatNumberOrEmpty(p.pillars.eficienciaGastos),
-      formatNumberOrEmpty(p.pillars.transparencia),
-      formatNumberOrEmpty(p.pillars.privilegios),
+      formatNumberOrEmpty(presenca),
+      formatNumberOrEmpty(producao),
+      formatNumberOrEmpty(gastos),
+      formatNumberOrEmpty(transparencia),
+      formatNumberOrEmpty(mordomias),
       String(p.legislatura ?? 57),
       formatPctOrEmpty(p.voteAlignment?.partyAlignment?.alignmentPct),
       p.voteAlignment?.partyAlignment
@@ -140,6 +178,16 @@ export function buildParliamentariansCsv(
         ? String(p.voteAlignment.govAlignment.totalEvaluatedVotes)
         : '',
     ];
+
+    const row = isFullMandate
+      ? [
+          ...baseRow,
+          formatNumberOrEmpty(getYearlyRecord(p, 2023)?.score),
+          formatNumberOrEmpty(getYearlyRecord(p, 2024)?.score),
+          formatNumberOrEmpty(getYearlyRecord(p, 2025)?.score),
+          formatNumberOrEmpty(getYearlyRecord(p, 2026)?.score),
+        ]
+      : baseRow;
 
     lines.push(row.map(escapeCsvCell).join(','));
   }
@@ -154,37 +202,64 @@ export function buildParliamentariansExportJson(
     ignoreConvictions?: boolean;
     updatedAt?: string | null;
     periodLabel?: string;
+    periodYear?: 'mandato' | number;
   }
 ): string {
   const ignoreConvictions = Boolean(options?.ignoreConvictions);
+  const periodYear = options?.periodYear ?? 'mandato';
+  const isFullMandate = periodYear === 'mandato';
   const records = items.map((p) => {
+    const yearRec = !isFullMandate ? getYearlyRecord(p, periodYear) : undefined;
     const tier = getAwardTier(
       p.objectiveScore,
       Boolean(p.excludedFromRanking),
       p.integrityFactor
     );
-    const availableCount = p.availablePillarsCount ?? 5;
+    const availableCount = isFullMandate
+      ? (p.availablePillarsCount ?? 5)
+      : (yearRec?.coverageCount ?? 0);
     return {
       id: p.id,
       nome: p.nome,
       casa: p.casa,
       partido: p.partido,
       uf: p.uf,
-      nota_objetiva: p.excludedFromRanking
-        ? null
-        : ignoreConvictions
-          ? p.baseObjectiveScore
-          : p.objectiveScore,
+      recorte: isFullMandate ? 'Mandato 2023–2026' : String(periodYear),
+      nota_objetiva: isFullMandate
+        ? p.excludedFromRanking
+          ? null
+          : ignoreConvictions
+            ? p.baseObjectiveScore
+            : p.objectiveScore
+        : yearRec?.eligible
+          ? yearRec.score
+          : null,
+      ...(isFullMandate
+        ? {
+            nota_2023: getYearlyRecord(p, 2023)?.score ?? null,
+            nota_2024: getYearlyRecord(p, 2024)?.score ?? null,
+            nota_2025: getYearlyRecord(p, 2025)?.score ?? null,
+            nota_2026: getYearlyRecord(p, 2026)?.score ?? null,
+          }
+        : {}),
       selo: tier ? formatAwardTier(tier) : null,
       integridade: formatIntegrityText(p.integrityFactor),
       fator_integridade: p.integrityFactor,
-      presenca: p.pillars.atuacao,
-      producao: p.pillars.producao,
-      gastos: p.pillars.eficienciaGastos,
-      transparencia: p.pillars.transparencia,
-      mordomias: p.pillars.privilegios,
+      presenca: isFullMandate ? p.pillars.atuacao : (yearRec?.pillars.atuacao ?? null),
+      producao: isFullMandate ? p.pillars.producao : (yearRec?.pillars.producao ?? null),
+      gastos: isFullMandate
+        ? p.pillars.eficienciaGastos
+        : (yearRec?.pillars.gastos ?? null),
+      transparencia: isFullMandate
+        ? p.pillars.transparencia
+        : (yearRec?.pillars.transparencia ?? null),
+      mordomias: isFullMandate
+        ? p.pillars.privilegios
+        : (yearRec?.pillars.mordomias ?? null),
       cobertura_pilares: availableCount,
-      cobertura_pct: p.pillarCoveragePct ?? Math.round((availableCount / 5) * 100),
+      cobertura_pct: isFullMandate
+        ? (p.pillarCoveragePct ?? Math.round((availableCount / 5) * 100))
+        : Math.round((availableCount / 5) * 100),
       legislatura: p.legislatura ?? 57,
       fidelidade_partido_pct:
         p.voteAlignment?.partyAlignment?.alignmentPct ?? null,
@@ -194,8 +269,12 @@ export function buildParliamentariansExportJson(
         p.voteAlignment?.govAlignment?.alignmentPct ?? null,
       alinhamento_governo_votacoes:
         p.voteAlignment?.govAlignment?.totalEvaluatedVotes ?? null,
-      excluido_do_ranking: Boolean(p.excludedFromRanking),
-      motivo_exclusao: p.exclusionReason ?? null,
+      excluido_do_ranking: isFullMandate
+        ? Boolean(p.excludedFromRanking)
+        : !yearRec?.eligible,
+      motivo_exclusao: isFullMandate
+        ? (p.exclusionReason ?? null)
+        : (yearRec?.reason ?? null),
     };
   });
 
@@ -204,7 +283,9 @@ export function buildParliamentariansExportJson(
       fonte: 'Congresso em Números (dados abertos da Câmara, Senado e CGU)',
       versao_metodologia: METHODOLOGY_VERSION,
       metodologia_atualizada_em: METHODOLOGY_UPDATED_AT,
-      periodo: options?.periodLabel ?? 'Mandato 2023–2026 (57.ª Legislatura)',
+      periodo: isFullMandate
+        ? (options?.periodLabel ?? 'Mandato 2023–2026 (57.ª Legislatura)')
+        : `Ano ${periodYear} (57.ª Legislatura)`,
       atualizado_em: options?.updatedAt ?? null,
       fontes_oficiais: OFFICIAL_EXPORT_SOURCES,
       dicionario_campos: EXPORT_FIELD_DICTIONARY,
@@ -235,7 +316,7 @@ function triggerBrowserDownload(
 export function downloadParliamentariansCsv(
   items: Parliamentarian[],
   filename = 'congresso-em-numeros.csv',
-  options?: { ignoreConvictions?: boolean }
+  options?: { ignoreConvictions?: boolean; periodYear?: 'mandato' | number }
 ) {
   const csv = buildParliamentariansCsv(items, options);
   triggerBrowserDownload(csv, 'text/csv;charset=utf-8;', filename);
@@ -248,6 +329,7 @@ export function downloadParliamentariansJson(
     ignoreConvictions?: boolean;
     updatedAt?: string | null;
     periodLabel?: string;
+    periodYear?: 'mandato' | number;
   }
 ) {
   const json = buildParliamentariansExportJson(items, options);

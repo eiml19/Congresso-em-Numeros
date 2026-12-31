@@ -8,6 +8,7 @@ import {
   calculateIdeologicalMatch,
   calculateIdeologicalMatchBreakdown,
   calculateObjectiveScore,
+  computeAnnualParliamentarianScore,
   computeCatalogSummary,
   computeEffectivePillarWeights,
   computeIndividualIdeologyFromVotes,
@@ -625,10 +626,10 @@ test('Exportação CSV gera UTF-8 BOM e todas as colunas obrigatórias', () => {
   const lines = csv.slice(1).split('\r\n');
   assert.equal(
     lines[0],
-    'nome,casa,partido,uf,nota_objetiva,selo,integridade,presenca,producao,gastos,transparencia,mordomias,legislatura,fidelidade_partido_pct,fidelidade_partido_votacoes,alinhamento_governo_pct,alinhamento_governo_votacoes'
+    'nome,casa,partido,uf,recorte,nota_objetiva,selo,integridade,presenca,producao,gastos,transparencia,mordomias,legislatura,fidelidade_partido_pct,fidelidade_partido_votacoes,alinhamento_governo_pct,alinhamento_governo_votacoes,nota_2023,nota_2024,nota_2025,nota_2026'
   );
-  assert.ok(lines[1].startsWith('"Fulano, Jr.",Câmara dos Deputados,PT,SP,8.25,Selo Ouro,'));
-  assert.ok(lines[1].endsWith(',57,,,,'));
+  assert.ok(lines[1].startsWith('"Fulano, Jr.",Câmara dos Deputados,PT,SP,Mandato 2023–2026,8.25,Selo Ouro,'));
+  assert.ok(lines[1].endsWith(',57,,,,,,,,'));
 });
 
 test('Regra híbrida (B + A) exclui < 4/5 pilares e marca 4/5 como parcial', () => {
@@ -1262,4 +1263,188 @@ test('validateSnapshotPayload aceita null no Senado e rejeita voteAlignment inv�
   assert.equal(badRes.ok, false);
   assert.ok(badRes.stats.invalidAlignments >= 1);
   assert.ok(badRes.errors.some((e) => e.includes('alinhamento formal')));
+});
+
+test('computeAnnualParliamentarianScore aplica corte de 90 dias, flag 2026 e normalização intra-ano', () => {
+  const shortYear = computeAnnualParliamentarianScore({
+    year: 2024,
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 45,
+    activeMonths: 1.5,
+    eventos2025: 20,
+    votacoes2025: 30,
+    proposicoes2025: 10,
+    gastoAnual: 100000,
+    medianaEstado: 450000,
+    percentualAltoRisco: 10,
+    divulgacaoPct: 5,
+    camaraGlosasAvailable: true,
+    glosaQtd: 0,
+    glosaTotal: 0,
+    camaraHousingAvailable: true,
+    auxilioMoradia: false,
+    camaraGabineteAberto: true,
+  });
+  assert.equal(shortYear.eligible, false);
+  assert.equal(shortYear.score, null);
+  assert.equal(shortYear.isClosingYear, false);
+
+  const med2025 = computeAnnualParliamentarianScore({
+    year: 2025,
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 365,
+    activeMonths: 12,
+    eventos2025: 200,
+    votacoes2025: 300,
+    proposicoes2025: 150,
+    gastoAnual: 480000,
+    medianaEstado: 480000,
+    percentualAltoRisco: 12,
+    divulgacaoPct: 10,
+    camaraGlosasAvailable: true,
+    glosaQtd: 0,
+    glosaTotal: 0,
+    camaraHousingAvailable: true,
+    auxilioMoradia: false,
+    camaraGabineteAberto: true,
+    benchmarks: { eventScale: 1, voteScale: 1, prodScale: 1 },
+  });
+  const med2024 = computeAnnualParliamentarianScore({
+    year: 2024,
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 365,
+    activeMonths: 12,
+    eventos2025: 140,
+    votacoes2025: 210,
+    proposicoes2025: 90,
+    gastoAnual: 480000,
+    medianaEstado: 480000,
+    percentualAltoRisco: 12,
+    divulgacaoPct: 10,
+    camaraGlosasAvailable: true,
+    glosaQtd: 0,
+    glosaTotal: 0,
+    camaraHousingAvailable: true,
+    auxilioMoradia: false,
+    camaraGabineteAberto: true,
+    benchmarks: {
+      eventScale: 200 / 140,
+      voteScale: 300 / 210,
+      prodScale: 150 / 90,
+    },
+  });
+  assert.equal(med2024.eligible, true);
+  assert.equal(med2024.score, med2025.score);
+
+  const year2026 = computeAnnualParliamentarianScore({
+    year: 2026,
+    casa: 'camara',
+    integrityFactor: 1.0,
+    situacao: 'Exercício',
+    activeDays: 300,
+    activeMonths: 10,
+    eventos2025: 150,
+    votacoes2025: 150,
+    proposicoes2025: 60,
+    gastoAnual: 450000,
+    medianaEstado: 470000,
+    percentualAltoRisco: 10,
+    divulgacaoPct: 5,
+    camaraGlosasAvailable: true,
+    glosaQtd: 0,
+    glosaTotal: 0,
+    camaraHousingAvailable: true,
+    auxilioMoradia: false,
+    camaraGabineteAberto: true,
+  });
+  assert.equal(year2026.isClosingYear, true);
+  assert.ok(
+    year2026.eligible &&
+      year2026.score !== null &&
+      year2026.score >= 0 &&
+      year2026.score <= 10
+  );
+});
+
+test('validateSnapshotPayload rejeita notas anuais inválidas', () => {
+  const makeItem = (i: number, casa: 'camara' | 'senado') => ({
+    id: `${casa}-${i}`,
+    nome: `Nome ${i}`,
+    casa,
+    partido: 'AAA',
+    uf: 'SP',
+    objectiveScore: 6.5,
+    baseObjectiveScore: 6.5,
+    pillars: {
+      atuacao: 6.5,
+      producao: 6.5,
+      eficienciaGastos: 6.5,
+      transparencia: 6.5,
+      privilegios: 6.5,
+    },
+    yearlyScores: [
+      {
+        year: 2024,
+        eligible: true,
+        score: 6.4,
+        pillars: {
+          atuacao: 6.2,
+          producao: 6.0,
+          gastos: 7.0,
+          transparencia: 6.5,
+          mordomias: 8.0,
+        },
+        coverageCount: 5,
+        isPartial: false,
+        isClosingYear: false,
+      },
+    ],
+  });
+
+  const items = [
+    ...Array.from({ length: 505 }, (_, i) => makeItem(i, 'camara')),
+    ...Array.from({ length: 78 }, (_, i) => makeItem(i, 'senado')),
+  ] as unknown as NonNullable<Parameters<typeof validateSnapshotPayload>[0]['items']>;
+
+  const okRes = validateSnapshotPayload({
+    updatedAt: '2026-12-30T00:00:00Z',
+    items,
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.stats.invalidYearlyScores, 0);
+
+  const badItems = [...items];
+  badItems[0] = {
+    ...badItems[0],
+    yearlyScores: [
+      {
+        year: 2024,
+        eligible: false,
+        score: 7.5,
+        pillars: {
+          atuacao: 11,
+          producao: 6.0,
+          gastos: 7.0,
+          transparencia: 6.5,
+          mordomias: 8.0,
+        },
+        coverageCount: 5,
+        isPartial: false,
+        isClosingYear: false,
+      },
+    ],
+  };
+  const badRes = validateSnapshotPayload({
+    updatedAt: '2026-12-30T00:00:00Z',
+    items: badItems,
+  });
+  assert.equal(badRes.ok, false);
+  assert.ok(badRes.stats.invalidYearlyScores >= 1);
+  assert.ok(badRes.errors.some((e) => e.includes('notas anuais')));
 });

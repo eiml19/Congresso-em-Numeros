@@ -62,6 +62,7 @@ import {
   downloadParliamentariansJson,
 } from '@/lib/exportData';
 import {
+  RankingYearFilter,
   consumeRankingStateIfRestoring,
   saveRankingState,
 } from '@/lib/rankingState';
@@ -115,10 +116,33 @@ const VALID_UFS = new Set([
   'TO',
 ]);
 
+const YEAR_FILTER_OPTIONS: ReadonlyArray<{
+  key: RankingYearFilter;
+  label: string;
+}> = [
+  { key: 'mandato', label: 'Mandato completo (2023–2026)' },
+  { key: 2023, label: '2023' },
+  { key: 2024, label: '2024' },
+  { key: 2025, label: '2025' },
+  { key: 2026, label: '2026' },
+];
+
+function parseAnoParam(raw: string | null): RankingYearFilter | null {
+  if (!raw) return null;
+  const v = raw.trim();
+  if (v === '2023' || v === '2024' || v === '2025' || v === '2026') {
+    return Number(v) as 2023 | 2024 | 2025 | 2026;
+  }
+  if (v === 'mandato') return 'mandato';
+  return null;
+}
+
 function RankingUrlSync({
   onUfFromUrl,
+  onAnoFromUrl,
 }: {
   onUfFromUrl: (uf: string) => void;
+  onAnoFromUrl: (ano: RankingYearFilter) => void;
 }) {
   const searchParams = useSearchParams();
   useEffect(() => {
@@ -126,7 +150,11 @@ function RankingUrlSync({
     if (VALID_UFS.has(paramUf)) {
       onUfFromUrl(paramUf);
     }
-  }, [searchParams, onUfFromUrl]);
+    const paramAno = parseAnoParam(searchParams.get('ano'));
+    if (paramAno !== null) {
+      onAnoFromUrl(paramAno);
+    }
+  }, [searchParams, onUfFromUrl, onAnoFromUrl]);
   return null;
 }
 
@@ -171,21 +199,37 @@ export function RankingDashboard({
     useState<GovAlignmentBand>('todos');
   const [showExcluded, setShowExcluded] = useState(false);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [selectedYear, setSelectedYear] =
+    useState<RankingYearFilter>('mandato');
   const [sortBy, setSortBy] = useState<SortOption>('objective-desc');
   const [page, setPage] = useState(1);
   const pendingScrollYRef = useRef<number | null>(null);
 
+  const handleSelectYear = useCallback((year: RankingYearFilter) => {
+    setSelectedYear(year);
+    setPage(1);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (year === 'mandato') {
+        url.searchParams.delete('ano');
+      } else {
+        url.searchParams.set('ano', String(year));
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
+
   useEffect(() => {
-    const urlUf =
-      typeof window !== 'undefined'
-        ? (new URLSearchParams(window.location.search).get('uf') ?? '')
-            .toUpperCase()
-            .trim()
-        : '';
-    if (VALID_UFS.has(urlUf)) {
-      setUf(urlUf);
-      setPage(1);
-      return;
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const urlAno = parseAnoParam(sp.get('ano'));
+      if (urlAno !== null) setSelectedYear(urlAno);
+      const urlUf = (sp.get('uf') ?? '').toUpperCase().trim();
+      if (VALID_UFS.has(urlUf)) {
+        setUf(urlUf);
+        setPage(1);
+        return;
+      }
     }
     const saved = consumeRankingStateIfRestoring();
     if (!saved) return;
@@ -198,6 +242,7 @@ export function RankingDashboard({
     setIntegridade(saved.integridade ?? 'todos');
     setMinPillar(saved.minPillar ?? 'todos');
     setGovAlignmentBand(saved.govAlignmentBand ?? 'todos');
+    if (saved.selectedYear) setSelectedYear(saved.selectedYear);
     setShowExcluded(Boolean(saved.showExcluded));
     setShowMoreFilters(Boolean(saved.showMoreFilters));
     setSortBy(saved.sortBy ?? 'objective-desc');
@@ -218,6 +263,7 @@ export function RankingDashboard({
       integridade,
       minPillar,
       govAlignmentBand,
+      selectedYear,
       showExcluded,
       showMoreFilters,
       sortBy,
@@ -288,7 +334,27 @@ export function RankingDashboard({
       showExcluded,
     });
     const bills = getKeyBills();
-    const enriched = filtered.map((p) => {
+    const isAnnual = selectedYear !== 'mandato';
+
+    const mapped = filtered.map((p) => {
+      const yearRec = isAnnual
+        ? p.yearlyScores?.find((ys) => ys.year === selectedYear)
+        : undefined;
+      const effectiveExcluded = isAnnual
+        ? !yearRec?.eligible
+        : Boolean(p.excludedFromRanking);
+      const displayScore = isAnnual
+        ? (yearRec?.score ?? 0)
+        : p.objectiveScore;
+      const displayPillars = isAnnual && yearRec
+        ? {
+            atuacao: yearRec.pillars.atuacao,
+            producao: yearRec.pillars.producao,
+            eficienciaGastos: yearRec.pillars.gastos,
+            transparencia: yearRec.pillars.transparencia,
+            privilegios: yearRec.pillars.mordomias,
+          }
+        : p.pillars;
       const matchBreakdown = calculateIdeologicalMatchBreakdown(
         deferredIdeology,
         p.ideology,
@@ -298,17 +364,28 @@ export function RankingDashboard({
       );
       return {
         ...p,
-        displayScore: p.objectiveScore,
+        pillars: displayPillars,
+        displayScore,
+        isAnnualExcluded: isAnnual && !yearRec?.eligible,
+        isAnnualPartial: isAnnual && Boolean(yearRec?.isPartial),
+        annualCoverageCount: yearRec?.coverageCount,
+        annualReason: yearRec?.reason,
+        effectiveExcluded,
         matchPct: matchBreakdown.totalPct,
         matchBreakdown,
         spectrumLabel: getSpectrumLabel(classifyPoliticalSpectrum(p.ideology)),
       };
     });
 
+    const enriched =
+      isAnnual && !showExcluded
+        ? mapped.filter((item) => !item.effectiveExcluded)
+        : mapped;
+
     return enriched.sort((a, b) => {
       // Parlamentares fora do ranking (quando exibidos na busca ou filtro opcional) ficam após os elegíveis
-      const aEx = a.excludedFromRanking ? 1 : 0;
-      const bEx = b.excludedFromRanking ? 1 : 0;
+      const aEx = a.effectiveExcluded ? 1 : 0;
+      const bEx = b.effectiveExcluded ? 1 : 0;
       if (aEx !== bEx) return aEx - bEx;
       if (aEx === 1 && bEx === 1) {
         return a.nome.localeCompare(b.nome, 'pt-BR');
@@ -431,6 +508,7 @@ export function RankingDashboard({
     integridade,
     minPillar,
     govAlignmentBand,
+    selectedYear,
     showExcluded,
     effectiveSortBy,
     deferredIdeology,
@@ -438,7 +516,19 @@ export function RankingDashboard({
     ignoreConvictions,
   ]);
 
-  const isUsingInitialSeed = !hasLiveCatalog && Boolean(initialData?.pageRows.length);
+  const annualExcludedCount = useMemo(() => {
+    if (selectedYear === 'mandato' || !hasLiveCatalog) return 0;
+    return parliamentarians.filter((p) => {
+      if (p.id.startsWith('tse2026-') || p.isHistorical) return false;
+      const rec = p.yearlyScores?.find((ys) => ys.year === selectedYear);
+      return !rec?.eligible;
+    }).length;
+  }, [parliamentarians, selectedYear, hasLiveCatalog]);
+
+  const isUsingInitialSeed =
+    selectedYear === 'mandato' &&
+    !hasLiveCatalog &&
+    Boolean(initialData?.pageRows.length);
   const totalDisplayRows = isUsingInitialSeed
     ? (initialData?.totalEligibleCount ?? rows.length)
     : rows.length;
@@ -471,6 +561,7 @@ export function RankingDashboard({
     integridade !== 'todos' ||
     minPillar !== 'todos' ||
     govAlignmentBand !== 'todos' ||
+    selectedYear !== 'mandato' ||
     showExcluded ||
     sortBy !== 'objective-desc';
 
@@ -484,6 +575,7 @@ export function RankingDashboard({
     setIntegridade('todos');
     setMinPillar('todos');
     setGovAlignmentBand('todos');
+    handleSelectYear('mandato');
     setShowExcluded(false);
     setSortBy('objective-desc');
     setPage(1);
@@ -491,7 +583,7 @@ export function RankingDashboard({
   };
 
   const eligibleRows = useMemo(
-    () => rows.filter((item) => !item.excludedFromRanking),
+    () => rows.filter((item) => !item.effectiveExcluded),
     [rows]
   );
 
@@ -515,12 +607,20 @@ export function RankingDashboard({
     setPage(1);
   }, []);
 
+  const handleAnoFromUrl = useCallback((nextAno: RankingYearFilter) => {
+    setSelectedYear(nextAno);
+    setPage(1);
+  }, []);
+
   const avgColor = getObjectiveScoreColor(distribution.media);
 
   return (
     <div className="space-y-8">
       <Suspense fallback={null}>
-        <RankingUrlSync onUfFromUrl={handleUfFromUrl} />
+        <RankingUrlSync
+          onUfFromUrl={handleUfFromUrl}
+          onAnoFromUrl={handleAnoFromUrl}
+        />
       </Suspense>
       <LegislatureGraceBanner />
       {/* Editorial Hero */}
@@ -553,6 +653,58 @@ export function RankingDashboard({
             <div className="pt-1">
               <LegislatureSelector />
             </div>
+            {/* Seletor de recorte temporal (Mandato completo vs. Notas Anuais) */}
+            <div
+              role="group"
+              aria-label="Recorte temporal do ranking"
+              className="flex flex-wrap items-center gap-1.5 pt-2"
+            >
+              {YEAR_FILTER_OPTIONS.map((opt) => {
+                const active = selectedYear === opt.key;
+                return (
+                  <button
+                    key={String(opt.key)}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleSelectYear(opt.key)}
+                    className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-[#1A6B70] bg-[#1A6B70] text-white'
+                        : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#57606A] hover:border-[#1A6B70] hover:text-[#1B2430] dark:border-[#273649] dark:bg-[#151F2B] dark:text-[#94A3B8] dark:hover:text-[#E8EDF2]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedYear !== 'mandato' && (
+              <div className="space-y-1.5 pt-1 text-[11px] text-[#57606A] dark:text-[#94A3B8]">
+                <p>
+                  Exibindo <strong className="text-[#1B2430] dark:text-[#E8EDF2]">notas anuais de {selectedYear}</strong>{' '}
+                  (normalizadas intra-ano por Casa).
+                  {annualExcludedCount > 0 && (
+                    <>
+                      {' '}
+                      <strong className="font-mono text-[#1B2430] dark:text-[#E8EDF2]">
+                        {annualExcludedCount}
+                      </strong>{' '}
+                      parlamentar(es) fora do recorte por menos de 90 dias de
+                      exercício ou cobertura insuficiente em {selectedYear}.
+                    </>
+                  )}{' '}
+                  Os <strong>Selos de mérito</strong> permanecem referentes ao
+                  mandato completo (2023–2026).
+                </p>
+                {selectedYear === 2026 && (
+                  <p className="rounded-sm border border-[#B4761C]/30 border-l-[3px] border-l-[#B4761C] bg-[#FFFBEB] px-3 py-1.5 text-[11px] text-[#78350F] dark:border-[#DF9F45]/30 dark:border-l-[#DF9F45] dark:bg-[#451A03]/40 dark:text-[#FDE68A]">
+                    <strong>Exercício de 2026 em fechamento:</strong> os valores
+                    estão sujeitos a lançamentos retroativos (prazo regimental
+                    de reembolso de até 90 dias).
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-6 pt-2 lg:pt-0">
@@ -1106,7 +1258,7 @@ export function RankingDashboard({
                       const compareFull =
                         compareIds.length >= MAX_COMPARE && !selected;
                       const scoreColor = getObjectiveScoreColor(p.displayScore);
-                      const isExcluded = Boolean(p.excludedFromRanking);
+                      const isExcluded = Boolean(p.effectiveExcluded);
                       const isPresident =
                         p.exclusionReason === 'CARGO_INSTITUCIONAL';
                       const exclusionLabel = getExclusionBadgeLabel(
@@ -1161,6 +1313,7 @@ export function RankingDashboard({
                                     excludedFromRanking={p.excludedFromRanking}
                                     integrityFactor={p.integrityFactor}
                                     compact
+                                    mandateNote={selectedYear !== 'mandato'}
                                   />
                                   {leaderTag && (
                                     <span className="rounded-sm border border-[#1A6B70]/30 bg-[#1A6B70]/8 px-1.5 py-0.5 text-[10px] font-medium text-[#1A6B70] dark:border-[#3DA5AC]/30 dark:bg-[#3DA5AC]/10 dark:text-[#3DA5AC]">
@@ -1293,15 +1446,21 @@ export function RankingDashboard({
                                     }}
                                   />
                                 </div>
-                                {p.isPartialData && (
+                                {(selectedYear === 'mandato'
+                                  ? p.isPartialData
+                                  : p.isAnnualPartial) && (
                                   <div
                                     title={
-                                      p.partialReason ??
-                                      'Nota parcial: verifique a cobertura de pilares no perfil.'
+                                      selectedYear === 'mandato'
+                                        ? (p.partialReason ??
+                                          'Nota parcial: verifique a cobertura de pilares no perfil.')
+                                        : `Nota anual parcial (${p.annualCoverageCount ?? 4}/5 pilares disponíveis em ${selectedYear}).`
                                     }
                                     className="mt-1 inline-block rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 font-mono text-[9px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
                                   >
-                                    {(p.availablePillarsCount ?? 5) === 4
+                                    {((selectedYear === 'mandato'
+                                      ? p.availablePillarsCount
+                                      : p.annualCoverageCount) ?? 5) === 4
                                       ? 'Parcial 4/5'
                                       : 'Parcial'}
                                   </div>
@@ -1669,12 +1828,20 @@ export function RankingDashboard({
                                 >
                                   {formatScore(p.displayScore)}
                                 </span>
-                                {p.isPartialData && (
+                                {(selectedYear === 'mandato'
+                                  ? p.isPartialData
+                                  : p.isAnnualPartial) && (
                                   <span
-                                    title={p.partialReason}
+                                    title={
+                                      selectedYear === 'mandato'
+                                        ? p.partialReason
+                                        : `Nota anual parcial (${p.annualCoverageCount ?? 4}/5 pilares em ${selectedYear}).`
+                                    }
                                     className="ml-1.5 rounded-sm border border-[#B4761C]/35 bg-[#FFFBEB] px-1 py-0.5 font-mono text-[9px] text-[#92400E] dark:border-[#DF9F45]/35 dark:bg-[#451A03]/60 dark:text-[#FDE68A]"
                                   >
-                                    {(p.availablePillarsCount ?? 5) === 4
+                                    {((selectedYear === 'mandato'
+                                      ? p.availablePillarsCount
+                                      : p.annualCoverageCount) ?? 5) === 4
                                       ? 'Parcial 4/5'
                                       : 'Parcial'}
                                   </span>
@@ -1794,10 +1961,12 @@ export function RankingDashboard({
             disabled={rows.length === 0}
             onClick={() => {
               const ufSuffix = uf !== 'TODOS' ? `-${uf.toLowerCase()}` : '';
+              const yearSuffix =
+                selectedYear !== 'mandato' ? `-${selectedYear}` : '';
               downloadParliamentariansCsv(
                 rows,
-                `congresso-em-numeros-leg${selectedLegislature}${ufSuffix}.csv`,
-                { ignoreConvictions }
+                `congresso-em-numeros-leg${selectedLegislature}${yearSuffix}${ufSuffix}.csv`,
+                { ignoreConvictions, periodYear: selectedYear }
               );
               showToast(`${rows.length} registros exportados em CSV (Excel).`);
             }}
@@ -1810,13 +1979,16 @@ export function RankingDashboard({
             disabled={rows.length === 0}
             onClick={() => {
               const ufSuffix = uf !== 'TODOS' ? `-${uf.toLowerCase()}` : '';
+              const yearSuffix =
+                selectedYear !== 'mandato' ? `-${selectedYear}` : '';
               downloadParliamentariansJson(
                 rows,
-                `congresso-em-numeros-leg${selectedLegislature}${ufSuffix}.json`,
+                `congresso-em-numeros-leg${selectedLegislature}${yearSuffix}${ufSuffix}.json`,
                 {
                   ignoreConvictions,
                   updatedAt,
                   periodLabel: formatPeriodLabel(catalogMeta),
+                  periodYear: selectedYear,
                 }
               );
               showToast(`${rows.length} registros exportados em JSON.`);
